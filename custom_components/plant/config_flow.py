@@ -994,14 +994,13 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 todo_entity_id = await _async_create_todo_list(self.hass, new_list_name)
                 if todo_entity_id is None:
                     errors[FLOW_CARE_TODO_NEW] = "todo_list_not_created"
-            elif todo_entity_id:
-                state = self.hass.states.get(todo_entity_id)
-                if state is None:
-                    errors[FLOW_CARE_TODO] = "todo_list_missing"
                 else:
-                    missing = missing_todo_features(state)
-                    if missing:
-                        errors[FLOW_CARE_TODO] = "todo_list_unsupported"
+                    # The name may match an existing list that is disabled or broken
+                    missing = self._check_todo_list(
+                        todo_entity_id, FLOW_CARE_TODO_NEW, errors
+                    )
+            elif todo_entity_id:
+                missing = self._check_todo_list(todo_entity_id, FLOW_CARE_TODO, errors)
             if not errors:
                 options = dict(self.config_entry.options)
                 options[FLOW_CARE_TODO] = todo_entity_id
@@ -1054,6 +1053,19 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 "missing": ", ".join(missing),
             },
         )
+
+    def _check_todo_list(
+        self, todo_entity_id: str, field: str, errors: dict[str, str]
+    ) -> list[str]:
+        """Put an error on `field` if the list is gone or lacks features; return those."""
+        state = self.hass.states.get(todo_entity_id)
+        if state is None:
+            errors[field] = "todo_list_missing"
+            return []
+        missing = missing_todo_features(state)
+        if missing:
+            errors[field] = "todo_list_unsupported"
+        return missing
 
 
 async def _async_create_todo_list(hass: HomeAssistant, name: str) -> str | None:
