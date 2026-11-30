@@ -123,6 +123,7 @@ from .const import (
     UNIT_VPD,
 )
 from .prediction import Prediction, predict_dry_time
+from .summary import async_add_summary_sensors, is_summary_entry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -140,6 +141,9 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> bool:
     """Set up Plant Sensors from a config entry."""
+    if is_summary_entry(entry):
+        async_add_summary_sensors(entry, async_add_entities)
+        return True
     _LOGGER.debug(entry.data)
     plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
 

@@ -119,6 +119,7 @@ from .const import (
     URL_SCHEME_MEDIA_SOURCE,
 )
 from .plant_helpers import PlantHelper
+from .summary import SUMMARY_TITLE, SUMMARY_UNIQUE_ID, is_summary_entry
 
 if TYPE_CHECKING:
     from . import PlantDevice
@@ -288,6 +289,22 @@ class PlantConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> OptionsFlowHandler:
         """Create the options flow."""
         return OptionsFlowHandler()
+
+    @classmethod
+    @callback
+    def async_supports_options_flow(
+        cls, config_entry: config_entries.ConfigEntry
+    ) -> bool:
+        """Only plants have options."""
+        return not is_summary_entry(config_entry)
+
+    async def async_step_system(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create the plant summary entry, which asks nothing."""
+        await self.async_set_unique_id(SUMMARY_UNIQUE_ID)
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(title=SUMMARY_TITLE, data={})
 
     async def async_step_import(self, import_input: dict[str, Any]) -> ConfigFlowResult:
         """Import config from configuration.yaml."""
