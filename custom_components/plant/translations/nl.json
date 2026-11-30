@@ -39,7 +39,21 @@
         "name": "Dampdrukdeficit"
       },
       "next_watering": {
-        "name": "Volgende watergift"
+        "name": "Volgende watergift",
+        "state_attributes": {
+          "readings": {
+            "name": "Gebruikte metingen"
+          },
+          "fit_error": {
+            "name": "Spreiding rond de uitdroogcurve"
+          },
+          "margin_hours": {
+            "name": "Onzekerheid (± uur)"
+          },
+          "confident": {
+            "name": "Betrouwbaar genoeg om water geven vroeg toe te voegen"
+          }
+        }
       },
       "plants_needing_attention": {
         "name": "Planten die aandacht nodig hebben",
@@ -116,6 +130,20 @@
       },
       "lux_to_ppfd": {
         "name": "Lux naar PPFD factor"
+      }
+    },
+    "event": {
+      "watered": {
+        "name": "Water gegeven"
+      },
+      "fertilized": {
+        "name": "Bemest"
+      },
+      "repotted": {
+        "name": "Verpot"
+      },
+      "pruned": {
+        "name": "Gesnoeid"
       }
     }
   },
@@ -252,10 +280,11 @@
     "step": {
       "init": {
         "title": "Opties",
-        "description": "**{plant_name}**",
+        "description": "**{plant_name}**\n\nVerzorgingstaken: {care_todo_list}",
         "menu_options": {
           "plant_properties": "Planteigenschappen",
-          "replace_sensor": "Sensoren vervangen"
+          "replace_sensor": "Sensoren vervangen",
+          "care_tasks": "Verzorgingstaken"
         }
       },
       "plant_properties": {
@@ -272,16 +301,22 @@
           "humidity_trigger": "Gebruik luchtvochtigheid als trigger voor probleem",
           "conductivity_trigger": "Gebruik geleidbaarheid als trigger voor probleem",
           "moisture_trigger": "Gebruik bodemvochtigheid als trigger voor probleem",
-          "moisture_grace_period": "Moisture grace period after watering (seconds, 0-86400)",
+          "moisture_grace_period": "Respijtperiode voor bodemvochtigheid na water geven (seconden, 0-86400)",
           "temperature_trigger": "Gebruik temperatuur als trigger voor probleem",
           "co2_trigger": "Gebruik CO2 als trigger voor probleem",
           "soil_temperature_trigger": "Gebruik bodemtemperatuur als trigger voor probleem",
           "vpd_trigger": "Gebruik VPD als trigger voor probleem"
+        },
+        "data_description": {
+          "moisture_trigger": "Bepaalt ook de taken voor water geven: aangevinkt opent en sluit de bodemvochtsensor ze; uitgevinkt volgt water geven het ingestelde interval.",
+          "conductivity_trigger": "Bepaalt ook de bemestingstaken: aangevinkt opent en sluit de geleidbaarheidssensor ze; uitgevinkt volgt bemesten het bemestingsinterval.",
+          "illuminance_trigger": "Lichtproblemen markeren ook de rij Licht & grond op de plantverzorgingskaart.",
+          "dli_trigger": "Lichtproblemen markeren ook de rij Licht & grond op de plantverzorgingskaart."
         }
       },
       "replace_sensor": {
         "title": "Sensoren vervangen",
-        "description": "Replace external sensors for **{plant_name}**. Clear a field to remove that sensor.",
+        "description": "Vervang externe sensoren voor **{plant_name}**. Maak een veld leeg om die sensor te verwijderen.",
         "data": {
           "source_device": "Sensoren invullen vanaf apparaat",
           "temperature_sensor": "Temperatuursensor",
@@ -295,7 +330,31 @@
         "data_description": {
           "source_device": "Kies een apparaat, bijvoorbeeld een bodemsensor, en verstuur het formulier om de velden hieronder te vullen met de entiteiten ervan. Het formulier opent opnieuw zodat u ze kunt controleren voordat u verdergaat; velden die u al hebt ingevuld blijven behouden."
         }
+      },
+      "care_tasks": {
+        "title": "Verzorgingstaken",
+        "description": "Houd de verzorgingstaken van **{plant_name}** bij in een takenlijst. Kies een bestaande lijst of typ een naam om een nieuwe te maken. Planten die dezelfde lijst gebruiken, delen die.",
+        "data": {
+          "care_todo": "Deze takenlijst gebruiken",
+          "care_todo_new": "Of een nieuwe lijst maken met de naam",
+          "water_interval": "Water geven elke (dagen, 0 = uit)",
+          "fertilize_interval": "Bemesten elke (dagen, 0 = uit)",
+          "repot_interval": "Verpotten elke (dagen, 0 = uit)",
+          "prune_interval": "Snoeien elke (dagen, 0 = uit)",
+          "water_lead_days": "Water geven toevoegen vóór de voorspelde droge dag (dagen, 0 = uit)"
+        },
+        "data_description": {
+          "care_todo": "Met een bodemvochtsensor en de bijbehorende probleemtrigger ingeschakeld wordt water geven toegevoegd zodra de grond droog wordt, en afgevinkt zodra water geven wordt gedetecteerd. Hetzelfde geldt voor bemesten en de geleidbaarheidssensor. Anders wordt een interval gebruikt.",
+          "care_todo_new": "Een nieuwe lokale takenlijst. Als er al een lijst met deze naam bestaat, wordt die gebruikt. Laat dit leeg om de hierboven gekozen lijst te gebruiken.",
+          "water_lead_days": "Met een bodemvochtsensor voorspelt de plant wanneer de grond droog zal zijn. Zodra een betrouwbare voorspelling zo dichtbij is, wordt water geven toegevoegd met de voorspelde datum. Droge grond voegt het nog steeds meteen toe."
+        }
       }
+    },
+    "error": {
+      "todo_list_not_created": "De takenlijst kon niet worden aangemaakt.",
+      "todo_list_pick_or_create": "Kies een bestaande lijst of typ een naam voor een nieuwe, niet allebei.",
+      "todo_list_missing": "Deze takenlijst bestaat niet.",
+      "todo_list_unsupported": "Deze takenlijst kan geen verzorgingsitems bevatten; er ontbreekt: {missing}."
     }
   },
   "services": {
@@ -310,6 +369,20 @@
         "new_sensor": {
           "name": "Sensorentiteit",
           "description": "Entiteits-ID van de nieuwe sensor. Laat leeg om de sensor te verwijderen."
+        }
+      }
+    },
+    "mark_cared": {
+      "name": "Markeren als verzorgd",
+      "description": "Legt vast dat een plant water heeft gekregen, bemest, verpot of gesnoeid is, vandaag of op een eerdere dag. Vinkt het openstaande verzorgingsitem af en plant het volgende vanaf die dag.",
+      "fields": {
+        "care": {
+          "name": "Verzorging",
+          "description": "Wat er is gedaan."
+        },
+        "date": {
+          "name": "Datum",
+          "description": "De dag waarop het is gedaan. Laat leeg voor vandaag; de datum mag niet in de toekomst liggen."
         }
       }
     }
@@ -744,6 +817,22 @@
           "description": "De sensor moet minstens zo lang in deze status blijven voordat de trigger afgaat."
         }
       }
+    },
+    "watered": {
+      "name": "Plant water gegeven",
+      "description": "Gaat af wanneer de plant water krijgt: gedetecteerd aan een snelle stijging van de bodemvochtigheid, of aan een item voor water geven dat in de takenlijst wordt afgevinkt."
+    },
+    "fertilized": {
+      "name": "Plant bemest",
+      "description": "Gaat af wanneer een bemestingsitem van de plant in de takenlijst wordt afgevinkt."
+    },
+    "repotted": {
+      "name": "Plant verpot",
+      "description": "Gaat af wanneer een verpotitem van de plant in de takenlijst wordt afgevinkt."
+    },
+    "pruned": {
+      "name": "Plant gesnoeid",
+      "description": "Gaat af wanneer een snoei-item van de plant in de takenlijst wordt afgevinkt."
     }
   },
   "conditions": {
@@ -936,6 +1025,18 @@
     },
     "plant_entity_not_added": {
       "message": "De plantentiteit {entity_id} is niet aan Home Assistant toegevoegd, mogelijk omdat de unieke ID al in gebruik is."
+    },
+    "care_date_in_future": {
+      "message": "De verzorgingsdatum {date} ligt in de toekomst."
+    },
+    "plant_not_found": {
+      "message": "{entity_id} is geen ingestelde plant."
+    },
+    "no_plant_targeted": {
+      "message": "Er is geen plant geselecteerd."
+    },
+    "care_tasks_starting": {
+      "message": "De verzorgingstaken van {entity_id} worden nog opgestart; probeer het zo opnieuw."
     }
   },
   "issues": {
@@ -946,6 +1047,30 @@
     "missing_flower_card": {
       "title": "Een dashboardresource verwijst naar een verwijderde flower card",
       "description": "In je dashboardresources staat nog een flower card waarvan het bestand verdwenen is: {urls}\n\nDeze vermelding telt niet meer als geïnstalleerde kaart, dus Plant Monitor kan gewoon zijn eigen kaart laden. Verwijder de achtergebleven resource onder Instellingen → Dashboards → Resources, of uit de `lovelace`-resources in je YAML-configuratie, zodat de browser niet meer naar het ontbrekende bestand blijft vragen."
+    },
+    "care_todo_list_missing": {
+      "title": "De takenlijst voor {plant_name} is verdwenen",
+      "description": "De verzorgingstaken van **{plant_name}** staan in `{todo_list}`, die niet meer bestaat. Kies een andere lijst of zet verzorgingstaken uit via Instellingen → Apparaten en diensten → Plant Monitor → {plant_name} → Configureren → Verzorgingstaken."
+    },
+    "care_todo_list_unsupported": {
+      "title": "De takenlijst voor {plant_name} kan geen verzorgingsitems bevatten",
+      "description": "De verzorgingstaken van **{plant_name}** staan in `{todo_list}`, waarin dit ontbreekt: {missing}. Kies een andere lijst of zet verzorgingstaken uit via Instellingen → Apparaten en diensten → Plant Monitor → {plant_name} → Configureren → Verzorgingstaken."
+    }
+  },
+  "common": {
+    "care_item_water": "{name} water geven",
+    "care_item_fertilize": "{name} bemesten",
+    "care_item_repot": "{name} verpotten",
+    "care_item_prune": "{name} snoeien"
+  },
+  "selector": {
+    "care_type": {
+      "options": {
+        "water": "Water geven",
+        "fertilize": "Bemesten",
+        "repot": "Verpotten",
+        "prune": "Snoeien"
+      }
     }
   },
   "device": {
