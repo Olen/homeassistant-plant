@@ -13,6 +13,7 @@ from .const import (
     ATTR_THRESHOLDS,
     DOMAIN,
 )
+from .summary import is_summary_entry
 
 REDACTED = "**REDACTED**"
 
@@ -31,6 +32,10 @@ async def async_get_config_entry_diagnostics(
             "options": dict(entry.options),
         },
     }
+
+    if is_summary_entry(entry):
+        data["summary"] = entry.runtime_data.data.as_dict()
+        return data
 
     # Get plant data if available
     if DOMAIN in hass.data and entry.entry_id in hass.data[DOMAIN]:

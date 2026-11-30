@@ -84,7 +84,7 @@ def _loaded_plants(hass: HomeAssistant) -> dict[str, PlantDevice]:
     for entry in hass.config_entries.async_loaded_entries(DOMAIN):
         entry_data = hass.data[DOMAIN].get(entry.entry_id, {})
         if ATTR_PLANT not in entry_data:
-            # The entry that holds no plant, only settings
+            # The plant summary, or an entry that holds only settings
             continue
         plant = entry_data[ATTR_PLANT]
         if plant.care_events is None:

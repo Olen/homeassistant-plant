@@ -40,6 +40,23 @@
       },
       "next_watering": {
         "name": "下次浇水"
+      },
+      "plants_needing_attention": {
+        "name": "需要照料的植物",
+        "state_attributes": {
+          "plants": {
+            "name": "植物"
+          }
+        }
+      },
+      "tasks_needing_attention": {
+        "name": "待办任务"
+      },
+      "overdue_tasks": {
+        "name": "逾期任务"
+      },
+      "plants_with_problem": {
+        "name": "有问题的植物"
       }
     },
     "number": {
@@ -226,6 +243,9 @@
           "entity_picture": "图片URL"
         }
       }
+    },
+    "abort": {
+      "already_configured": "植物概览已设置。"
     }
   },
   "options": {
@@ -292,6 +312,11 @@
           "description": "新传感器的实体ID。留空以移除传感器。"
         }
       }
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "植物概览"
     }
   }
 }

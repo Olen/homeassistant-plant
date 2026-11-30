@@ -40,6 +40,23 @@
       },
       "next_watering": {
         "name": "Következő öntözés"
+      },
+      "plants_needing_attention": {
+        "name": "Figyelmet igénylő növények",
+        "state_attributes": {
+          "plants": {
+            "name": "Növények"
+          }
+        }
+      },
+      "tasks_needing_attention": {
+        "name": "Esedékes feladatok"
+      },
+      "overdue_tasks": {
+        "name": "Lejárt feladatok"
+      },
+      "plants_with_problem": {
+        "name": "Problémás növények"
       }
     },
     "number": {
@@ -226,6 +243,9 @@
           "entity_picture": "Kép URL"
         }
       }
+    },
+    "abort": {
+      "already_configured": "A növényösszesítő már be van állítva."
     }
   },
   "options": {
@@ -292,6 +312,11 @@
           "description": "Az új érzékelő entitás azonosítója. Hagyja üresen az érzékelő eltávolításához."
         }
       }
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "Növényösszesítő"
     }
   }
 }
