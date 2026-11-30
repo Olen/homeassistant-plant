@@ -39,7 +39,21 @@
         "name": "Défice de pressão de vapor"
       },
       "next_watering": {
-        "name": "Próxima rega"
+        "name": "Próxima rega",
+        "state_attributes": {
+          "readings": {
+            "name": "Leituras usadas"
+          },
+          "fit_error": {
+            "name": "Dispersão em torno da linha de secagem"
+          },
+          "margin_hours": {
+            "name": "Incerteza (± horas)"
+          },
+          "confident": {
+            "name": "Fiável o suficiente para adicionar a rega antecipadamente"
+          }
+        }
       },
       "plants_needing_attention": {
         "name": "Plantas que precisam de atenção",
@@ -116,6 +130,20 @@
       },
       "lux_to_ppfd": {
         "name": "Fator Lux para PPFD"
+      }
+    },
+    "event": {
+      "watered": {
+        "name": "Regada"
+      },
+      "fertilized": {
+        "name": "Fertilizada"
+      },
+      "repotted": {
+        "name": "Transplantada"
+      },
+      "pruned": {
+        "name": "Podada"
       }
     }
   },
@@ -252,10 +280,11 @@
     "step": {
       "init": {
         "title": "Opções",
-        "description": "**{plant_name}**",
+        "description": "**{plant_name}**\n\nTarefas de cuidados: {care_todo_list}",
         "menu_options": {
           "plant_properties": "Propriedades da planta",
-          "replace_sensor": "Substituir sensores"
+          "replace_sensor": "Substituir sensores",
+          "care_tasks": "Tarefas de cuidados"
         }
       },
       "plant_properties": {
@@ -277,6 +306,12 @@
           "co2_trigger": "Usar CO2 como gatilho de problema",
           "soil_temperature_trigger": "Usar temperatura do solo como gatilho de problema",
           "vpd_trigger": "Usar VPD como gatilho de problema"
+        },
+        "data_description": {
+          "moisture_trigger": "Também decide as tarefas de rega: se estiver marcado, o sensor de humidade abre-as e fecha-as; se não estiver, a rega segue o intervalo de rega.",
+          "conductivity_trigger": "Também decide as tarefas de fertilização: se estiver marcado, o sensor de condutividade abre-as e fecha-as; se não estiver, a fertilização segue o intervalo de fertilização.",
+          "illuminance_trigger": "Os problemas de luz também assinalam a linha Luz e solo no cartão de cuidados da planta.",
+          "dli_trigger": "Os problemas de luz também assinalam a linha Luz e solo no cartão de cuidados da planta."
         }
       },
       "replace_sensor": {
@@ -295,7 +330,31 @@
         "data_description": {
           "source_device": "Selecione um dispositivo, como um sensor de solo, e submeta o formulário para preencher os campos abaixo a partir das suas entidades. O formulário volta a abrir para que os possa rever antes de continuar; os campos que já preencheu são mantidos."
         }
+      },
+      "care_tasks": {
+        "title": "Tarefas de cuidados",
+        "description": "Guarde as tarefas de cuidados de **{plant_name}** numa lista de tarefas. Escolha uma lista existente ou escreva um nome para criar uma nova. As plantas que usam a mesma lista partilham-na.",
+        "data": {
+          "care_todo": "Usar esta lista de tarefas",
+          "care_todo_new": "Ou criar uma nova lista com o nome",
+          "water_interval": "Regar a cada (dias, 0 = desligado)",
+          "fertilize_interval": "Fertilizar a cada (dias, 0 = desligado)",
+          "repot_interval": "Transplantar a cada (dias, 0 = desligado)",
+          "prune_interval": "Podar a cada (dias, 0 = desligado)",
+          "water_lead_days": "Adicionar a rega antes do dia previsto de solo seco (dias, 0 = desligado)"
+        },
+        "data_description": {
+          "care_todo": "Com um sensor de humidade e o respetivo gatilho de problema ativado, a rega é adicionada quando o solo fica seco e marcada como concluída quando é detetada uma rega. O mesmo acontece com a fertilização e o sensor de condutividade. Caso contrário, é usado um intervalo.",
+          "care_todo_new": "Uma nova lista Local To-do. Se já existir uma lista com este nome, é essa que é usada. Deixe em branco para usar a lista escolhida acima.",
+          "water_lead_days": "Com um sensor de humidade, a planta prevê quando o solo vai ficar seco. Quando uma previsão fiável estiver a esta distância, a rega é adicionada com a data prevista. O solo seco continua a adicioná-la de imediato."
+        }
       }
+    },
+    "error": {
+      "todo_list_not_created": "Não foi possível criar a lista de tarefas.",
+      "todo_list_pick_or_create": "Escolha uma lista existente ou escreva um nome para uma nova, mas não ambos.",
+      "todo_list_missing": "Esta lista de tarefas não existe.",
+      "todo_list_unsupported": "Esta lista de tarefas não pode guardar itens de cuidados; falta-lhe: {missing}."
     }
   },
   "services": {
@@ -310,6 +369,20 @@
         "new_sensor": {
           "name": "Entidade do sensor",
           "description": "ID da entidade do novo sensor. Deixe em branco para remover o sensor."
+        }
+      }
+    },
+    "mark_cared": {
+      "name": "Marcar como cuidada",
+      "description": "Regista que uma planta foi regada, fertilizada, transplantada ou podada, hoje ou num dia anterior. Marca como concluído o item de cuidados em aberto e planeia o seguinte a partir desse dia.",
+      "fields": {
+        "care": {
+          "name": "Cuidado",
+          "description": "O que foi feito."
+        },
+        "date": {
+          "name": "Data",
+          "description": "O dia em que foi feito. Deixe em branco para hoje; não pode ser no futuro."
         }
       }
     }
@@ -744,6 +817,22 @@
           "description": "O sensor tem de permanecer neste estado durante pelo menos este tempo antes de o acionador disparar."
         }
       }
+    },
+    "watered": {
+      "name": "Planta regada",
+      "description": "Aciona quando a planta é regada: detetado por uma subida rápida da humidade do solo, ou por um item de rega marcado como concluído na sua lista de tarefas."
+    },
+    "fertilized": {
+      "name": "Planta fertilizada",
+      "description": "Aciona quando um item de fertilização da planta é marcado como concluído na sua lista de tarefas."
+    },
+    "repotted": {
+      "name": "Planta transplantada",
+      "description": "Aciona quando um item de transplante da planta é marcado como concluído na sua lista de tarefas."
+    },
+    "pruned": {
+      "name": "Planta podada",
+      "description": "Aciona quando um item de poda da planta é marcado como concluído na sua lista de tarefas."
     }
   },
   "conditions": {
@@ -936,6 +1025,18 @@
     },
     "plant_entity_not_added": {
       "message": "A entidade de planta {entity_id} não foi adicionada ao Home Assistant, possivelmente porque o seu ID único já está em uso."
+    },
+    "care_date_in_future": {
+      "message": "A data de cuidado {date} está no futuro."
+    },
+    "plant_not_found": {
+      "message": "{entity_id} não é uma planta configurada."
+    },
+    "no_plant_targeted": {
+      "message": "Nenhuma planta foi selecionada."
+    },
+    "care_tasks_starting": {
+      "message": "As tarefas de cuidados de {entity_id} ainda estão a iniciar; tente novamente daqui a pouco."
     }
   },
   "issues": {
@@ -946,6 +1047,30 @@
     "missing_flower_card": {
       "title": "Um recurso do painel aponta para um cartão de flor removido",
       "description": "Os recursos do seu painel ainda incluem um cartão de flor cujo ficheiro já não existe: {urls}\n\nEssa entrada deixou de contar como cartão instalado, por isso não impede o Plant Monitor de carregar o seu. Elimine o recurso que sobrou em Definições → Painéis → Recursos, ou nos recursos `lovelace` da sua configuração YAML, para que o navegador deixe de pedir o ficheiro em falta."
+    },
+    "care_todo_list_missing": {
+      "title": "A lista de tarefas de {plant_name} desapareceu",
+      "description": "As tarefas de cuidados de **{plant_name}** são guardadas em `{todo_list}`, que já não existe. Escolha outra lista ou desative as tarefas de cuidados em Definições → Dispositivos e serviços → Plant Monitor → {plant_name} → Configurar → Tarefas de cuidados."
+    },
+    "care_todo_list_unsupported": {
+      "title": "A lista de tarefas de {plant_name} não pode guardar itens de cuidados",
+      "description": "As tarefas de cuidados de **{plant_name}** são guardadas em `{todo_list}`, à qual falta: {missing}. Escolha outra lista ou desative as tarefas de cuidados em Definições → Dispositivos e serviços → Plant Monitor → {plant_name} → Configurar → Tarefas de cuidados."
+    }
+  },
+  "common": {
+    "care_item_water": "Regar {name}",
+    "care_item_fertilize": "Fertilizar {name}",
+    "care_item_repot": "Transplantar {name}",
+    "care_item_prune": "Podar {name}"
+  },
+  "selector": {
+    "care_type": {
+      "options": {
+        "water": "Regar",
+        "fertilize": "Fertilizar",
+        "repot": "Transplantar",
+        "prune": "Podar"
+      }
     }
   },
   "device": {
