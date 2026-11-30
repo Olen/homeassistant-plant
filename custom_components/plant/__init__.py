@@ -606,11 +606,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Handle removal of a config entry (permanent deletion).
-
-    This is called when a config entry is permanently removed, not just unloaded.
-    It ensures all entity and device registry entries are cleaned up properly.
-    """
+    """Clear the plant's repair issue and open care items when it is deleted."""
     _LOGGER.debug("Removing config entry %s permanently", entry.entry_id)
     ent_reg = er.async_get(hass)
     ir.async_delete_issue(hass, DOMAIN, _care_list_issue_id(entry))
@@ -627,18 +623,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
                 todo_entity_id,
                 err,
             )
-
-    # Remove all entity registry entries associated with this config entry
-    entities_to_remove = er.async_entries_for_config_entry(ent_reg, entry.entry_id)
-    for entity_entry in entities_to_remove:
-        _LOGGER.debug("Removing entity registry entry: %s", entity_entry.entity_id)
-        ent_reg.async_remove(entity_entry.entity_id)
-
-    # Remove device registry entries
-    dev_reg = dr.async_get(hass)
-    for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
-        _LOGGER.debug("Removing device registry entry: %s", device.id)
-        dev_reg.async_remove_device(device.id)
 
 
 @websocket_api.websocket_command(
