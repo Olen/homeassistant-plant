@@ -39,7 +39,21 @@
         "name": "Damptrykkdefisitt"
       },
       "next_watering": {
-        "name": "Neste vanning"
+        "name": "Neste vanning",
+        "state_attributes": {
+          "readings": {
+            "name": "Målinger brukt"
+          },
+          "fit_error": {
+            "name": "Spredning rundt uttørkingslinjen"
+          },
+          "margin_hours": {
+            "name": "Usikkerhet (± timer)"
+          },
+          "confident": {
+            "name": "Pålitelig nok til å legge inn vanning tidlig"
+          }
+        }
       },
       "plants_needing_attention": {
         "name": "Planter som trenger stell",
@@ -119,10 +133,18 @@
       }
     },
     "event": {
-      "watered": {},
-      "fertilized": {},
-      "repotted": {},
-      "pruned": {}
+      "watered": {
+        "name": "Vannet"
+      },
+      "fertilized": {
+        "name": "Gjødslet"
+      },
+      "repotted": {
+        "name": "Pottet om"
+      },
+      "pruned": {
+        "name": "Beskåret"
+      }
     }
   },
   "entity_component": {
@@ -258,10 +280,11 @@
     "step": {
       "init": {
         "title": "Innstillinger",
-        "description": "**{plant_name}**",
+        "description": "**{plant_name}**\n\nStelloppgaver: {care_todo_list}",
         "menu_options": {
           "plant_properties": "Planteegenskaper",
-          "replace_sensor": "Erstatt sensorer"
+          "replace_sensor": "Erstatt sensorer",
+          "care_tasks": "Stelloppgaver"
         }
       },
       "plant_properties": {
@@ -284,7 +307,12 @@
           "soil_temperature_trigger": "Bruk jordtemperatur som trigger for «problem»-status",
           "vpd_trigger": "Bruk VPD som trigger for «problem»-status"
         },
-        "data_description": {}
+        "data_description": {
+          "moisture_trigger": "Styrer også vanningsoppgavene: Når den er krysset av, er det fuktighetssensoren som legger dem inn og krysser dem av. Ellers følger vanningen vanningsintervallet.",
+          "conductivity_trigger": "Styrer også gjødslingsoppgavene: Når den er krysset av, er det ledningsevnesensoren som legger dem inn og krysser dem av. Ellers følger gjødslingen gjødslingsintervallet.",
+          "illuminance_trigger": "Lysproblemer markerer også raden «Lys og jord» på plantestellkortet.",
+          "dli_trigger": "Lysproblemer markerer også raden «Lys og jord» på plantestellkortet."
+        }
       },
       "replace_sensor": {
         "title": "Erstatt sensorer",
@@ -304,11 +332,30 @@
         }
       },
       "care_tasks": {
-        "data": {},
-        "data_description": {}
+        "title": "Stelloppgaver",
+        "description": "Hold styr på stellet av **{plant_name}** i en gjøremålsliste. Velg en eksisterende liste, eller skriv inn et navn for å opprette en ny. Planter som bruker samme liste, deler den.",
+        "data": {
+          "care_todo": "Bruk denne gjøremålslisten",
+          "care_todo_new": "Eller opprett en ny liste med navnet",
+          "water_interval": "Vanningsintervall (dager, 0 = av)",
+          "fertilize_interval": "Gjødslingsintervall (dager, 0 = av)",
+          "repot_interval": "Ompottingsintervall (dager, 0 = av)",
+          "prune_interval": "Beskjæringsintervall (dager, 0 = av)",
+          "water_lead_days": "Legg inn vanning så mange dager før jorda ventes å bli tørr (0 = av)"
+        },
+        "data_description": {
+          "care_todo": "Med en fuktighetssensor og problemtriggeren for den slått på, legges vanning inn når jorda blir tørr, og krysses av når vanning oppdages. Det samme gjelder gjødsling og ledningsevnesensoren. Ellers brukes et fast intervall.",
+          "care_todo_new": "En ny Local To-do-liste. Finnes det allerede en liste med dette navnet, brukes den. La feltet stå tomt for å bruke listen du valgte over.",
+          "water_lead_days": "Med en fuktighetssensor anslår planten når jorda blir tørr. Når et pålitelig anslag er så nær, legges vanningen inn med den anslåtte datoen. Er jorda allerede tørr, legges den fortsatt inn med en gang."
+        }
       }
     },
-    "error": {}
+    "error": {
+      "todo_list_not_created": "Gjøremålslisten kunne ikke opprettes.",
+      "todo_list_pick_or_create": "Velg en eksisterende liste eller skriv inn navnet på en ny, ikke begge deler.",
+      "todo_list_missing": "Denne gjøremålslisten finnes ikke.",
+      "todo_list_unsupported": "Denne gjøremålslisten kan ikke brukes til stelloppgaver; den mangler: {missing}."
+    }
   },
   "services": {
     "replace_sensor": {
@@ -322,6 +369,20 @@
         "new_sensor": {
           "name": "Sensorenhet",
           "description": "Enhets-ID for den nye sensoren. La stå tom for å fjerne sensoren."
+        }
+      }
+    },
+    "mark_cared": {
+      "name": "Registrer stell",
+      "description": "Registrerer at en plante er vannet, gjødslet, pottet om eller beskåret, i dag eller en tidligere dag. Krysser av den åpne stelloppgaven og planlegger den neste ut fra den dagen.",
+      "fields": {
+        "care": {
+          "name": "Stell",
+          "description": "Hva som ble gjort."
+        },
+        "date": {
+          "name": "Dato",
+          "description": "Dagen det ble gjort. La feltet stå tomt for i dag; datoen kan ikke være fram i tid."
         }
       }
     }
@@ -757,10 +818,22 @@
         }
       }
     },
-    "watered": {},
-    "fertilized": {},
-    "repotted": {},
-    "pruned": {}
+    "watered": {
+      "name": "Plante vannet",
+      "description": "Trigges når planten blir vannet: oppdaget ut fra en rask økning i jordfuktigheten, eller fordi en vanningsoppgave er krysset av i gjøremålslisten."
+    },
+    "fertilized": {
+      "name": "Plante gjødslet",
+      "description": "Trigges når en gjødslingsoppgave for planten krysses av i gjøremålslisten."
+    },
+    "repotted": {
+      "name": "Plante pottet om",
+      "description": "Trigges når en ompottingsoppgave for planten krysses av i gjøremålslisten."
+    },
+    "pruned": {
+      "name": "Plante beskåret",
+      "description": "Trigges når en beskjæringsoppgave for planten krysses av i gjøremålslisten."
+    }
   },
   "conditions": {
     "has_problem": {
@@ -952,6 +1025,18 @@
     },
     "plant_entity_not_added": {
       "message": "Plante-entiteten {entity_id} ble ikke lagt til i Home Assistant, kanskje fordi den unike ID-en allerede er i bruk."
+    },
+    "care_date_in_future": {
+      "message": "Stelldatoen {date} er fram i tid."
+    },
+    "plant_not_found": {
+      "message": "{entity_id} er ikke en plante som er satt opp."
+    },
+    "no_plant_targeted": {
+      "message": "Ingen plante er valgt."
+    },
+    "care_tasks_starting": {
+      "message": "Stelloppgavene for {entity_id} er ikke klare ennå; prøv igjen om litt."
     }
   },
   "issues": {
@@ -962,6 +1047,30 @@
     "missing_flower_card": {
       "title": "En dashbordressurs peker på et fjernet flower card",
       "description": "Dashbordressursene dine viser fortsatt til et flower card der filen er borte: {urls}\n\nDen oppføringen regnes ikke lenger som et installert kort, så den hindrer ikke Plant Monitor i å laste sitt eget. Slett den gjenværende ressursen under Innstillinger → Dashbord → Ressurser, eller fra `lovelace`-ressursene i YAML-konfigurasjonen, så slutter nettleseren å spørre etter filen som mangler."
+    },
+    "care_todo_list_missing": {
+      "title": "Gjøremålslisten for {plant_name} er borte",
+      "description": "Stelloppgavene for **{plant_name}** ligger i `{todo_list}`, som ikke finnes lenger. Velg en annen liste, eller slå av stelloppgaver under Innstillinger → Enheter og tjenester → Plant Monitor → {plant_name} → Konfigurer → Stelloppgaver."
+    },
+    "care_todo_list_unsupported": {
+      "title": "Gjøremålslisten for {plant_name} kan ikke brukes til stelloppgaver",
+      "description": "Stelloppgavene for **{plant_name}** ligger i `{todo_list}`, som mangler: {missing}. Velg en annen liste, eller slå av stelloppgaver under Innstillinger → Enheter og tjenester → Plant Monitor → {plant_name} → Konfigurer → Stelloppgaver."
+    }
+  },
+  "common": {
+    "care_item_water": "Vann {name}",
+    "care_item_fertilize": "Gjødsle {name}",
+    "care_item_repot": "Potte om {name}",
+    "care_item_prune": "Beskjær {name}"
+  },
+  "selector": {
+    "care_type": {
+      "options": {
+        "water": "Vanning",
+        "fertilize": "Gjødsling",
+        "repot": "Ompotting",
+        "prune": "Beskjæring"
+      }
     }
   },
   "device": {
