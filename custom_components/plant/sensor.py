@@ -56,7 +56,7 @@ from homeassistant.helpers.entity import (
     EntityCategory,
     async_generate_entity_id,
 )
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.entity_registry import (
     EVENT_ENTITY_REGISTRY_UPDATED,
     EventEntityRegistryUpdatedData,
@@ -162,7 +162,9 @@ _INTEGRATION_SENSOR_TAKES_DEVICE_CLASS = (
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> bool:
     """Set up Plant Sensors from a config entry."""
     _LOGGER.debug(entry.data)
@@ -807,7 +809,6 @@ class PlantCurrentStatus(RestoreSensor):
 class PlantCurrentIlluminance(PlantCurrentStatus):
     """Entity class for the current illuminance meter"""
 
-    _attr_device_class = SensorDeviceClass.ILLUMINANCE
     _attr_icon = ICON_ILLUMINANCE
     _attr_native_unit_of_measurement = LIGHT_LUX
     _attr_suggested_display_precision = 1
@@ -824,6 +825,14 @@ class PlantCurrentIlluminance(PlantCurrentStatus):
             FLOW_SENSOR_ILLUMINANCE
         )
         super().__init__(hass, config, plantdevice)
+
+    @property
+    def device_class(self) -> SensorDeviceClass | None:
+        """Illuminance for a lux reading, none for a source that reports PPFD."""
+        # HA accepts only lx for the illuminance device class
+        if self.native_unit_of_measurement == LIGHT_LUX:
+            return SensorDeviceClass.ILLUMINANCE
+        return None
 
 
 class PlantCurrentConductivity(PlantCurrentStatus):

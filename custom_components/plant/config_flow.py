@@ -1332,11 +1332,9 @@ async def refresh_plant_from_openplantbook(
                 plant.name,
             )
             continue
-        # Disabled threshold entities (e.g. CO2 thresholds when no CO2
-        # sensor is configured) get aborted by HA's EntityPlatform with
-        # entity.hass set back to None. The instance is still referenced
-        # from plant.add_thresholds, but it cannot publish state — skip.
-        if set_entity.hass is None:
+        # A disabled threshold (e.g. CO2 without a CO2 sensor) cannot publish
+        # state; one disabled after setup still has its hass reference.
+        if not set_entity.enabled:
             _LOGGER.debug(
                 "Threshold entity for '%s' is disabled on plant %s, skipping",
                 key,

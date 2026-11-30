@@ -284,36 +284,24 @@ class TestIntegrationSetup:
         # Verify device is removed from registry
         assert dr.async_entries_for_config_entry(device_registry, entry_id) == []
 
-    async def test_update_registry_sets_device_id(
+    async def test_update_registry_updates_the_plant_device(
         self,
         hass: HomeAssistant,
         init_integration: MockConfigEntry,
     ) -> None:
-        """Test update_registry records the device id without a registry lookup.
-
-        async_get_or_create already returns the device entry, so the plant must
-        not fall back to the deprecated device_registry.async_get_device().
-        """
+        """Test update_registry pushes a new species to the existing device."""
         plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
         device_registry = dr.async_get(hass)
+
+        plant.display_species = "Ficus lyrata"
+        plant.update_registry()
 
         devices = dr.async_entries_for_config_entry(
             device_registry, init_integration.entry_id
         )
         assert len(devices) == 1
-        assert plant.device_id == devices[0].id
-
-        # Re-running must be idempotent and keep the same device.
-        plant.update_registry()
-        assert plant.device_id == devices[0].id
-        assert (
-            len(
-                dr.async_entries_for_config_entry(
-                    device_registry, init_integration.entry_id
-                )
-            )
-            == 1
-        )
+        assert devices[0].id == plant.device_entry.id
+        assert devices[0].model == "Ficus lyrata"
 
     async def test_setup_completes_when_registry_entry_not_immediate(
         self,

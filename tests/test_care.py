@@ -839,6 +839,26 @@ class TestEventEntities:
         assert _care_events(hass, "watered") == ["watered"]
         assert _care_events(hass, "fertilized") == []
 
+    async def test_watering_skips_an_event_entity_disabled_while_running(
+        self,
+        hass: HomeAssistant,
+        plant_config_data: dict[str, Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        await _setup_plant(hass, plant_config_data, {})
+        await _set_moisture(hass, 20)
+        registry = er.async_get(hass)
+        watered = registry.async_get_entity_id(
+            "event", DOMAIN, f"{TEST_ENTRY_ID}-watered"
+        )
+        registry.async_update_entity(watered, disabled_by=er.RegistryEntryDisabler.USER)
+        await hass.async_block_till_done()
+
+        await _set_moisture(hass, 35)
+
+        assert _care_events(hass, "watered") == []
+        assert "while it is disabled" not in caplog.text
+
 
 @pytest.mark.usefixtures("mock_external_sensors", "record_care_events")
 class TestIntervals:
