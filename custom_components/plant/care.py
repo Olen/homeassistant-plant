@@ -268,6 +268,9 @@ class CareTasks:
         self._summaries: dict[str, str] = {}
         # uid -> care type of our items that were open at the last look
         self._open_items: dict[str, str] = {}
+        # Open items whose care was reported while the list failed; ticking them
+        # off on recovery is not new care
+        self._reported_uids: set[str] = set()
         self._lock = asyncio.Lock()
         self._unsubscribe: list[Callable[[], None]] = []
         # Set by async_stop; queued work checks it under the lock and does nothing
@@ -436,15 +439,21 @@ class CareTasks:
 
     async def async_fertilized(self) -> None:
         """Tick off the open fertilize item, or report the fertilizing directly."""
-        completed = await self._async_complete_open(CARE_FERTILIZE)
-        if completed == 0 and not self._stopped:
-            self._care_events[CARE_FERTILIZE].report()
+        await self._async_care_detected(CARE_FERTILIZE)
 
     async def async_watered(self) -> None:
         """Tick off the open watering item, or report the watering directly."""
-        completed = await self._async_complete_open(CARE_WATER)
-        if completed == 0 and not self._stopped:
-            self._care_events[CARE_WATER].report()
+        await self._async_care_detected(CARE_WATER)
+
+    async def _async_care_detected(self, care: str) -> None:
+        completed = await self._async_complete_open(care)
+        if completed > 0 or self._stopped:
+            return
+        if self._list_failing:
+            for uid, open_care in self._open_items.items():
+                if open_care == care:
+                    self._reported_uids.add(uid)
+        self._care_events[care].report()
 
     async def _async_complete_open(self, care: str) -> int:
         """Tick off this plant's open items of one care type; return how many."""
@@ -612,14 +621,17 @@ class CareTasks:
             if report_completed:
                 for uid, care in self._open_items.items():
                     item = by_uid.get(uid)
-                    if item is not None and item["status"] == STATUS_COMPLETED:
-                        just_completed.add(care)
+                    if item is None or item["status"] != STATUS_COMPLETED:
+                        continue
+                    just_completed.add(care)
+                    if uid not in self._reported_uids:
                         self._care_events[care].report(_completed_date(item))
             self._open_items = {
                 item["uid"]: item["care"]
                 for item in items
                 if item["status"] == STATUS_OPEN
             }
+            self._reported_uids &= set(self._open_items)
             await self._async_plan_interval_items(items, just_completed)
 
     async def _async_plan_interval_items(

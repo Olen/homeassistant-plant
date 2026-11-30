@@ -2132,6 +2132,7 @@ class TestListOutage:
         await hass.async_block_till_done()
 
         assert _current(todo_list, item).status == TodoItemStatus.COMPLETED
+        assert _care_events(hass, "watered") == ["watered"]
 
     async def test_a_change_during_a_failed_read_is_read_again(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
