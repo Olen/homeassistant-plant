@@ -31,6 +31,7 @@ from homeassistant.core import (
 )
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -40,7 +41,9 @@ from .const import (
     CARE_MODE_SENSOR,
     CARE_PRUNE,
     CARE_REPOT,
+    CARE_TYPES,
     CARE_WATER,
+    DOMAIN,
     FLOW_CARE_TODO,
     FLOW_FERTILIZE_INTERVAL,
     FLOW_PRUNE_INTERVAL,
@@ -60,12 +63,20 @@ MARKER_SEPARATOR = " · "
 STATUS_OPEN = "needs_action"
 STATUS_COMPLETED = "completed"
 
-SUMMARIES = {
-    CARE_WATER: "Water {name}",
-    CARE_FERTILIZE: "Fertilize {name}",
-    CARE_REPOT: "Repot {name}",
-    CARE_PRUNE: "Prune {name}",
-}
+
+async def async_care_summaries(hass: HomeAssistant) -> dict[str, str]:
+    """The item summary of each care type in the server language.
+
+    Home Assistant fills in English for keys a language has not translated.
+    """
+    translations = await async_get_translations(
+        hass, hass.config.language, "common", {DOMAIN}
+    )
+    summaries = {}
+    for care in CARE_TYPES:
+        summaries[care] = translations[f"component.{DOMAIN}.common.care_item_{care}"]
+    return summaries
+
 
 # What care tasks call on a list: add, tick off and rename, with a marker in
 # the description and a due date
@@ -96,7 +107,7 @@ def care_of(item: dict[str, Any], plant_entity_id: str) -> str | None:
     """The care type of one of this plant's items, or None for anything else."""
     for line in item.get("description", "").splitlines():
         entity_id, separator, care = line.strip().partition(MARKER_SEPARATOR)
-        if separator and entity_id == plant_entity_id and care in SUMMARIES:
+        if separator and entity_id == plant_entity_id and care in CARE_TYPES:
             return care
     return None
 
@@ -243,6 +254,8 @@ class CareTasks:
         self._intervals = intervals
         self._modes = modes
         self._care_events = care_events
+        # Item summary per care type, in the server language; set by async_start
+        self._summaries: dict[str, str] = {}
         # uid -> care type of our items that were open at the last look
         self._open_items: dict[str, str] = {}
         self._lock = asyncio.Lock()
@@ -263,6 +276,7 @@ class CareTasks:
 
         A list that cannot be read yet is read when it next changes state.
         """
+        self._summaries = await async_care_summaries(self._hass)
         self._unsubscribe = [
             async_track_state_change_event(
                 self._hass, [self._todo_entity_id], self._todo_changed
@@ -495,7 +509,7 @@ class CareTasks:
                 for item in items:
                     if item["status"] != STATUS_OPEN:
                         continue
-                    summary = SUMMARIES[item["care"]].format(name=self._plant_name())
+                    summary = self._summary(item["care"])
                     if item["summary"] == summary:
                         continue
                     await self._hass.services.async_call(
@@ -610,8 +624,11 @@ class CareTasks:
             return None
         return dt_util.as_local(datetime.fromisoformat(state.state)).date()
 
+    def _summary(self, care: str) -> str:
+        return self._summaries[care].format(name=self._plant_name())
+
     async def _async_add(self, care: str, due: date) -> None:
-        summary = SUMMARIES[care].format(name=self._plant_name())
+        summary = self._summary(care)
         _LOGGER.debug("Adding '%s' due %s to %s", summary, due, self._todo_entity_id)
         await self._hass.services.async_call(
             TODO_DOMAIN,

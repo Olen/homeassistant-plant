@@ -2415,6 +2415,54 @@ class TestMovingToAnotherList:
         ]
 
 
+FERTILIZE_AND_REPOT_BY_INTERVAL = {**FERTILIZE_BY_INTERVAL, FLOW_REPOT_INTERVAL: 365}
+
+
+@pytest.mark.usefixtures("mock_external_sensors")
+class TestItemLanguage:
+    """Item summaries follow the server language, with English as the fallback."""
+
+    async def test_items_are_named_in_the_server_language(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        await hass.config.async_update(language="de")
+        todo_list = await _setup_todo_list(hass)
+        german = {
+            f"component.{DOMAIN}.common.care_item_{care}": text
+            for care, text in {
+                CARE_WATER: "{name} gießen",
+                CARE_FERTILIZE: "{name} düngen",
+                CARE_REPOT: "{name} umtopfen",
+                CARE_PRUNE: "{name} beschneiden",
+            }.items()
+        }
+
+        with patch(
+            "custom_components.plant.care.async_get_translations",
+            AsyncMock(return_value=german),
+        ) as get_translations:
+            await _setup_plant(hass, plant_config_data, FERTILIZE_AND_REPOT_BY_INTERVAL)
+
+        get_translations.assert_called_once_with(hass, "de", "common", {DOMAIN})
+        assert sorted(i.summary for i in _own(todo_list)) == [
+            f"{TEST_PLANT_NAME} düngen",
+            f"{TEST_PLANT_NAME} umtopfen",
+        ]
+
+    async def test_a_language_without_the_strings_gets_english(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        await hass.config.async_update(language="de")
+        todo_list = await _setup_todo_list(hass)
+
+        await _setup_plant(hass, plant_config_data, FERTILIZE_AND_REPOT_BY_INTERVAL)
+
+        assert sorted(i.summary for i in _own(todo_list)) == [
+            f"Fertilize {TEST_PLANT_NAME}",
+            f"Repot {TEST_PLANT_NAME}",
+        ]
+
+
 class TestSharedListSyncs:
     """Each plant reads a shared list once per burst of changes."""
 

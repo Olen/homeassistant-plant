@@ -994,5 +994,11 @@
       "title": "The to-do list for {plant_name} cannot hold care items",
       "description": "The care tasks of **{plant_name}** are kept in `{todo_list}`, which lacks: {missing}. Pick another list or switch care tasks off under Settings → Devices & services → Plant Monitor → {plant_name} → Configure → Care tasks."
     }
+  },
+  "common": {
+    "care_item_water": "Water {name}",
+    "care_item_fertilize": "Fertilize {name}",
+    "care_item_repot": "Repot {name}",
+    "care_item_prune": "Prune {name}"
   }
 }
