@@ -2539,10 +2539,10 @@ class TestMoistureGracePeriod:
         await update_plant_sensors(hass, init_integration.entry_id)
 
         # Trigger watering detection
-        with patch("custom_components.plant.dt_util.now") as mock_now:
-            from homeassistant.util import dt as dt_util
+        from homeassistant.util import dt as dt_util
 
-            base_time = dt_util.now()
+        base_time = dt_util.now()
+        with patch("custom_components.plant.dt_util.now") as mock_now:
             mock_now.return_value = base_time
 
             await set_external_sensor_states(hass, moisture=55.0)
@@ -2735,10 +2735,10 @@ class TestMoistureGracePeriod:
         plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
 
         # Start with moisture data and active grace period
-        with patch("custom_components.plant.dt_util.now") as mock_now:
-            from homeassistant.util import dt as dt_util
+        from homeassistant.util import dt as dt_util
 
-            base_time = dt_util.now()
+        base_time = dt_util.now()
+        with patch("custom_components.plant.dt_util.now") as mock_now:
             mock_now.return_value = base_time
 
             await set_external_sensor_states(hass, moisture=40.0)
@@ -2779,10 +2779,10 @@ class TestMoistureGracePeriod:
         plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
 
         # Setup active grace period
-        with patch("custom_components.plant.dt_util.now") as mock_now:
-            from homeassistant.util import dt as dt_util
+        from homeassistant.util import dt as dt_util
 
-            base_time = dt_util.now()
+        base_time = dt_util.now()
+        with patch("custom_components.plant.dt_util.now") as mock_now:
             mock_now.return_value = base_time
 
             await set_external_sensor_states(hass, moisture=40.0)
@@ -2820,10 +2820,10 @@ class TestMoistureGracePeriod:
         plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
 
         # Setup active grace period
-        with patch("custom_components.plant.dt_util.now") as mock_now:
-            from homeassistant.util import dt as dt_util
+        from homeassistant.util import dt as dt_util
 
-            base_time = dt_util.now()
+        base_time = dt_util.now()
+        with patch("custom_components.plant.dt_util.now") as mock_now:
             mock_now.return_value = base_time
 
             await set_external_sensor_states(hass, moisture=40.0)

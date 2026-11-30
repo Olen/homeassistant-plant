@@ -2627,6 +2627,26 @@ class TestMovingToAnotherList:
             (now - timedelta(days=10)).date() + timedelta(days=30)
         ]
 
+    async def test_a_late_reported_completion_counts_from_when_it_was_done(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """The list reports the item done three days after it was ticked off."""
+        old_list = await _setup_todo_list(hass)
+        new_list = await _setup_todo_list(hass, name="Balcony")
+        entry = await _setup_plant(hass, plant_config_data, FERTILIZE_BY_INTERVAL)
+        item = _open(old_list, CARE_FERTILIZE)[0]
+        done = dt_util.now() - timedelta(days=3)
+        item.status = TodoItemStatus.COMPLETED
+        item.completed = done
+        old_list.async_write_ha_state()
+        await hass.async_block_till_done()
+
+        await _move_to_balcony(hass, entry)
+
+        assert [i.due for i in _open(new_list, CARE_FERTILIZE)] == [
+            done.date() + timedelta(days=30)
+        ]
+
     async def test_without_history_the_new_list_counts_from_today(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
     ) -> None:
@@ -2682,6 +2702,51 @@ async def test_stopped_while_reading_translations_does_not_follow_the_list(
         await care_tasks.async_start()
 
     subscribe.assert_not_called()
+
+
+@pytest.mark.usefixtures("mock_external_sensors")
+async def test_dry_soil_while_translations_load_waits_for_them(
+    hass: HomeAssistant, plant_config_data: dict[str, Any]
+) -> None:
+    todo_list = await _setup_todo_list(hass)
+    entry = await _setup_plant(hass, plant_config_data, {})
+    plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+    care_tasks = CareTasks(
+        hass,
+        plant_entity_id=PLANT_ENTITY_ID,
+        plant_name=lambda: plant.name,
+        todo_entity_id=TODO_ENTITY_ID,
+        intervals={},
+        modes={
+            CARE_WATER: CARE_MODE_SENSOR,
+            CARE_FERTILIZE: CARE_MODE_NONE,
+            CARE_REPOT: CARE_MODE_NONE,
+            CARE_PRUNE: CARE_MODE_NONE,
+        },
+        care_events=plant.care_events,
+        moisture_status=lambda: None,
+        conductivity_status=lambda: None,
+    )
+    loading = asyncio.Event()
+    finish_loading = asyncio.Event()
+    real_summaries = care_module.async_care_summaries
+
+    async def slow_summaries(hass: HomeAssistant) -> dict[str, str]:
+        loading.set()
+        await finish_loading.wait()
+        return await real_summaries(hass)
+
+    with patch.object(care_module, "async_care_summaries", slow_summaries):
+        start = hass.async_create_task(care_tasks.async_start())
+        await loading.wait()
+        dry = hass.async_create_task(care_tasks.async_moisture_low())
+        await asyncio.sleep(0)
+        finish_loading.set()
+        await start
+        await dry
+    care_tasks.async_stop()
+
+    assert [i.summary for i in _own(todo_list)] == [f"Water {TEST_PLANT_NAME}"]
 
 
 @pytest.mark.usefixtures("mock_external_sensors")

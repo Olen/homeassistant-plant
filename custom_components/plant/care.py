@@ -35,6 +35,7 @@ from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    ATTR_CARE_DONE,
     CARE_FERTILIZE,
     CARE_MODE_INTERVAL,
     CARE_MODE_NONE,
@@ -219,6 +220,13 @@ def _due_date(due: str) -> date:
     return dt_util.as_local(datetime.fromisoformat(due)).date()
 
 
+def _completed_date(item: dict[str, Any]) -> date | None:
+    """The local date a completed item was done, if the list records it."""
+    if "completed" not in item:
+        return None
+    return dt_util.as_local(datetime.fromisoformat(item["completed"])).date()
+
+
 def is_new_care_event(old: State | None, new: State | None, event_type: str) -> bool:
     """True when the care entity just reported `event_type`.
 
@@ -278,7 +286,9 @@ class CareTasks:
 
         A list that cannot be read yet is read when it next changes state.
         """
-        self._summaries = await async_care_summaries(self._hass)
+        async with self._lock:
+            # Sensor callbacks that come in meanwhile wait here for the summaries
+            self._summaries = await async_care_summaries(self._hass)
         if self._stopped:
             return
         self._unsubscribe = [
@@ -604,7 +614,7 @@ class CareTasks:
                     item = by_uid.get(uid)
                     if item is not None and item["status"] == STATUS_COMPLETED:
                         just_completed.add(care)
-                        self._care_events[care].report()
+                        self._care_events[care].report(_completed_date(item))
             self._open_items = {
                 item["uid"]: item["care"]
                 for item in items
@@ -650,11 +660,15 @@ class CareTasks:
         return max(completed, reported)
 
     def _last_reported(self, care: str) -> date | None:
-        """The local date the care event entity last fired, carried over lists."""
+        """The date of the care the event entity last reported, carried over lists."""
         state = self._hass.states.get(self._care_events[care].entity_id)
         if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
             return None
-        return dt_util.as_local(datetime.fromisoformat(state.state)).date()
+        done = state.attributes.get(ATTR_CARE_DONE)
+        if done is None:
+            # Reported before the event carried the date
+            return dt_util.as_local(datetime.fromisoformat(state.state)).date()
+        return date.fromisoformat(done)
 
     def _summary(self, care: str) -> str:
         return self._summaries[care].format(name=self._plant_name())
@@ -698,8 +712,7 @@ class CareTasks:
         for item in items:
             if item["care"] != care or item["status"] != STATUS_COMPLETED:
                 continue
-            if "completed" not in item:
-                continue
-            completed = dt_util.as_local(datetime.fromisoformat(item["completed"]))
-            dates.append(completed.date())
+            completed = _completed_date(item)
+            if completed is not None:
+                dates.append(completed)
         return max(dates) if dates else None
