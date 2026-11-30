@@ -979,6 +979,8 @@ class PlantNextWatering(SensorEntity):
         self._plant = plantdevice
         self._attr_unique_id = f"{config.entry_id}-next-watering"
         self._last_computed: datetime | None = None
+        # Readings from before the last detected watering are not this dry-down
+        self._watered_at: datetime | None = None
         self._computing = False
         self._generation = 0
 
@@ -1020,6 +1022,7 @@ class PlantNextWatering(SensorEntity):
         self._generation += 1
         self._attr_native_value = None
         self._last_computed = dt_util.utcnow()
+        self._watered_at = self._last_computed
         self.async_write_ha_state()
 
     def _recompute_is_due(self) -> bool:
@@ -1055,11 +1058,14 @@ class PlantNextWatering(SensorEntity):
         if source is None:
             return None
         now = dt_util.utcnow()
+        start = now - PREDICTION_WINDOW
+        if self._watered_at is not None:
+            start = max(start, self._watered_at)
         readings = await get_instance(self.hass).async_add_executor_job(
             _moisture_history,
             self.hass,
             source,
-            now - PREDICTION_WINDOW,
+            start,
             now,
         )
         return predict_dry_time(readings, minimum, now)

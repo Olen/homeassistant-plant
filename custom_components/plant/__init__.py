@@ -304,6 +304,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     if entry.options.get(FLOW_CARE_TODO):
         # Wait for startup so the to-do list is loaded before we read it.
+        plant.care_tasks_starting = True
+
         async def _start_care_tasks(hass: HomeAssistant) -> None:
             await _async_start_care_tasks(hass, entry, plant)
 
@@ -472,10 +474,11 @@ async def _async_start_care_tasks(
             settings.todo,
             err,
         )
+        await plant.async_care_tasks_started(None)
         return
-    plant.care_tasks = care_tasks
-    plant.async_write_ha_state()
     entry.async_on_unload(care_tasks.async_stop)
+    await plant.async_care_tasks_started(care_tasks)
+    plant.async_write_ha_state()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -725,6 +728,10 @@ class PlantDevice(RestoreEntity):
         self.illuminance_status = None
         self.moisture_status = None
         self.care_tasks: CareTasks | None = None
+        # True from setup until the care tasks are up (or failed to start)
+        self.care_tasks_starting = False
+        # Care detected while the care tasks were starting, handed over to them
+        self._care_seen_while_starting: set[str] = set()
         self.care_events: dict[str, PlantCareEvent] | None = None
         self.next_watering: Entity | None = None
         self.care_settings: CareSettings = care_settings({})
@@ -742,6 +749,9 @@ class PlantDevice(RestoreEntity):
         # The lowest reading since the status went low; None once care was seen
         self._moisture_low_floor: float | None = None
         self._conductivity_low_floor: float | None = None
+        # The minimum the floor was collected under; a new minimum restarts it
+        self._moisture_floor_minimum: float | None = None
+        self._conductivity_floor_minimum: float | None = None
         # The source each last value came from; None until the first reading
         self._moisture_source: str | None = None
         self._conductivity_source: str | None = None
@@ -1484,10 +1494,38 @@ class PlantDevice(RestoreEntity):
         """Report a watering; with care tasks it ticks off the watering item."""
         if self.next_watering is not None:
             self.hass.add_job(self.next_watering.async_watered)
+        self.hass.add_job(self._care_detected, CARE_WATER)
+
+    @callback
+    def _care_detected(self, care: str) -> None:
+        """Hand a detected care to the care tasks, or report it on the event entity.
+
+        While the care tasks are starting it waits for them, so that one
+        watering is reported exactly once, by them.
+        """
         if self.care_tasks is not None:
-            self.hass.add_job(self.care_tasks.async_watered)
+            if care == CARE_WATER:
+                self.hass.async_create_task(self.care_tasks.async_watered())
+            else:
+                self.hass.async_create_task(self.care_tasks.async_fertilized())
+        elif self.care_tasks_starting:
+            self._care_seen_while_starting.add(care)
         elif self.care_events is not None:
-            self.hass.add_job(self.care_events[CARE_WATER].report)
+            self.care_events[care].report()
+
+    async def async_care_tasks_started(self, care_tasks: CareTasks | None) -> None:
+        """Take the care tasks (None when they failed) and hand over the care seen meanwhile."""
+        self.care_tasks = care_tasks
+        self.care_tasks_starting = False
+        seen = self._care_seen_while_starting
+        self._care_seen_while_starting = set()
+        for care in sorted(seen):
+            if care_tasks is None:
+                self.care_events[care].report()
+            elif care == CARE_WATER:
+                await care_tasks.async_watered()
+            else:
+                await care_tasks.async_fertilized()
 
     def _soil_became_dry(self) -> None:
         """With care tasks, add a watering item."""
@@ -1501,10 +1539,14 @@ class PlantDevice(RestoreEntity):
 
     def _fertilized(self) -> None:
         """Report a fertilizing; with care tasks it ticks off the fertilize item."""
-        if self.care_tasks is not None:
-            self.hass.add_job(self.care_tasks.async_fertilized)
-        elif self.care_events is not None:
-            self.hass.add_job(self.care_events[CARE_FERTILIZE].report)
+        self.hass.add_job(self._care_detected, CARE_FERTILIZE)
+
+    def _threshold_value(self, entity: Entity | None) -> float | None:
+        """The threshold's number, or None while it is not numeric (warned elsewhere)."""
+        try:
+            return float(self._entity_state(entity))
+        except (ValueError, TypeError):
+            return None
 
     def _start_moisture_grace_period(self, previous: float, value: float) -> None:
         """Hold back "moisture high" for a while after a watering, if configured."""
@@ -1598,6 +1640,13 @@ class PlantDevice(RestoreEntity):
                     self.moisture_status,
                     min_band=MOISTURE_HYSTERESIS_MIN_BAND,
                 )
+                # A changed minimum re-judges old readings: a soak in progress
+                # counts from here on
+                minimum = self._threshold_value(self.min_moisture)
+                if minimum != self._moisture_floor_minimum:
+                    self._moisture_floor_minimum = minimum
+                    if self._moisture_low_floor is not None:
+                        self._moisture_low_floor = moisture_val
                 if self.moisture_status == STATE_LOW:
                     self._moisture_low_floor = _lowest(
                         self._moisture_low_floor, moisture_val
@@ -1724,6 +1773,11 @@ class PlantDevice(RestoreEntity):
                     previous_conductivity_status != STATE_LOW or restore_ended
                 ):
                     self._conductivity_became_low()
+                minimum = self._threshold_value(self.min_conductivity)
+                if minimum != self._conductivity_floor_minimum:
+                    self._conductivity_floor_minimum = minimum
+                    if self._conductivity_low_floor is not None:
+                        self._conductivity_low_floor = conductivity_val
                 if self.conductivity_status == STATE_LOW:
                     self._conductivity_low_floor = _lowest(
                         self._conductivity_low_floor, conductivity_val
@@ -1742,7 +1796,8 @@ class PlantDevice(RestoreEntity):
                     )
                 )
                 restored_low_but_not_now = (
-                    no_longer_low
+                    jump_threshold is not None
+                    and no_longer_low
                     and previous_conductivity_status == STATE_LOW
                     and previous_conductivity_value is None
                     and not conductivity_source_changed
