@@ -352,6 +352,11 @@ class PlantCurrentStatus(RestoreSensor):
         """The external sensor we are tracking"""
         return self._external_sensor
 
+    @property
+    def config_key(self) -> str:
+        """The plant's sensor field this meter reads from, e.g. FLOW_SENSOR_MOISTURE."""
+        return self._config_key
+
     def replace_external_sensor(self, new_sensor: str | None) -> None:
         """Modify the external sensor and persist to config entry."""
         _LOGGER.info("Setting %s external sensor to %s", self.entity_id, new_sensor)

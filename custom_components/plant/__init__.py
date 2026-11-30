@@ -16,6 +16,7 @@ from homeassistant.components.utility_meter.const import (
 )
 from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
 from homeassistant.const import (
+    ATTR_DEVICE_CLASS,
     ATTR_ENTITY_PICTURE,
     ATTR_ICON,
     ATTR_NAME,
@@ -28,7 +29,11 @@ from homeassistant.const import (
     UnitOfConductivity,
 )
 from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
-from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
+from homeassistant.exceptions import (
+    ConfigEntryError,
+    HomeAssistantError,
+    ServiceValidationError,
+)
 from homeassistant.helpers import (
     config_validation as cv,
     device_registry as dr,
@@ -45,7 +50,7 @@ from homeassistant.util.unit_conversion import ConductivityConverter
 
 from . import group as group
 from .care import MARKER_SEPARATOR, CareSettings, CareTasks, care_modes, care_settings
-from .config_flow import update_plant_options
+from .config_flow import device_class_of_sensor_field, update_plant_options
 from .const import (
     ATTR_BRIGHTNESS,
     ATTR_CARE,
@@ -353,6 +358,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             if test is None:
                 _LOGGER.error("New sensor entity %s not found", new_sensor)
                 return
+            expected = device_class_of_sensor_field(matched_meter.config_key)
+            device_class = test.attributes.get(ATTR_DEVICE_CLASS)
+            if device_class != expected:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="sensor_device_class_mismatch",
+                    translation_placeholders={
+                        "new_sensor": new_sensor,
+                        "device_class": str(device_class),
+                        "meter_entity": meter_entity,
+                        "expected": str(expected),
+                    },
+                )
         else:
             new_sensor = None
 
@@ -617,18 +635,12 @@ def _rose_out_of_low(
     return low_floor is not None and value - low_floor >= minimum_rise
 
 
-def _in_microsiemens(value: float, unit: str | None) -> float:
-    """A conductivity reading in µS/cm, the unit of the plant's limits; no unit reads as µS/cm.
-
-    Raises HomeAssistantError for a unit that is not a conductivity.
-    """
+def _conductivity_unit(unit: str | None) -> str:
+    """HA's spelling of a conductivity unit; no unit reads as µS/cm."""
     if unit is None:
-        return value
+        return UnitOfConductivity.MICROSIEMENS_PER_CM
     # The micro sign (U+00B5) and the Greek mu in HA's constant (U+03BC) are one unit
-    unit = unit.replace("\u00b5", "\u03bc")
-    return ConductivityConverter.convert(
-        value, unit, UnitOfConductivity.MICROSIEMENS_PER_CM
-    )
+    return unit.replace("\u00b5", "\u03bc")
 
 
 class PlantDevice(RestoreEntity):
@@ -1567,20 +1579,22 @@ class PlantDevice(RestoreEntity):
     def _conductivity_in_microsiemens(
         self, value: float, unit: str | None
     ) -> float | None:
-        """The reading in µS/cm; None, logged once, for a unit that is not a conductivity."""
-        try:
-            return _in_microsiemens(value, unit)
-        except HomeAssistantError:
-            if unit != self._conductivity_unit_warned:
-                _LOGGER.warning(
-                    "%s reports conductivity in %r, which is not a conductivity unit; "
-                    "it is compared with the limits as it is, and fertilizing "
-                    "cannot be detected from it",
-                    self.sensor_conductivity.entity_id,
-                    unit,
-                )
-                self._conductivity_unit_warned = unit
-            return None
+        """The reading in µS/cm, the unit of the limits; None for a unit that is not a conductivity."""
+        conductivity_unit = _conductivity_unit(unit)
+        if conductivity_unit in ConductivityConverter.VALID_UNITS:
+            return ConductivityConverter.convert(
+                value, conductivity_unit, UnitOfConductivity.MICROSIEMENS_PER_CM
+            )
+        if unit != self._conductivity_unit_warned:
+            _LOGGER.error(
+                "%s reads conductivity from %s in %r, which is not a conductivity "
+                "unit; conductivity is not judged until the sensor is replaced",
+                self.sensor_conductivity.entity_id,
+                self.sensor_conductivity.external_sensor,
+                unit,
+            )
+            self._conductivity_unit_warned = unit
+        return None
 
     def update(self) -> None:
         """Run on every update of the entities"""
@@ -1741,6 +1755,12 @@ class PlantDevice(RestoreEntity):
             conductivity_val = self._safe_float(
                 conductivity, self.sensor_conductivity.entity_id
             )
+            # Readings, limits and baselines are all compared in µS/cm
+            if conductivity_val is not None:
+                conductivity_val = self._conductivity_in_microsiemens(
+                    conductivity_val,
+                    conductivity_state.attributes.get(ATTR_UNIT_OF_MEASUREMENT),
+                )
             if conductivity_val is not None:
                 known_state = True
                 conductivity_source = conductivity_state.attributes.get(
@@ -1754,26 +1774,13 @@ class PlantDevice(RestoreEntity):
                 if conductivity_source_changed:
                     self._last_conductivity_value = None
                     self._conductivity_low_floor = None
-                # Readings, limits and baselines are all compared in µS/cm
-                in_microsiemens = self._conductivity_in_microsiemens(
-                    conductivity_val,
-                    conductivity_state.attributes.get(ATTR_UNIT_OF_MEASUREMENT),
-                )
-                can_detect = in_microsiemens is not None
-                if can_detect:
-                    conductivity_val = in_microsiemens
-                else:
-                    self._last_conductivity_value = None
-                    self._conductivity_low_floor = None
                 conductivity_jumped = (
-                    can_detect
-                    and self._last_conductivity_value is not None
+                    self._last_conductivity_value is not None
                     and conductivity_val - self._last_conductivity_value
                     >= CONDUCTIVITY_INCREASE_THRESHOLD
                 )
                 previous_conductivity_value = self._last_conductivity_value
-                if can_detect:
-                    self._last_conductivity_value = conductivity_val
+                self._last_conductivity_value = conductivity_val
                 previous_conductivity_status = self.conductivity_status
                 self.conductivity_status = self._check_threshold(
                     conductivity_val,
@@ -1790,7 +1797,7 @@ class PlantDevice(RestoreEntity):
                     self._conductivity_floor_minimum = minimum
                     if self._conductivity_low_floor is not None:
                         self._conductivity_low_floor = conductivity_val
-                if can_detect and self.conductivity_status == STATE_LOW:
+                if self.conductivity_status == STATE_LOW:
                     self._conductivity_low_floor = _lowest(
                         self._conductivity_low_floor, conductivity_val
                     )
@@ -1798,18 +1805,13 @@ class PlantDevice(RestoreEntity):
                 # Fertilized: a quick rise, a slow rise that lifted the reading
                 # clear of low, or the first reading after a restart when the
                 # restored status was low
-                rose_clear_of_low = (
-                    can_detect
-                    and no_longer_low
-                    and _rose_out_of_low(
-                        self._conductivity_low_floor,
-                        conductivity_val,
-                        CONDUCTIVITY_INCREASE_THRESHOLD * SOAK_RISE_FRACTION,
-                    )
+                rose_clear_of_low = no_longer_low and _rose_out_of_low(
+                    self._conductivity_low_floor,
+                    conductivity_val,
+                    CONDUCTIVITY_INCREASE_THRESHOLD * SOAK_RISE_FRACTION,
                 )
                 restored_low_but_not_now = (
-                    can_detect
-                    and no_longer_low
+                    no_longer_low
                     and previous_conductivity_status == STATE_LOW
                     and previous_conductivity_value is None
                     and not conductivity_source_changed
@@ -1829,7 +1831,8 @@ class PlantDevice(RestoreEntity):
                         self.max_conductivity,
                     )
             else:
-                # Reset status and tracking when sensor is unavailable or non-numeric
+                # Reset status and tracking when the sensor is unavailable,
+                # non-numeric or not in a conductivity unit
                 self.conductivity_status = None
                 self._last_conductivity_value = None
                 self._conductivity_low_floor = None

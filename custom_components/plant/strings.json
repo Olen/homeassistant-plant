@@ -972,6 +972,9 @@
     },
     "plant_entity_not_added": {
       "message": "The plant entity {entity_id} was not added to Home Assistant, possibly because its unique ID is already in use."
+    },
+    "sensor_device_class_mismatch": {
+      "message": "{new_sensor} cannot replace the sensor of {meter_entity}: it is a {device_class} sensor, and {meter_entity} needs a {expected} sensor."
     }
   },
   "issues": {

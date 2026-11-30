@@ -277,10 +277,14 @@ async def _set_conductivity_in(hass: HomeAssistant, value: float, unit: str) -> 
 
 
 async def _replace_source(
-    hass: HomeAssistant, meter_entity_id: str, new_source: str, value: float
+    hass: HomeAssistant,
+    meter_entity_id: str,
+    new_source: str,
+    value: float,
+    device_class: str,
 ) -> None:
     """Point a plant meter at another sensor, as the replace_sensor service does."""
-    hass.states.async_set(new_source, value)
+    hass.states.async_set(new_source, value, {"device_class": device_class})
     await hass.services.async_call(
         DOMAIN,
         SERVICE_REPLACE_SENSOR,
@@ -565,7 +569,7 @@ class TestWatering:
         await _set_moisture(hass, 15)
 
         await _replace_source(
-            hass, plant.sensor_moisture.entity_id, "sensor.new_moisture", 45
+            hass, plant.sensor_moisture.entity_id, "sensor.new_moisture", 45, "moisture"
         )
 
         assert hass.states.get(plant.sensor_moisture.entity_id).state == "45.0"
@@ -1460,7 +1464,7 @@ class TestCareModes:
         interval_item = _open(todo_list, CARE_WATER)[0]
         plant = hass.data[DOMAIN][entry.entry_id]["plant"]
 
-        await set_sensor_state(hass, MOISTURE, 45)
+        await set_sensor_state(hass, MOISTURE, 45, {"device_class": "moisture"})
         await _replace_sensor(hass, plant.sensor_moisture.entity_id, MOISTURE)
 
         assert interval_item not in todo_list.todo_items
@@ -1718,6 +1722,7 @@ class TestFertilizeSensor:
             plant.sensor_conductivity.entity_id,
             "sensor.new_conductivity",
             900,
+            "conductivity",
         )
 
         assert [i.status for i in _own(todo_list)] == [TodoItemStatus.NEEDS_ACTION]
@@ -1919,28 +1924,34 @@ class TestFertilizeSensor:
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
     ) -> None:
         entry = await _setup_plant(hass, plant_config_data, {})
-        await _set_conductivity_in(hass, 300, "ppm")
+        await _set_conductivity(hass, 300)
         plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
-        assert plant.conductivity_status == STATE_LOW
         _as_right_after_a_restart(plant)
 
         await _set_conductivity_in(hass, 900, "ppm")
 
         assert _care_events(hass, "fertilized") == []
 
-    async def test_a_unit_that_is_not_a_conductivity_is_logged_not_guessed(
+    async def test_a_unit_that_is_not_a_conductivity_is_not_judged(
         self,
         hass: HomeAssistant,
         plant_config_data: dict[str, Any],
         caplog: pytest.LogCaptureFixture,
     ) -> None:
-        await _setup_plant(hass, plant_config_data, {})
-        await _set_conductivity_in(hass, 300, "ppm")
+        entry = await _setup_plant(hass, plant_config_data, {})
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
 
+        await _set_conductivity_in(hass, 300, "ppm")
         await _set_conductivity_in(hass, 900, "ppm")
 
+        assert plant.conductivity_status is None
         assert _care_events(hass, "fertilized") == []
-        assert "'ppm', which is not a conductivity unit" in caplog.text
+        errors = [r for r in caplog.records if r.levelname == "ERROR"]
+        assert [r.getMessage() for r in errors] == [
+            f"{plant.sensor_conductivity.entity_id} reads conductivity from "
+            f"{CONDUCTIVITY} in 'ppm', which is not a conductivity unit; "
+            "conductivity is not judged until the sensor is replaced"
+        ]
 
 
 @pytest.mark.usefixtures("mock_external_sensors")
@@ -1999,7 +2010,7 @@ async def test_a_replaced_moisture_sensor_keeps_the_prediction(
         plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
 
         await _replace_source(
-            hass, plant.sensor_moisture.entity_id, "sensor.new_moisture", 55
+            hass, plant.sensor_moisture.entity_id, "sensor.new_moisture", 55, "moisture"
         )
 
     assert hass.states.get(NEXT_WATERING_ID).state != STATE_UNKNOWN
