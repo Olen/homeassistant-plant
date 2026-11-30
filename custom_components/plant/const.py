@@ -357,6 +357,7 @@ CARE_WATER = "water"
 CARE_FERTILIZE = "fertilize"
 CARE_REPOT = "repot"
 CARE_PRUNE = "prune"
+CARE_TYPES = (CARE_WATER, CARE_FERTILIZE, CARE_REPOT, CARE_PRUNE)
 
 CARE_MODE_SENSOR = "sensor"
 CARE_MODE_INTERVAL = "interval"
@@ -368,5 +369,8 @@ CARE_EVENT_TYPES = {
     CARE_REPOT: "repotted",
     CARE_PRUNE: "pruned",
 }
+# Care event attribute: the local date the care was given (ISO), which can be
+# earlier than the event when a list reports a completion late
+ATTR_CARE_DONE = "done"
 # Plant attribute and hass.data key: the care event entities by care type
 ATTR_CARE_EVENTS = "care_events"

@@ -2,14 +2,23 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from homeassistant.components.event import EventEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.util import dt as dt_util
 
-from .const import ATTR_CARE_EVENTS, ATTR_PLANT, CARE_EVENT_TYPES, DOMAIN
+from .const import (
+    ATTR_CARE_DONE,
+    ATTR_CARE_EVENTS,
+    ATTR_PLANT,
+    CARE_EVENT_TYPES,
+    DOMAIN,
+)
 
 
 async def async_setup_entry(
@@ -49,10 +58,12 @@ class PlantCareEvent(EventEntity):
         )
 
     @callback
-    def report(self) -> None:
-        """Record one care event."""
+    def report(self, done: date | None = None) -> None:
+        """Record one care event, given on `done` or today."""
         if self.hass is None:
             # The entity is disabled
             return
-        self._trigger_event(self._event_type)
+        if done is None:
+            done = dt_util.now().date()
+        self._trigger_event(self._event_type, {ATTR_CARE_DONE: done.isoformat()})
         self.async_write_ha_state()

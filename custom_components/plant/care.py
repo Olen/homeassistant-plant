@@ -20,6 +20,7 @@ from homeassistant.const import (
     ATTR_SUPPORTED_FEATURES,
     STATE_OK,
     STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
 )
 from homeassistant.core import (
     Event,
@@ -30,15 +31,18 @@ from homeassistant.core import (
 )
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    ATTR_CARE_DONE,
     CARE_FERTILIZE,
     CARE_MODE_INTERVAL,
     CARE_MODE_NONE,
     CARE_MODE_SENSOR,
     CARE_PRUNE,
     CARE_REPOT,
+    CARE_TYPES,
     CARE_WATER,
     DATA_CARE_LISTS_FAILING,
     DOMAIN,
@@ -61,12 +65,20 @@ MARKER_SEPARATOR = " · "
 STATUS_OPEN = "needs_action"
 STATUS_COMPLETED = "completed"
 
-SUMMARIES = {
-    CARE_WATER: "Water {name}",
-    CARE_FERTILIZE: "Fertilize {name}",
-    CARE_REPOT: "Repot {name}",
-    CARE_PRUNE: "Prune {name}",
-}
+
+async def async_care_summaries(hass: HomeAssistant) -> dict[str, str]:
+    """The item summary of each care type in the server language.
+
+    Home Assistant fills in English for keys a language has not translated.
+    """
+    translations = await async_get_translations(
+        hass, hass.config.language, "common", {DOMAIN}
+    )
+    summaries = {}
+    for care in CARE_TYPES:
+        summaries[care] = translations[f"component.{DOMAIN}.common.care_item_{care}"]
+    return summaries
+
 
 # What care tasks call on a list: add, tick off, rename and remove, with a
 # marker in the description and a due date
@@ -98,7 +110,7 @@ def care_of(item: dict[str, Any], plant_entity_id: str) -> str | None:
     """The care type of one of this plant's items, or None for anything else."""
     for line in item.get("description", "").splitlines():
         entity_id, separator, care = line.strip().partition(MARKER_SEPARATOR)
-        if separator and entity_id == plant_entity_id and care in SUMMARIES:
+        if separator and entity_id == plant_entity_id and care in CARE_TYPES:
             return care
     return None
 
@@ -208,6 +220,13 @@ def _due_date(due: str) -> date:
     return dt_util.as_local(datetime.fromisoformat(due)).date()
 
 
+def _completed_date(item: dict[str, Any]) -> date | None:
+    """The local date a completed item was done, if the list records it."""
+    if "completed" not in item:
+        return None
+    return dt_util.as_local(datetime.fromisoformat(item["completed"])).date()
+
+
 def is_new_care_event(old: State | None, new: State | None, event_type: str) -> bool:
     """True when the care entity just reported `event_type`.
 
@@ -245,6 +264,8 @@ class CareTasks:
         self._intervals = intervals
         self._modes = modes
         self._care_events = care_events
+        # Item summary per care type, in the server language; set by async_start
+        self._summaries: dict[str, str] = {}
         # uid -> care type of our items that were open at the last look
         self._open_items: dict[str, str] = {}
         # Open items whose care was reported while the list failed; ticking them
@@ -268,6 +289,11 @@ class CareTasks:
 
         A list that cannot be read yet is read when it next changes state.
         """
+        async with self._lock:
+            # Sensor callbacks that come in meanwhile wait here for the summaries
+            self._summaries = await async_care_summaries(self._hass)
+        if self._stopped:
+            return
         self._unsubscribe = [
             async_track_state_change_event(
                 self._hass, [self._todo_entity_id], self._todo_changed
@@ -514,7 +540,7 @@ class CareTasks:
                 for item in items:
                     if item["status"] != STATUS_OPEN:
                         continue
-                    summary = SUMMARIES[item["care"]].format(name=self._plant_name())
+                    summary = self._summary(item["care"])
                     if item["summary"] == summary:
                         continue
                     await self._hass.services.async_call(
@@ -599,7 +625,7 @@ class CareTasks:
                         continue
                     just_completed.add(care)
                     if uid not in self._reported_uids:
-                        self._care_events[care].report()
+                        self._care_events[care].report(_completed_date(item))
             self._open_items = {
                 item["uid"]: item["care"]
                 for item in items
@@ -611,20 +637,56 @@ class CareTasks:
     async def _async_plan_interval_items(
         self, items: list[dict[str, Any]], just_completed: set[str]
     ) -> None:
-        """Make sure every care type tracked by interval has an open item."""
+        """Make sure every care type tracked by interval has an open item.
+
+        The next item is due one interval after the care was last done; a
+        care never done counts from today, as the plant was most likely just
+        set up and seen to.
+        """
         today = dt_util.now().date()
         for care, days in self._intervals.items():
             if self._modes[care] != CARE_MODE_INTERVAL or self._open_of(items, care):
                 continue
-            last_done = self._last_completed(items, care)
-            if last_done is None and care in just_completed:
-                # Lists without a completion time: we just saw it happen
+            last_done = self._last_done(items, care, just_completed)
+            if last_done is None:
                 last_done = today
-            due = today if last_done is None else last_done + timedelta(days=days)
-            await self._async_add(care, due)
+            await self._async_add(care, last_done + timedelta(days=days))
+
+    def _last_done(
+        self, items: list[dict[str, Any]], care: str, just_completed: set[str]
+    ) -> date | None:
+        """When this care was last done: the newer of this list's history and
+        the care event, which carries it over from other lists."""
+        completed = self._last_completed(items, care)
+        if care in just_completed:
+            # The event fired for this very item; its completion time is better
+            if completed is None:
+                # Lists without a completion time: we just saw it happen
+                return dt_util.now().date()
+            return completed
+        reported = self._last_reported(care)
+        if completed is None:
+            return reported
+        if reported is None:
+            return completed
+        return max(completed, reported)
+
+    def _last_reported(self, care: str) -> date | None:
+        """The date of the care the event entity last reported, carried over lists."""
+        state = self._hass.states.get(self._care_events[care].entity_id)
+        if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+            return None
+        done = state.attributes.get(ATTR_CARE_DONE)
+        if done is None:
+            # Reported before the event carried the date
+            return dt_util.as_local(datetime.fromisoformat(state.state)).date()
+        return date.fromisoformat(done)
+
+    def _summary(self, care: str) -> str:
+        return self._summaries[care].format(name=self._plant_name())
 
     async def _async_add(self, care: str, due: date) -> None:
-        summary = SUMMARIES[care].format(name=self._plant_name())
+        summary = self._summary(care)
         _LOGGER.debug("Adding '%s' due %s to %s", summary, due, self._todo_entity_id)
         await self._hass.services.async_call(
             TODO_DOMAIN,
@@ -662,8 +724,7 @@ class CareTasks:
         for item in items:
             if item["care"] != care or item["status"] != STATUS_COMPLETED:
                 continue
-            if "completed" not in item:
-                continue
-            completed = dt_util.as_local(datetime.fromisoformat(item["completed"]))
-            dates.append(completed.date())
+            completed = _completed_date(item)
+            if completed is not None:
+                dates.append(completed)
         return max(dates) if dates else None
