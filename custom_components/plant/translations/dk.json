@@ -39,7 +39,21 @@
         "name": "Damptryksdeficit"
       },
       "next_watering": {
-        "name": "Næste vanding"
+        "name": "Næste vanding",
+        "state_attributes": {
+          "readings": {
+            "name": "Anvendte målinger"
+          },
+          "fit_error": {
+            "name": "Spredning omkring udtørringslinjen"
+          },
+          "margin_hours": {
+            "name": "Usikkerhed (± timer)"
+          },
+          "confident": {
+            "name": "Pålidelig nok til at tilføje vanding tidligt"
+          }
+        }
       },
       "plants_needing_attention": {
         "name": "Planter der kræver pleje",
@@ -116,6 +130,20 @@
       },
       "lux_to_ppfd": {
         "name": "Lux til PPFD faktor"
+      }
+    },
+    "event": {
+      "watered": {
+        "name": "Vandet"
+      },
+      "fertilized": {
+        "name": "Gødet"
+      },
+      "repotted": {
+        "name": "Omplantet"
+      },
+      "pruned": {
+        "name": "Beskåret"
       }
     }
   },
@@ -252,10 +280,11 @@
     "step": {
       "init": {
         "title": "Indstillinger",
-        "description": "**{plant_name}**",
+        "description": "**{plant_name}**\n\nPlejeopgaver: {care_todo_list}",
         "menu_options": {
           "plant_properties": "Planteegenskaber",
-          "replace_sensor": "Erstat sensorer"
+          "replace_sensor": "Erstat sensorer",
+          "care_tasks": "Plejeopgaver"
         }
       },
       "plant_properties": {
@@ -272,7 +301,7 @@
           "humidity_trigger": "Brug luftfugtighed som problemudløser",
           "conductivity_trigger": "Brug ledningsevne som problemudløser",
           "moisture_trigger": "Brug jordfugtighed som problemudløser",
-          "moisture_grace_period": "Moisture grace period after watering (seconds, 0-86400)",
+          "moisture_grace_period": "Respitperiode for jordfugtighed efter vanding (sekunder, 0-86400)",
           "temperature_trigger": "Brug temperatur som problemudløser",
           "co2_trigger": "Brug CO2 som problemudløser",
           "soil_temperature_trigger": "Brug jordtemperatur som problemudløser",
@@ -287,7 +316,7 @@
       },
       "replace_sensor": {
         "title": "Erstat sensorer",
-        "description": "Replace external sensors for **{plant_name}**. Clear a field to remove that sensor.",
+        "description": "Erstat eksterne sensorer for **{plant_name}**. Ryd et felt for at fjerne den sensor.",
         "data": {
           "source_device": "Udfyld sensorer fra enhed",
           "temperature_sensor": "Temperatursensor",
@@ -301,7 +330,31 @@
         "data_description": {
           "source_device": "Vælg en enhed, f.eks. en jordsensor, og send formularen for at udfylde felterne nedenfor ud fra dens entiteter. Formularen åbner igen, så du kan gennemse dem, før du fortsætter; felter, du allerede har udfyldt, bevares."
         }
+      },
+      "care_tasks": {
+        "title": "Plejeopgaver",
+        "description": "Hold plejeopgaverne for **{plant_name}** i en opgaveliste. Vælg en eksisterende liste, eller skriv et navn for at oprette en ny. Planter, der bruger den samme liste, deler den.",
+        "data": {
+          "care_todo": "Brug denne opgaveliste",
+          "care_todo_new": "Eller opret en ny liste med navnet",
+          "water_interval": "Vand hver (dage, 0 = fra)",
+          "fertilize_interval": "Gød hver (dage, 0 = fra)",
+          "repot_interval": "Omplant hver (dage, 0 = fra)",
+          "prune_interval": "Beskær hver (dage, 0 = fra)",
+          "water_lead_days": "Tilføj vanding før den forudsagte tørre dag (dage, 0 = fra)"
+        },
+        "data_description": {
+          "care_todo": "Med en jordfugtighedssensor og dens problemudløser slået til tilføjes vanding, når jorden bliver tør, og krydses af, når vanding registreres. Det samme gælder gødning og ledningsevnesensoren. Ellers bruges et interval.",
+          "care_todo_new": "En ny lokal opgaveliste. Findes der allerede en liste med dette navn, bruges den. Lad feltet stå tomt for at bruge listen valgt ovenfor.",
+          "water_lead_days": "Med en jordfugtighedssensor forudsiger planten, hvornår jorden bliver tør. Når en pålidelig forudsigelse er så tæt på, tilføjes vandingen med den forudsagte dato. Tør jord tilføjer den stadig med det samme."
+        }
       }
+    },
+    "error": {
+      "todo_list_not_created": "Opgavelisten kunne ikke oprettes.",
+      "todo_list_pick_or_create": "Vælg en eksisterende liste, eller skriv et navn til en ny, ikke begge dele.",
+      "todo_list_missing": "Denne opgaveliste findes ikke.",
+      "todo_list_unsupported": "Denne opgaveliste kan ikke indeholde plejeopgaver; den mangler: {missing}."
     }
   },
   "services": {
@@ -316,6 +369,20 @@
         "new_sensor": {
           "name": "Sensorentitet",
           "description": "Entitets-ID for den nye sensor. Lad være tom for at fjerne sensoren."
+        }
+      }
+    },
+    "mark_cared": {
+      "name": "Markér som plejet",
+      "description": "Registrerer, at en plante er blevet vandet, gødet, omplantet eller beskåret, i dag eller på en tidligere dag. Krydser den åbne plejeopgave af og planlægger den næste ud fra den dag.",
+      "fields": {
+        "care": {
+          "name": "Pleje",
+          "description": "Hvad der blev gjort."
+        },
+        "date": {
+          "name": "Dato",
+          "description": "Dagen, det blev gjort. Lad feltet stå tomt for i dag; den kan ikke ligge i fremtiden."
         }
       }
     }
@@ -750,6 +817,22 @@
           "description": "Sensoren skal have været i denne tilstand i mindst så lang tid, før udløseren aktiveres."
         }
       }
+    },
+    "watered": {
+      "name": "Plante vandet",
+      "description": "Udløses, når planten vandes: registreret ud fra en hurtig stigning i jordfugtigheden eller en vandingsopgave, der krydses af i dens opgaveliste."
+    },
+    "fertilized": {
+      "name": "Plante gødet",
+      "description": "Udløses, når en gødningsopgave for planten krydses af i dens opgaveliste."
+    },
+    "repotted": {
+      "name": "Plante omplantet",
+      "description": "Udløses, når en omplantningsopgave for planten krydses af i dens opgaveliste."
+    },
+    "pruned": {
+      "name": "Plante beskåret",
+      "description": "Udløses, når en beskæringsopgave for planten krydses af i dens opgaveliste."
     }
   },
   "conditions": {
@@ -942,6 +1025,18 @@
     },
     "plant_entity_not_added": {
       "message": "Plante-entiteten {entity_id} blev ikke føjet til Home Assistant, muligvis fordi dens unikke ID allerede er i brug."
+    },
+    "care_date_in_future": {
+      "message": "Plejedatoen {date} ligger i fremtiden."
+    },
+    "plant_not_found": {
+      "message": "{entity_id} er ikke en plante, der er sat op."
+    },
+    "no_plant_targeted": {
+      "message": "Der blev ikke valgt nogen plante."
+    },
+    "care_tasks_starting": {
+      "message": "Plejeopgaverne for {entity_id} er stadig ved at starte; prøv igen om et øjeblik."
     }
   },
   "issues": {
@@ -952,6 +1047,30 @@
     "missing_flower_card": {
       "title": "En dashboard-ressource peger på et fjernet flower card",
       "description": "Dine dashboard-ressourcer angiver stadig et flower card, hvis fil er væk: {urls}\n\nDen post tæller ikke længere som et installeret kort, så den forhindrer ikke Plant Monitor i at indlæse sit eget. Slet den efterladte ressource under Indstillinger → Dashboards → Ressourcer, eller fra `lovelace`-ressourcerne i din YAML-konfiguration, så browseren holder op med at bede om den manglende fil."
+    },
+    "care_todo_list_missing": {
+      "title": "Opgavelisten for {plant_name} er væk",
+      "description": "Plejeopgaverne for **{plant_name}** ligger i `{todo_list}`, som ikke længere findes. Vælg en anden liste, eller slå plejeopgaver fra under Indstillinger → Enheder og tjenester → Plant Monitor → {plant_name} → Konfigurer → Plejeopgaver."
+    },
+    "care_todo_list_unsupported": {
+      "title": "Opgavelisten for {plant_name} kan ikke indeholde plejeopgaver",
+      "description": "Plejeopgaverne for **{plant_name}** ligger i `{todo_list}`, som mangler: {missing}. Vælg en anden liste, eller slå plejeopgaver fra under Indstillinger → Enheder og tjenester → Plant Monitor → {plant_name} → Konfigurer → Plejeopgaver."
+    }
+  },
+  "common": {
+    "care_item_water": "Vand {name}",
+    "care_item_fertilize": "Gød {name}",
+    "care_item_repot": "Omplant {name}",
+    "care_item_prune": "Beskær {name}"
+  },
+  "selector": {
+    "care_type": {
+      "options": {
+        "water": "Vanding",
+        "fertilize": "Gødning",
+        "repot": "Omplantning",
+        "prune": "Beskæring"
+      }
     }
   },
   "device": {
