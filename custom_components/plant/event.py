@@ -39,6 +39,12 @@ class PlantCareEvent(EventEntity):
         self._attr_event_types = [event_type]
         self._attr_translation_key = event_type
         self._attr_unique_id = f"{entry.entry_id}-{event_type}"
+        self._reported = False
+
+    @property
+    def reported(self) -> bool:
+        """True once this entity has fired since the plant was set up."""
+        return self._reported
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -54,5 +60,6 @@ class PlantCareEvent(EventEntity):
         if self.hass is None:
             # The entity is disabled
             return
+        self._reported = True
         self._trigger_event(self._event_type)
         self.async_write_ha_state()

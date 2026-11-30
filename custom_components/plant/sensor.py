@@ -98,7 +98,6 @@ from .const import (
     ICON_SOIL_TEMPERATURE,
     ICON_TEMPERATURE,
     ICON_VPD,
-    MOISTURE_INCREASE_THRESHOLD,
     PREDICTION_WINDOW,
     READING_CO2,
     READING_CONDUCTIVITY,
@@ -1009,30 +1008,19 @@ class PlantNextWatering(SensorEntity):
 
     @callback
     def _moisture_changed(self, event: Event) -> None:
-        if self._watering_detected(event):
-            self._dried_out_state_cleared()
-        elif self._recompute_is_due():
+        if self._recompute_is_due():
             self.hass.async_create_task(self._async_recompute())
 
-    def _dried_out_state_cleared(self) -> None:
-        # Right after a watering there is no dry-down to predict from yet
+    @callback
+    def async_watered(self) -> None:
+        """Drop the prediction; right after a watering there is no dry-down yet."""
+        if not self.enabled:
+            # Disabled in the registry: there is no state to write
+            return
         self._generation += 1
         self._attr_native_value = None
         self._last_computed = dt_util.utcnow()
         self.async_write_ha_state()
-
-    @staticmethod
-    def _watering_detected(event: Event) -> bool:
-        old_state = event.data["old_state"]
-        new_state = event.data["new_state"]
-        if old_state is None or new_state is None:
-            return False
-        try:
-            rise = float(new_state.state) - float(old_state.state)
-        except ValueError:
-            # unknown/unavailable are not readings
-            return False
-        return rise >= MOISTURE_INCREASE_THRESHOLD
 
     def _recompute_is_due(self) -> bool:
         if self._last_computed is None:

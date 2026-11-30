@@ -25,6 +25,7 @@ from homeassistant.const import (
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
     Platform,
+    UnitOfConductivity,
 )
 from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
@@ -40,6 +41,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import ConductivityConverter
 
 from . import group as group
 from .care import MARKER_SEPARATOR, CareSettings, CareTasks, care_modes, care_settings
@@ -106,6 +108,7 @@ from .const import (
     OPB_DISPLAY_PID,
     RESTORE_GRACE_PERIOD,
     SERVICE_REPLACE_SENSOR,
+    SOAK_RISE_FRACTION,
     STATE_HIGH,
     STATE_LOW,
 )
@@ -600,12 +603,29 @@ def ws_get_info(
     return
 
 
-def _reading_rose(previous: float | None, current: float) -> bool:
-    """True for a reading above the last one, or the first reading since start.
+def _lowest(low_floor: float | None, value: float) -> float:
+    return value if low_floor is None else min(low_floor, value)
 
-    A threshold change re-evaluates the same reading; that is not care.
+
+def _rose_out_of_low(
+    low_floor: float | None, value: float, minimum_rise: float
+) -> bool:
+    """True once a reading is `minimum_rise` above the lowest one seen while low."""
+    return low_floor is not None and value - low_floor >= minimum_rise
+
+
+def _conductivity_jump_threshold(unit: str | None) -> float:
+    """CONDUCTIVITY_INCREASE_THRESHOLD in the meter's unit; no unit reads as µS/cm.
+
+    Raises HomeAssistantError for a unit that is not a conductivity.
     """
-    return previous is None or current > previous
+    if unit is None:
+        return CONDUCTIVITY_INCREASE_THRESHOLD
+    # The micro sign (U+00B5) and the Greek mu in HA's constant (U+03BC) are one unit
+    unit = unit.replace("\u00b5", "\u03bc")
+    return ConductivityConverter.convert(
+        CONDUCTIVITY_INCREASE_THRESHOLD, UnitOfConductivity.MICROSIEMENS_PER_CM, unit
+    )
 
 
 class PlantDevice(RestoreEntity):
@@ -719,9 +739,13 @@ class PlantDevice(RestoreEntity):
         self._moisture_grace_end_time: datetime | None = None
         self._last_moisture_value: float | None = None
         self._last_conductivity_value: float | None = None
+        # The lowest reading since the status went low; None once care was seen
+        self._moisture_low_floor: float | None = None
+        self._conductivity_low_floor: float | None = None
         # The source each last value came from; None until the first reading
         self._moisture_source: str | None = None
         self._conductivity_source: str | None = None
+        self._conductivity_unit_warned: str | None = None
 
     def _is_ppfd_source(self) -> bool:
         """Check if illuminance source provides PPFD instead of lux.
@@ -1458,6 +1482,8 @@ class PlantDevice(RestoreEntity):
 
     def _watered(self) -> None:
         """Report a watering; with care tasks it ticks off the watering item."""
+        if self.next_watering is not None:
+            self.hass.add_job(self.next_watering.async_watered)
         if self.care_tasks is not None:
             self.hass.add_job(self.care_tasks.async_watered)
         elif self.care_events is not None:
@@ -1479,6 +1505,37 @@ class PlantDevice(RestoreEntity):
             self.hass.add_job(self.care_tasks.async_fertilized)
         elif self.care_events is not None:
             self.hass.add_job(self.care_events[CARE_FERTILIZE].report)
+
+    def _start_moisture_grace_period(self, previous: float, value: float) -> None:
+        """Hold back "moisture high" for a while after a watering, if configured."""
+        if self.moisture_grace_period <= 0:
+            return
+        self._moisture_grace_end_time = dt_util.now() + timedelta(
+            seconds=self.moisture_grace_period
+        )
+        _LOGGER.debug(
+            "Watering detected for %s: moisture rose from %.1f%% to %.1f%%. "
+            "Grace period active until %s",
+            self.entity_id,
+            previous,
+            value,
+            self._moisture_grace_end_time,
+        )
+
+    def _conductivity_jump_threshold(self, unit: str | None) -> float | None:
+        """The fertilized jump in the meter's unit; None, logged once, for a non-conductivity unit."""
+        try:
+            return _conductivity_jump_threshold(unit)
+        except HomeAssistantError:
+            if unit != self._conductivity_unit_warned:
+                _LOGGER.warning(
+                    "%s reports conductivity in %r, which is not a conductivity unit; "
+                    "fertilizing cannot be detected from it",
+                    self.sensor_conductivity.entity_id,
+                    unit,
+                )
+                self._conductivity_unit_warned = unit
+            return None
 
     def update(self) -> None:
         """Run on every update of the entities"""
@@ -1517,27 +1574,18 @@ class PlantDevice(RestoreEntity):
                 self._moisture_source = moisture_source
                 if moisture_source_changed:
                     self._last_moisture_value = None
+                    self._moisture_low_floor = None
 
                 # Detect watering event (rapid moisture increase)
-                moisture_jumped = False
-                if self._last_moisture_value is not None:
-                    moisture_increase = moisture_val - self._last_moisture_value
-                    if moisture_increase >= MOISTURE_INCREASE_THRESHOLD:
-                        moisture_jumped = True
-                        grace_period_seconds = self.moisture_grace_period
-                        if grace_period_seconds > 0:
-                            self._moisture_grace_end_time = dt_util.now() + timedelta(
-                                seconds=grace_period_seconds
-                            )
-                            _LOGGER.debug(
-                                "Watering detected for %s: moisture increased by %.1f%% "
-                                "(from %.1f%% to %.1f%%). Grace period active until %s",
-                                self.entity_id,
-                                moisture_increase,
-                                self._last_moisture_value,
-                                moisture_val,
-                                self._moisture_grace_end_time,
-                            )
+                moisture_jumped = (
+                    self._last_moisture_value is not None
+                    and moisture_val - self._last_moisture_value
+                    >= MOISTURE_INCREASE_THRESHOLD
+                )
+                if moisture_jumped:
+                    self._start_moisture_grace_period(
+                        self._last_moisture_value, moisture_val
+                    )
 
                 previous_moisture_value = self._last_moisture_value
                 self._last_moisture_value = moisture_val
@@ -1550,15 +1598,26 @@ class PlantDevice(RestoreEntity):
                     self.moisture_status,
                     min_band=MOISTURE_HYSTERESIS_MIN_BAND,
                 )
-                # Watered: a quick rise, or a new reading that is no longer dry
-                # (the status already applies the hysteresis band)
-                left_dry = (
-                    not moisture_source_changed
-                    and previous_moisture_status == STATE_LOW
-                    and self.moisture_status in (STATE_OK, STATE_HIGH)
-                    and _reading_rose(previous_moisture_value, moisture_val)
+                if self.moisture_status == STATE_LOW:
+                    self._moisture_low_floor = _lowest(
+                        self._moisture_low_floor, moisture_val
+                    )
+                no_longer_dry = self.moisture_status in (STATE_OK, STATE_HIGH)
+                # Watered: a quick rise, a soak that lifted the soil clear of dry,
+                # or the first reading after a restart when the restored status was dry
+                soaked = no_longer_dry and _rose_out_of_low(
+                    self._moisture_low_floor,
+                    moisture_val,
+                    MOISTURE_INCREASE_THRESHOLD * SOAK_RISE_FRACTION,
                 )
-                if moisture_jumped or left_dry:
+                restored_dry_but_not_now = (
+                    no_longer_dry
+                    and previous_moisture_status == STATE_LOW
+                    and previous_moisture_value is None
+                    and not moisture_source_changed
+                )
+                if moisture_jumped or soaked or restored_dry_but_not_now:
+                    self._moisture_low_floor = None
                     self._watered()
                 # The restored status may already be Low: the first live reading counts
                 if self.moisture_status == STATE_LOW and (
@@ -1613,11 +1672,13 @@ class PlantDevice(RestoreEntity):
                 # Reset status and tracking when sensor is unavailable or non-numeric
                 self.moisture_status = None
                 self._last_moisture_value = None
+                self._moisture_low_floor = None
                 self._moisture_grace_end_time = None
         else:
             # Reset status and tracking when sensor is removed
             self.moisture_status = None
             self._last_moisture_value = None
+            self._moisture_low_floor = None
             self._moisture_grace_end_time = None
 
         if self.sensor_conductivity is not None:
@@ -1640,10 +1701,15 @@ class PlantDevice(RestoreEntity):
                 self._conductivity_source = conductivity_source
                 if conductivity_source_changed:
                     self._last_conductivity_value = None
+                    self._conductivity_low_floor = None
+                jump_threshold = self._conductivity_jump_threshold(
+                    conductivity_state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+                )
                 conductivity_jumped = (
-                    self._last_conductivity_value is not None
+                    jump_threshold is not None
+                    and self._last_conductivity_value is not None
                     and conductivity_val - self._last_conductivity_value
-                    >= CONDUCTIVITY_INCREASE_THRESHOLD
+                    >= jump_threshold
                 )
                 previous_conductivity_value = self._last_conductivity_value
                 self._last_conductivity_value = conductivity_val
@@ -1658,15 +1724,31 @@ class PlantDevice(RestoreEntity):
                     previous_conductivity_status != STATE_LOW or restore_ended
                 ):
                     self._conductivity_became_low()
-                # Fertilized: a quick rise, or a new reading that is no longer low
-                # (the status already applies the hysteresis band)
-                left_low = (
-                    not conductivity_source_changed
-                    and previous_conductivity_status == STATE_LOW
-                    and self.conductivity_status in (STATE_OK, STATE_HIGH)
-                    and _reading_rose(previous_conductivity_value, conductivity_val)
+                if self.conductivity_status == STATE_LOW:
+                    self._conductivity_low_floor = _lowest(
+                        self._conductivity_low_floor, conductivity_val
+                    )
+                no_longer_low = self.conductivity_status in (STATE_OK, STATE_HIGH)
+                # Fertilized: a quick rise, a slow rise that lifted the reading
+                # clear of low, or the first reading after a restart when the
+                # restored status was low
+                rose_clear_of_low = (
+                    jump_threshold is not None
+                    and no_longer_low
+                    and _rose_out_of_low(
+                        self._conductivity_low_floor,
+                        conductivity_val,
+                        jump_threshold * SOAK_RISE_FRACTION,
+                    )
                 )
-                if conductivity_jumped or left_low:
+                restored_low_but_not_now = (
+                    no_longer_low
+                    and previous_conductivity_status == STATE_LOW
+                    and previous_conductivity_value is None
+                    and not conductivity_source_changed
+                )
+                if conductivity_jumped or rose_clear_of_low or restored_low_but_not_now:
+                    self._conductivity_low_floor = None
                     self._fertilized()
                 if (
                     self.conductivity_status in (STATE_LOW, STATE_HIGH)
@@ -1683,10 +1765,12 @@ class PlantDevice(RestoreEntity):
                 # Reset status and tracking when sensor is unavailable or non-numeric
                 self.conductivity_status = None
                 self._last_conductivity_value = None
+                self._conductivity_low_floor = None
         else:
             # Reset status and tracking when sensor is removed
             self.conductivity_status = None
             self._last_conductivity_value = None
+            self._conductivity_low_floor = None
 
         if self.sensor_temperature is not None:
             temperature = getattr(

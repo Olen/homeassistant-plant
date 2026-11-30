@@ -258,8 +258,13 @@ FLOW_MOISTURE_GRACE_PERIOD = "moisture_grace_period"
 # trigger grace period. This is an absolute difference, not a relative percentage.
 MOISTURE_INCREASE_THRESHOLD = 10.0
 # A conductivity rise of at least this much (µS/cm) between two readings counts
-# as fertilized; well above normal reading-to-reading noise.
+# as fertilized; well above normal reading-to-reading noise. Scaled to the
+# meter's unit when it reports in mS/cm or S/cm.
 CONDUCTIVITY_INCREASE_THRESHOLD = 200.0
+# A slow soak out of low counts as care once the reading is this fraction of
+# the jump threshold above the lowest reading seen while low; smaller rises are
+# sensor noise or a lowered minimum.
+SOAK_RISE_FRACTION = 0.5
 
 # Watering prediction: linear dry-down over the last 96 h, after the last watering
 PREDICTION_WINDOW = timedelta(hours=96)

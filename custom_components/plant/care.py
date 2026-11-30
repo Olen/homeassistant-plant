@@ -184,19 +184,25 @@ class CareTasks:
         # The sensors may have changed before we listened: match the list to them.
         # A status still restored from before a restart reads as None; the plant
         # then catches up on its first live reading.
+        # Care the plant saw before we started was reported by the plant itself
         if self._modes[CARE_WATER] == CARE_MODE_SENSOR:
             moisture_status = self._moisture_status()
             if moisture_status == STATE_LOW:
                 await self.async_moisture_low()
             elif moisture_status in (STATE_OK, STATE_HIGH):
                 # Watered while we were not listening: the item is done
-                await self._async_complete_open(CARE_WATER)
+                await self._async_complete_open(
+                    CARE_WATER, report=not self._care_events[CARE_WATER].reported
+                )
         if self._modes[CARE_FERTILIZE] == CARE_MODE_SENSOR:
             conductivity_status = self._conductivity_status()
             if conductivity_status == STATE_LOW:
                 await self.async_conductivity_low()
             elif conductivity_status in (STATE_OK, STATE_HIGH):
-                await self._async_complete_open(CARE_FERTILIZE)
+                await self._async_complete_open(
+                    CARE_FERTILIZE,
+                    report=not self._care_events[CARE_FERTILIZE].reported,
+                )
 
     @property
     def todo_entity_id(self) -> str:
@@ -324,8 +330,12 @@ class CareTasks:
         if completed == 0 and not self._stopped:
             self._care_events[CARE_WATER].report()
 
-    async def _async_complete_open(self, care: str) -> int:
-        """Tick off this plant's open items of one care type; return how many."""
+    async def _async_complete_open(self, care: str, report: bool = True) -> int:
+        """Tick off this plant's open items of one care type; return how many.
+
+        The list change that follows reports the care event, unless `report`
+        is False.
+        """
         completed = 0
         async with self._lock:
             if self._stopped:
@@ -333,7 +343,9 @@ class CareTasks:
             try:
                 items = await self._async_own_items()
                 for item in self._open_of(items, care):
-                    # The list change that follows reports the care event
+                    if not report:
+                        # The sync only reports items it saw open
+                        self._open_items.pop(item["uid"], None)
                     await self._hass.services.async_call(
                         TODO_DOMAIN,
                         "update_item",
