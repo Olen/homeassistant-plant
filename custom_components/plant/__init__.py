@@ -232,11 +232,8 @@ def _get_plant_component(hass: HomeAssistant) -> EntityComponent:
     The plant.<name> entities live on the ``plant`` domain, which this
     integration owns because it shadows Home Assistant's built-in plant
     component. Those entities must be added through one domain-level
-    EntityComponent so each gets a valid ``platform`` reference: HA Core
-    2026.7 warns for platform-less entities and removes the compatibility
-    guard in 2026.8. Previously a throwaway EntityComponent was created per
-    config entry, which left the entity without a stable platform on the
-    reload/teardown paths.
+    EntityComponent so each gets a valid, stable ``platform`` reference: Home
+    Assistant warns about platform-less entities.
 
     Created once and reused across all config entries. Recreated lazily if
     the domain data was torn down after the last plant was removed.
@@ -304,9 +301,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Add the plant.<name> entity through the shared domain component's
     # config-entry platform (plant/plant.py). Binding the config entry to the
     # platform lets Home Assistant attach the device and register the entity
-    # natively (entity_platform links both to the config entry) - which replaces
-    # the old manual device-registry patch and avoids the HA 2026.8 warning
-    # about attaching a device to an entity without a config entry. The per-entry
+    # natively (entity_platform links both to the config entry); Home Assistant
+    # does not attach a device to an entity without a config entry. The per-entry
     # EntityPlatform lives inside the single shared component, so the entity
     # still always has a valid platform (issue #487), and async_unload_entry
     # resets it cleanly on unload/reload.
