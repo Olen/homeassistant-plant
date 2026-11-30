@@ -21,7 +21,6 @@ from homeassistant.components.todo import (
 from homeassistant.config_entries import ConfigEntry, ConfigFlow
 from homeassistant.const import (
     ATTR_NAME,
-    EVENT_CALL_SERVICE,
     STATE_UNKNOWN,
     Platform,
     __version__ as HA_VERSION,
@@ -1983,16 +1982,6 @@ def _care_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
     ]
 
 
-def _get_items_calls(events: list) -> int:
-    return len(
-        [
-            event
-            for event in events
-            if event.data["domain"] == "todo" and event.data["service"] == "get_items"
-        ]
-    )
-
-
 def _care_list_issue(
     hass: HomeAssistant, entry: MockConfigEntry
 ) -> ir.IssueEntry | None:
@@ -2198,7 +2187,8 @@ class TestListOutage:
         plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
         assert plant.care_tasks.working is True
         assert [i.summary for i in _own(todo_list)] == [f"Water {TEST_PLANT_NAME}"]
-        assert "Traceback" not in caplog.text
+        # No traceback through care tasks (HA 2026.3's DLI meter logs its own)
+        assert "plant/care.py" not in caplog.text
 
 
 @pytest.mark.usefixtures("mock_external_sensors")
@@ -2845,6 +2835,26 @@ async def test_removing_the_plant_waits_for_an_item_being_added(
     assert _own(todo_list) == []
 
 
+class _SlowList:
+    """Holds every plant's first read of the list until `answer` is set."""
+
+    def __init__(self, plants: int = 2) -> None:
+        self._plants = plants
+        self._real_own_items = CareTasks._async_own_items
+        self.reads: dict[int, int] = {}
+        self.both_plants_reading = asyncio.Event()
+        self.answer = asyncio.Event()
+
+    async def own_items(self, care_tasks: CareTasks) -> list:
+        reads = self.reads.get(id(care_tasks), 0) + 1
+        self.reads[id(care_tasks)] = reads
+        if reads == 1:
+            if len(self.reads) == self._plants:
+                self.both_plants_reading.set()
+            await self.answer.wait()
+        return await self._real_own_items(care_tasks)
+
+
 class TestSharedListSyncs:
     """Each plant reads a shared list once per burst of changes."""
 
@@ -2854,21 +2864,24 @@ class TestSharedListSyncs:
         """Five changes while a slow list answers: the read in flight, then one more."""
         todo_list = await _setup_todo_list(hass)
         await _two_plants_on_one_list(hass)
-        calls = async_capture_events(hass, EVENT_CALL_SERVICE)
-        real_own_items = CareTasks._async_own_items
+        slow_list = _SlowList()
 
-        async def slow_own_items(care_tasks: CareTasks) -> list:
-            await asyncio.sleep(0)
-            return await real_own_items(care_tasks)
-
-        with patch.object(CareTasks, "_async_own_items", slow_own_items):
-            for number in range(5):
+        with patch.object(
+            CareTasks,
+            "_async_own_items",
+            autospec=True,
+            side_effect=slow_list.own_items,
+        ):
+            todo_list.add_existing(summary="First", status=TodoItemStatus.NEEDS_ACTION)
+            await slow_list.both_plants_reading.wait()
+            for number in range(4):
                 todo_list.add_existing(
                     summary=f"Note {number}", status=TodoItemStatus.NEEDS_ACTION
                 )
+            slow_list.answer.set()
             await hass.async_block_till_done()
 
-        assert _get_items_calls(calls) == 4
+        assert sorted(slow_list.reads.values()) == [2, 2]
 
     async def test_a_change_during_a_sync_runs_one_more(
         self, hass: HomeAssistant
@@ -2877,24 +2890,19 @@ class TestSharedListSyncs:
         await _two_plants_on_one_list(hass)
         await hass.config_entries.async_remove("fern")
         await hass.async_block_till_done()
-        calls = async_capture_events(hass, EVENT_CALL_SERVICE)
-        real_own_items = CareTasks._async_own_items
-
-        async def own_items_while_the_list_changes(care_tasks: CareTasks) -> list:
-            # A read over the network suspends; nested events are queued until then
-            await asyncio.sleep(0)
-            if _get_items_calls(calls) == 0:
-                for number in range(3):
-                    todo_list.add_existing(
-                        summary=f"Note {number}", status=TodoItemStatus.NEEDS_ACTION
-                    )
-            return await real_own_items(care_tasks)
+        slow_list = _SlowList(plants=1)
 
         with patch.object(
-            CareTasks, "_async_own_items", own_items_while_the_list_changes
+            CareTasks,
+            "_async_own_items",
+            autospec=True,
+            side_effect=slow_list.own_items,
         ):
             todo_list.add_existing(summary="First", status=TodoItemStatus.NEEDS_ACTION)
+            await slow_list.both_plants_reading.wait()
+            todo_list.add_existing(summary="Second", status=TodoItemStatus.NEEDS_ACTION)
+            slow_list.answer.set()
             await hass.async_block_till_done()
 
-        # One read for "First", during which three notes came in: one more read
-        assert _get_items_calls(calls) == 2
+        # One read for "First", during which "Second" came in: one more read
+        assert list(slow_list.reads.values()) == [2]
