@@ -18,7 +18,12 @@ from homeassistant.components.todo import (
     TodoListEntityFeature,
 )
 from homeassistant.config_entries import ConfigEntry, ConfigFlow
-from homeassistant.const import STATE_UNKNOWN, Platform, __version__ as HA_VERSION
+from homeassistant.const import (
+    STATE_UNKNOWN,
+    Platform,
+    UnitOfConductivity,
+    __version__ as HA_VERSION,
+)
 from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
@@ -1926,6 +1931,25 @@ class TestFertilizeSensor:
         await _set_conductivity_in(hass, 900, "ppm")
 
         assert _care_events(hass, "fertilized") == []
+
+    async def test_a_replacement_without_a_unit_reads_in_microsiemens(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """900 from a unitless sensor is 900 µS/cm, not 900 in the old sensor's mS/cm."""
+        entry = await _setup_plant(hass, plant_config_data, {})
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        await _set_conductivity_in(hass, 1.2, "mS/cm")
+
+        await _replace_source(
+            hass, plant.sensor_conductivity.entity_id, "sensor.new_conductivity", 900
+        )
+
+        meter = hass.states.get(plant.sensor_conductivity.entity_id)
+        assert (
+            meter.attributes["unit_of_measurement"]
+            == UnitOfConductivity.MICROSIEMENS_PER_CM
+        )
+        assert plant.conductivity_status == "ok"
 
     async def test_correcting_a_wrong_unit_is_not_a_fertilizing(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]

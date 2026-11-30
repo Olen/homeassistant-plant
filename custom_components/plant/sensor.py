@@ -6,7 +6,9 @@ import inspect
 import logging
 import math
 import random
+from collections.abc import Mapping
 from datetime import datetime, timedelta
+from typing import Any
 
 from homeassistant.components.integration.const import METHOD_TRAPEZOIDAL
 from homeassistant.components.integration.sensor import IntegrationSensor
@@ -298,6 +300,8 @@ class PlantCurrentStatus(RestoreSensor):
         self.hass = hass
         self._config = config
         self._default_state = None
+        # The unit a source without one is read in
+        self._default_unit = self._attr_native_unit_of_measurement
         self._plant = plantdevice
         # entity_id -> unsubscribe for the state listeners this sensor holds
         self._tracker: dict[str, CALLBACK_TYPE] = {}
@@ -411,10 +415,13 @@ class PlantCurrentStatus(RestoreSensor):
             self._attr_native_value = self._default_state
             return
         self._attr_native_value = value
-        if ATTR_UNIT_OF_MEASUREMENT in source_state.attributes:
-            self._attr_native_unit_of_measurement = source_state.attributes[
-                ATTR_UNIT_OF_MEASUREMENT
-            ]
+        self._take_source_unit(source_state.attributes)
+
+    def _take_source_unit(self, attributes: Mapping[str, Any]) -> None:
+        """Use the source's unit; a source without one reads in the meter's own unit."""
+        self._attr_native_unit_of_measurement = attributes.get(
+            ATTR_UNIT_OF_MEASUREMENT, self._default_unit
+        )
 
     def _update_config_entry(
         self, new_sensor: str | None, hass: HomeAssistant | None = None
@@ -688,10 +695,7 @@ class PlantCurrentStatus(RestoreSensor):
 
             self._restored_value_active = False
 
-            if ATTR_UNIT_OF_MEASUREMENT in external_state.attributes:
-                self._attr_native_unit_of_measurement = external_state.attributes[
-                    ATTR_UNIT_OF_MEASUREMENT
-                ]
+            self._take_source_unit(external_state.attributes)
             return
 
         if self._restored_value_active:
@@ -769,10 +773,7 @@ class PlantCurrentStatus(RestoreSensor):
                 return
             self._restored_value_active = False
 
-            if ATTR_UNIT_OF_MEASUREMENT in new_state.attributes:
-                self._attr_native_unit_of_measurement = new_state.attributes[
-                    ATTR_UNIT_OF_MEASUREMENT
-                ]
+            self._take_source_unit(new_state.attributes)
 
             self.async_write_ha_state()
             return
