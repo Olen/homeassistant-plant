@@ -6,7 +6,11 @@ from datetime import timedelta
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.todo import TodoItem, TodoItemStatus
-from homeassistant.config_entries import SOURCE_SYSTEM, ConfigEntryDisabler
+from homeassistant.config_entries import (
+    SOURCE_SYSTEM,
+    ConfigEntryDisabler,
+    ConfigEntryState,
+)
 from homeassistant.const import ATTR_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
@@ -106,7 +110,7 @@ async def test_disabled_summary_stays_off_and_deleted_comes_back(
     assert await hass.config_entries.async_reload(plant.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert _summary_entries(hass) == [summary]
-    assert hass.states.get(PLANTS).state == "unavailable"
+    assert summary.state is ConfigEntryState.NOT_LOADED
 
     await hass.config_entries.async_remove(summary.entry_id)
     assert await hass.config_entries.async_reload(plant.entry_id)
