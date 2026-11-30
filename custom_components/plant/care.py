@@ -14,7 +14,13 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.const import ATTR_ENTITY_ID, STATE_OK, STATE_UNAVAILABLE
+from homeassistant.components.todo.const import TodoListEntityFeature
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    ATTR_SUPPORTED_FEATURES,
+    STATE_OK,
+    STATE_UNAVAILABLE,
+)
 from homeassistant.core import (
     Event,
     EventStateChangedData,
@@ -59,6 +65,25 @@ SUMMARIES = {
     CARE_REPOT: "Repot {name}",
     CARE_PRUNE: "Prune {name}",
 }
+
+# What care tasks call on a list: add, tick off and rename, with a marker in
+# the description and a due date
+REQUIRED_TODO_FEATURES = (
+    TodoListEntityFeature.CREATE_TODO_ITEM,
+    TodoListEntityFeature.UPDATE_TODO_ITEM,
+    TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM,
+    TodoListEntityFeature.SET_DUE_DATE_ON_ITEM,
+)
+
+
+def missing_todo_features(state: State) -> list[str]:
+    """Names of the features care tasks need that this to-do list lacks."""
+    supported = state.attributes.get(ATTR_SUPPORTED_FEATURES, 0)
+    missing = []
+    for feature in REQUIRED_TODO_FEATURES:
+        if not supported & feature:
+            missing.append(feature.name.lower())
+    return missing
 
 
 def _marker(plant_entity_id: str, care: str) -> str:

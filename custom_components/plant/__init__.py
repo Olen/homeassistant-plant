@@ -26,23 +26,37 @@ from homeassistant.const import (
     STATE_UNKNOWN,
     Platform,
 )
-from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
+from homeassistant.core import (
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    ServiceCall,
+    callback,
+)
 from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
 from homeassistant.helpers import (
     config_validation as cv,
     device_registry as dr,
     entity_registry as er,
+    issue_registry as ir,
 )
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity, async_generate_entity_id
 from homeassistant.helpers.entity_component import EntityComponent
-from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from . import group as group
-from .care import MARKER_SEPARATOR, CareSettings, CareTasks, care_modes, care_settings
+from .care import (
+    MARKER_SEPARATOR,
+    CareSettings,
+    CareTasks,
+    care_modes,
+    care_settings,
+    missing_todo_features,
+)
 from .config_flow import update_plant_options
 from .const import (
     ATTR_BRIGHTNESS,
@@ -101,6 +115,8 @@ from .const import (
     FLOW_TEMPERATURE_TRIGGER,
     FLOW_VPD_TRIGGER,
     HYSTERESIS_FRACTION,
+    ISSUE_CARE_TODO_LIST_MISSING,
+    ISSUE_CARE_TODO_LIST_UNSUPPORTED,
     MOISTURE_HYSTERESIS_MIN_BAND,
     MOISTURE_INCREASE_THRESHOLD,
     OPB_DISPLAY_PID,
@@ -305,6 +321,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await _async_start_care_tasks(hass, entry, plant)
 
         entry.async_on_unload(async_at_started(hass, _start_care_tasks))
+    else:
+        ir.async_delete_issue(hass, DOMAIN, _care_list_issue_id(entry))
 
     #
     # Service call to replace sensors
@@ -462,8 +480,53 @@ async def _async_start_care_tasks(
     plant.care_tasks = care_tasks
     entry.async_on_unload(care_tasks.async_stop)
 
+    @callback
+    def _list_changed(event: Event[EventStateChangedData]) -> None:
+        _update_care_list_issue(hass, entry, settings.todo)
+
+    entry.async_on_unload(
+        async_track_state_change_event(hass, [settings.todo], _list_changed)
+    )
+    _update_care_list_issue(hass, entry, settings.todo)
     await care_tasks.async_start()
     plant.async_write_ha_state()
+
+
+def _care_list_issue_id(entry: ConfigEntry) -> str:
+    return f"care_todo_list_{entry.entry_id}"
+
+
+@callback
+def _update_care_list_issue(
+    hass: HomeAssistant, entry: ConfigEntry, todo_entity_id: str
+) -> None:
+    """Raise a repair while the plant's to-do list is gone or cannot hold care items.
+
+    A list that is only unavailable is an outage, not something to repair.
+    """
+    state = hass.states.get(todo_entity_id)
+    if state is None:
+        translation_key = ISSUE_CARE_TODO_LIST_MISSING
+        missing = []
+    else:
+        translation_key = ISSUE_CARE_TODO_LIST_UNSUPPORTED
+        missing = missing_todo_features(state)
+        if not missing:
+            ir.async_delete_issue(hass, DOMAIN, _care_list_issue_id(entry))
+            return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        _care_list_issue_id(entry),
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=translation_key,
+        translation_placeholders={
+            "plant_name": entry.title,
+            "todo_list": todo_entity_id,
+            "missing": ", ".join(missing),
+        },
+    )
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -532,9 +595,10 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     It ensures all entity and device registry entries are cleaned up properly.
     """
     _LOGGER.debug("Removing config entry %s permanently", entry.entry_id)
+    ent_reg = er.async_get(hass)
+    ir.async_delete_issue(hass, DOMAIN, _care_list_issue_id(entry))
 
     # Remove all entity registry entries associated with this config entry
-    ent_reg = er.async_get(hass)
     entities_to_remove = er.async_entries_for_config_entry(ent_reg, entry.entry_id)
     for entity_entry in entities_to_remove:
         _LOGGER.debug("Removing entity registry entry: %s", entity_entry.entity_id)

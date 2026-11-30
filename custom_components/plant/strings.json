@@ -310,12 +310,15 @@
         },
         "data_description": {
           "care_todo": "With a moisture sensor and its problem trigger switched on, watering is added when the soil gets dry and ticked off when watering is detected. The same goes for fertilizing and the conductivity sensor. Otherwise an interval is used.",
-          "care_todo_new": "A new Local To-do list. If a list with this name already exists, it is used."
+          "care_todo_new": "A new Local To-do list. If a list with this name already exists, it is used. Leave this empty to use the list picked above."
         }
       }
     },
     "error": {
-      "todo_list_not_created": "The to-do list could not be created."
+      "todo_list_not_created": "The to-do list could not be created.",
+      "todo_list_pick_or_create": "Pick an existing list or type a name for a new one, not both.",
+      "todo_list_missing": "This to-do list does not exist.",
+      "todo_list_unsupported": "This to-do list cannot hold care items; it lacks: {missing}."
     }
   },
   "services": {
@@ -982,6 +985,14 @@
     "missing_flower_card": {
       "title": "A dashboard resource points to a removed flower card",
       "description": "Your dashboard resources still list a flower card whose file is gone: {urls}\n\nThat entry no longer counts as an installed card, so it does not stop Plant Monitor from loading its own. Delete the leftover resource under Settings → Dashboards → Resources, or from the `lovelace` resources in your YAML configuration, to stop the browser asking for the missing file."
+    },
+    "care_todo_list_missing": {
+      "title": "The to-do list for {plant_name} is gone",
+      "description": "The care tasks of **{plant_name}** are kept in `{todo_list}`, which no longer exists. Pick another list or switch care tasks off under Settings → Devices & services → Plant Monitor → {plant_name} → Configure → Care tasks."
+    },
+    "care_todo_list_unsupported": {
+      "title": "The to-do list for {plant_name} cannot hold care items",
+      "description": "The care tasks of **{plant_name}** are kept in `{todo_list}`, which lacks: {missing}. Pick another list or switch care tasks off under Settings → Devices & services → Plant Monitor → {plant_name} → Configure → Care tasks."
     }
   }
 }
