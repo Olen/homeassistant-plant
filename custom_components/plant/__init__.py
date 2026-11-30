@@ -16,7 +16,6 @@ from homeassistant.components.utility_meter.const import (
 )
 from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
 from homeassistant.const import (
-    ATTR_DEVICE_CLASS,
     ATTR_ENTITY_PICTURE,
     ATTR_ICON,
     ATTR_NAME,
@@ -29,11 +28,7 @@ from homeassistant.const import (
     UnitOfConductivity,
 )
 from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
-from homeassistant.exceptions import (
-    ConfigEntryError,
-    HomeAssistantError,
-    ServiceValidationError,
-)
+from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
 from homeassistant.helpers import (
     config_validation as cv,
     device_registry as dr,
@@ -50,7 +45,7 @@ from homeassistant.util.unit_conversion import ConductivityConverter
 
 from . import group as group
 from .care import MARKER_SEPARATOR, CareSettings, CareTasks, care_modes, care_settings
-from .config_flow import device_class_of_sensor_field, update_plant_options
+from .config_flow import update_plant_options
 from .const import (
     ATTR_BRIGHTNESS,
     ATTR_CARE,
@@ -166,6 +161,7 @@ CONFIG_SCHEMA = vol.Schema(
     extra=vol.ALLOW_EXTRA,
 )
 
+# Any sensor is accepted: this is how a sensor reporting the wrong device class is used
 SERVICE_REPLACE_SENSOR_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_METER_ENTITY): cv.entity_id,
@@ -358,19 +354,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             if test is None:
                 _LOGGER.error("New sensor entity %s not found", new_sensor)
                 return
-            expected = device_class_of_sensor_field(matched_meter.config_key)
-            device_class = test.attributes.get(ATTR_DEVICE_CLASS)
-            if device_class != expected:
-                raise ServiceValidationError(
-                    translation_domain=DOMAIN,
-                    translation_key="sensor_device_class_mismatch",
-                    translation_placeholders={
-                        "new_sensor": new_sensor,
-                        "device_class": str(device_class),
-                        "meter_entity": meter_entity,
-                        "expected": str(expected),
-                    },
-                )
         else:
             new_sensor = None
 

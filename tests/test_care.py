@@ -277,14 +277,10 @@ async def _set_conductivity_in(hass: HomeAssistant, value: float, unit: str) -> 
 
 
 async def _replace_source(
-    hass: HomeAssistant,
-    meter_entity_id: str,
-    new_source: str,
-    value: float,
-    device_class: str,
+    hass: HomeAssistant, meter_entity_id: str, new_source: str, value: float
 ) -> None:
     """Point a plant meter at another sensor, as the replace_sensor service does."""
-    hass.states.async_set(new_source, value, {"device_class": device_class})
+    hass.states.async_set(new_source, value)
     await hass.services.async_call(
         DOMAIN,
         SERVICE_REPLACE_SENSOR,
@@ -569,7 +565,7 @@ class TestWatering:
         await _set_moisture(hass, 15)
 
         await _replace_source(
-            hass, plant.sensor_moisture.entity_id, "sensor.new_moisture", 45, "moisture"
+            hass, plant.sensor_moisture.entity_id, "sensor.new_moisture", 45
         )
 
         assert hass.states.get(plant.sensor_moisture.entity_id).state == "45.0"
@@ -1464,7 +1460,7 @@ class TestCareModes:
         interval_item = _open(todo_list, CARE_WATER)[0]
         plant = hass.data[DOMAIN][entry.entry_id]["plant"]
 
-        await set_sensor_state(hass, MOISTURE, 45, {"device_class": "moisture"})
+        await set_sensor_state(hass, MOISTURE, 45)
         await _replace_sensor(hass, plant.sensor_moisture.entity_id, MOISTURE)
 
         assert interval_item not in todo_list.todo_items
@@ -1722,7 +1718,6 @@ class TestFertilizeSensor:
             plant.sensor_conductivity.entity_id,
             "sensor.new_conductivity",
             900,
-            "conductivity",
         )
 
         assert [i.status for i in _own(todo_list)] == [TodoItemStatus.NEEDS_ACTION]
@@ -1932,6 +1927,17 @@ class TestFertilizeSensor:
 
         assert _care_events(hass, "fertilized") == []
 
+    async def test_correcting_a_wrong_unit_is_not_a_fertilizing(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """An unchanged 0.9 first labelled ppm, then mS/cm: no reading rose."""
+        await _setup_plant(hass, plant_config_data, {})
+        await _set_conductivity_in(hass, 0.9, "ppm")
+
+        await _set_conductivity_in(hass, 0.9, "mS/cm")
+
+        assert _care_events(hass, "fertilized") == []
+
     async def test_a_unit_that_is_not_a_conductivity_is_not_judged(
         self,
         hass: HomeAssistant,
@@ -2010,7 +2016,7 @@ async def test_a_replaced_moisture_sensor_keeps_the_prediction(
         plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
 
         await _replace_source(
-            hass, plant.sensor_moisture.entity_id, "sensor.new_moisture", 55, "moisture"
+            hass, plant.sensor_moisture.entity_id, "sensor.new_moisture", 55
         )
 
     assert hass.states.get(NEXT_WATERING_ID).state != STATE_UNKNOWN

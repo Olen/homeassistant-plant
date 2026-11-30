@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import pytest
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.plant.const import (
     ATTR_PLANT,
@@ -58,37 +56,6 @@ class TestReplaceSensorService:
 
         # Verify the sensor was replaced
         assert plant.sensor_temperature.external_sensor == new_sensor_id
-
-    async def test_a_sensor_of_another_kind_is_refused(
-        self,
-        hass: HomeAssistant,
-        init_integration: MockConfigEntry,
-    ) -> None:
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
-        meter_entity = plant.sensor_conductivity.entity_id
-        old_source = plant.sensor_conductivity.external_sensor
-        hass.states.async_set(
-            "sensor.room_temperature",
-            "21",
-            {"unit_of_measurement": "°C", "device_class": "temperature"},
-        )
-
-        with pytest.raises(ServiceValidationError) as refused:
-            await hass.services.async_call(
-                DOMAIN,
-                SERVICE_REPLACE_SENSOR,
-                {"meter_entity": meter_entity, "new_sensor": "sensor.room_temperature"},
-                blocking=True,
-            )
-
-        assert refused.value.translation_key == "sensor_device_class_mismatch"
-        assert refused.value.translation_placeholders == {
-            "new_sensor": "sensor.room_temperature",
-            "device_class": "temperature",
-            "meter_entity": meter_entity,
-            "expected": "conductivity",
-        }
-        assert plant.sensor_conductivity.external_sensor == old_source
 
     async def test_replace_sensor_shows_the_new_reading_in_its_own_unit(
         self,
@@ -248,16 +215,8 @@ class TestReplaceSensorService:
         plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
 
         # Create new sensors
-        hass.states.async_set(
-            "sensor.new_temp",
-            "26",
-            {"unit_of_measurement": "°C", "device_class": "temperature"},
-        )
-        hass.states.async_set(
-            "sensor.new_moisture",
-            "50",
-            {"unit_of_measurement": "%", "device_class": "moisture"},
-        )
+        hass.states.async_set("sensor.new_temp", "26", {"unit_of_measurement": "°C"})
+        hass.states.async_set("sensor.new_moisture", "50", {"unit_of_measurement": "%"})
         await hass.async_block_till_done()
 
         # Replace temperature sensor

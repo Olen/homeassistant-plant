@@ -132,11 +132,6 @@ SENSOR_SCHEMA_FIELDS = [
 ]
 
 
-def device_class_of_sensor_field(field: str) -> SensorDeviceClass:
-    """The device class a sensor for one of the plant's sensor fields must have."""
-    return dict(SENSOR_SCHEMA_FIELDS)[field]
-
-
 def _is_soil_sensor(entry: er.RegistryEntry) -> bool:
     """Tell whether an entity's id, name or translation key mentions soil."""
     labels = (entry.entity_id, entry.name, entry.original_name, entry.translation_key)
