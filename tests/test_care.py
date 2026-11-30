@@ -2300,6 +2300,36 @@ class TestNewListField:
         assert result["errors"] == {FLOW_CARE_TODO_NEW: "todo_list_not_created"}
 
 
+@pytest.mark.usefixtures("mock_external_sensors")
+async def test_removing_the_plant_removes_its_open_items(
+    hass: HomeAssistant, plant_config_data: dict[str, Any]
+) -> None:
+    """Nobody would tick the reminders off; the history and other items stay."""
+    todo_list = await _setup_todo_list(hass)
+    done = todo_list.add_existing(
+        summary=f"Water {TEST_PLANT_NAME}",
+        status=TodoItemStatus.COMPLETED,
+        description=f"{PLANT_ENTITY_ID} · water",
+        completed=dt_util.now() - timedelta(days=3),
+    )
+    other_plant = todo_list.add_existing(
+        summary="Water the fern",
+        status=TodoItemStatus.NEEDS_ACTION,
+        description="plant.fern · water",
+    )
+    entry = await _setup_plant(
+        hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
+    )
+    await _set_moisture(hass, 10)
+    assert len(_own(todo_list)) == 2
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert _own(todo_list) == [done]
+    assert other_plant in todo_list.todo_items
+
+
 class TestSharedListSyncs:
     """Each plant reads a shared list once per burst of changes."""
 

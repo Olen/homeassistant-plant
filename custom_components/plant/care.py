@@ -91,6 +91,60 @@ def _marker(plant_entity_id: str, care: str) -> str:
     return f"{plant_entity_id}{MARKER_SEPARATOR}{care}"
 
 
+def care_of(item: dict[str, Any], plant_entity_id: str) -> str | None:
+    """The care type of one of this plant's items, or None for anything else."""
+    for line in item.get("description", "").splitlines():
+        entity_id, separator, care = line.strip().partition(MARKER_SEPARATOR)
+        if separator and entity_id == plant_entity_id and care in SUMMARIES:
+            return care
+    return None
+
+
+async def async_own_items(
+    hass: HomeAssistant, todo_entity_id: str, plant_entity_id: str
+) -> list[dict[str, Any]]:
+    """One plant's items in a to-do list, each with its care type added."""
+    response = await hass.services.async_call(
+        TODO_DOMAIN,
+        "get_items",
+        {ATTR_ENTITY_ID: todo_entity_id},
+        blocking=True,
+        return_response=True,
+    )
+    own = []
+    for item in response[todo_entity_id]["items"]:
+        care = care_of(item, plant_entity_id)
+        if care is not None:
+            own.append({**item, "care": care})
+    return own
+
+
+async def async_remove_open_items(
+    hass: HomeAssistant,
+    todo_entity_id: str,
+    plant_entity_id: str,
+    cares: set[str] | None = None,
+) -> None:
+    """Remove one plant's open items, of all care types or just `cares`.
+
+    Completed items stay as history.
+    """
+    items = await async_own_items(hass, todo_entity_id, plant_entity_id)
+    uids = [
+        item["uid"]
+        for item in items
+        if item["status"] == STATUS_OPEN and (cares is None or item["care"] in cares)
+    ]
+    if not uids:
+        return
+    await hass.services.async_call(
+        TODO_DOMAIN,
+        "remove_item",
+        {ATTR_ENTITY_ID: todo_entity_id, "item": uids},
+        blocking=True,
+    )
+
+
 INTERVAL_OPTIONS = {
     CARE_WATER: FLOW_WATER_INTERVAL,
     CARE_FERTILIZE: FLOW_FERTILIZE_INTERVAL,
@@ -272,20 +326,8 @@ class CareTasks:
         Completed items stay as history.
         """
         async with self._lock:
-            items = await self._async_own_items()
-            uids = [
-                item["uid"]
-                for item in items
-                if item["status"] == STATUS_OPEN
-                and (cares is None or item["care"] in cares)
-            ]
-            if not uids:
-                return
-            await self._hass.services.async_call(
-                TODO_DOMAIN,
-                "remove_item",
-                {ATTR_ENTITY_ID: self._todo_entity_id, "item": uids},
-                blocking=True,
+            await async_remove_open_items(
+                self._hass, self._todo_entity_id, self._plant_entity_id, cares
             )
 
     async def async_shift_open_items(self, shift_days: dict[str, int]) -> None:
@@ -562,30 +604,12 @@ class CareTasks:
 
     async def _async_own_items(self) -> list[dict[str, Any]]:
         """This plant's items in the list, each with its care type added."""
-        response = await self._hass.services.async_call(
-            TODO_DOMAIN,
-            "get_items",
-            {ATTR_ENTITY_ID: self._todo_entity_id},
-            blocking=True,
-            return_response=True,
+        return await async_own_items(
+            self._hass, self._todo_entity_id, self._plant_entity_id
         )
-        own = []
-        for item in response[self._todo_entity_id]["items"]:
-            care = self._care_of(item)
-            if care is not None:
-                own.append({**item, "care": care})
-        return own
 
     def _marker(self, care: str) -> str:
         return _marker(self._plant_entity_id, care)
-
-    def _care_of(self, item: dict[str, Any]) -> str | None:
-        """The care type of one of our items, or None for anything else."""
-        for line in item.get("description", "").splitlines():
-            entity_id, separator, care = line.strip().partition(MARKER_SEPARATOR)
-            if separator and entity_id == self._plant_entity_id and care in SUMMARIES:
-                return care
-        return None
 
     @staticmethod
     def _open_of(items: list[dict[str, Any]], care: str) -> list[dict[str, Any]]:

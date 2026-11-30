@@ -53,6 +53,7 @@ from .care import (
     MARKER_SEPARATOR,
     CareSettings,
     CareTasks,
+    async_remove_open_items,
     care_modes,
     care_settings,
     missing_todo_features,
@@ -597,6 +598,19 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     _LOGGER.debug("Removing config entry %s permanently", entry.entry_id)
     ent_reg = er.async_get(hass)
     ir.async_delete_issue(hass, DOMAIN, _care_list_issue_id(entry))
+    todo_entity_id = entry.options.get(FLOW_CARE_TODO)
+    plant_entity_id = ent_reg.async_get_entity_id(DOMAIN, DOMAIN, entry.entry_id)
+    if todo_entity_id and plant_entity_id:
+        # Nobody would tick the plant's reminders off; its history stays
+        try:
+            await async_remove_open_items(hass, todo_entity_id, plant_entity_id)
+        except HomeAssistantError as err:
+            _LOGGER.warning(
+                "Could not remove the care items of %s from %s: %s",
+                plant_entity_id,
+                todo_entity_id,
+                err,
+            )
 
     # Remove all entity registry entries associated with this config entry
     entities_to_remove = er.async_entries_for_config_entry(ent_reg, entry.entry_id)
