@@ -758,6 +758,8 @@ class PlantDevice(RestoreEntity):
         self._moisture_source: str | None = None
         self._conductivity_source: str | None = None
         self._conductivity_unit_warned: str | None = None
+        # When the last conductivity sample taken in too dry soil arrived
+        self._dry_conductivity_sample: datetime | None = None
 
     def _is_ppfd_source(self) -> bool:
         """Check if illuminance source provides PPFD instead of lux.
@@ -1799,7 +1801,13 @@ class PlantDevice(RestoreEntity):
                 previous_conductivity_value = self._last_conductivity_value
                 self._last_conductivity_value = conductivity_val
                 previous_conductivity_status = self.conductivity_status
-                if self._soil_moist_enough_to_judge_conductivity(moisture_val):
+                # A sample taken in dry soil stays unjudged when only the moisture
+                # rises; the meter is rewritten on every update, so its last change
+                # marks the sample
+                sample_time = conductivity_state.last_updated
+                if not self._soil_moist_enough_to_judge_conductivity(moisture_val):
+                    self._dry_conductivity_sample = sample_time
+                elif sample_time != self._dry_conductivity_sample:
                     self.conductivity_status = self._check_threshold(
                         conductivity_val,
                         self.min_conductivity,

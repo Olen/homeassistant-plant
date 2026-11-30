@@ -2543,6 +2543,27 @@ class TestConductivityInDrySoil:
         assert plant.conductivity_status == "ok"
         assert _own(todo_list) == []
 
+    async def test_watering_does_not_judge_the_sample_taken_in_dry_soil(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """300 was read at 25 % moisture; it is only judged once read again at 45."""
+        todo_list = await _setup_todo_list(hass)
+        entry = await _setup_plant(
+            hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
+        )
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        await _set_moisture(hass, 45)
+        await _set_conductivity(hass, 900)
+        await _set_moisture(hass, 25)
+        await _set_conductivity(hass, 300)
+
+        await _set_moisture(hass, 45)
+        assert plant.conductivity_status == "ok"
+        assert _own(todo_list) == []
+
+        await _set_conductivity(hass, 310)
+        assert plant.conductivity_status == STATE_LOW
+
     async def test_a_low_status_stays_until_moist_soil_says_otherwise(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
     ) -> None:
