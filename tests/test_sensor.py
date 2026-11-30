@@ -1577,6 +1577,44 @@ class TestPpfdSensorWithPpfdSource:
         # Value should pass through unchanged (not converted)
         assert ppfd_sensor.native_value == pytest.approx(ppfd_value, rel=0.01)
 
+    async def test_illuminance_from_ppfd_source_has_no_illuminance_class(
+        self,
+        hass: HomeAssistant,
+        init_integration: MockConfigEntry,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """A PPFD reading is not published under the lux-only illuminance class."""
+        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        illuminance_sensor = plant.sensor_illuminance
+        await set_sensor_state(
+            hass, "sensor.fyta_light", 500, {"unit_of_measurement": "μmol/s⋅m²"}
+        )
+
+        illuminance_sensor.replace_external_sensor("sensor.fyta_light")
+        await hass.async_block_till_done()
+
+        state = hass.states.get(illuminance_sensor.entity_id)
+        assert state.state == "500.0"
+        assert state.attributes["unit_of_measurement"] == "μmol/s⋅m²"
+        assert "device_class" not in state.attributes
+        assert "is not a valid unit for the device class" not in caplog.text
+
+    async def test_illuminance_from_lux_source_keeps_illuminance_class(
+        self, hass: HomeAssistant, init_integration: MockConfigEntry
+    ) -> None:
+        """A lux reading keeps the illuminance device class."""
+        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        illuminance_sensor = plant.sensor_illuminance
+        await set_sensor_state(
+            hass, "sensor.test_illuminance", 5000, {"unit_of_measurement": "lx"}
+        )
+        await hass.async_block_till_done()
+
+        state = hass.states.get(illuminance_sensor.entity_id)
+        assert state.state == "5000.0"
+        assert state.attributes["unit_of_measurement"] == "lx"
+        assert state.attributes["device_class"] == "illuminance"
+
     async def test_ppfd_still_converts_lux_source(
         self, hass: HomeAssistant, init_integration: MockConfigEntry
     ) -> None:
