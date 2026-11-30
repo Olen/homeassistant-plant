@@ -1065,6 +1065,32 @@ class TestMarkCared:
         assert _care_events(hass, "fertilized") == ["fertilized"]
         assert _care_done(hass, "fertilized") == three_days_ago.isoformat()
 
+    async def test_a_later_replan_still_counts_from_the_backdated_day(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """The list says ticked off today; the event says three days ago."""
+        todo_list = await _setup_todo_list(hass)
+        await _setup_plant(
+            hass,
+            plant_config_data,
+            {FLOW_CARE_TODO: TODO_ENTITY_ID, FLOW_REPOT_INTERVAL: 30},
+        )
+        three_days_ago = dt_util.now().date() - timedelta(days=3)
+        await _mark_cared(hass, CARE_REPOT, date=three_days_ago.isoformat())
+
+        planned = _open(todo_list, CARE_REPOT)[0]
+        await hass.services.async_call(
+            "todo",
+            "remove_item",
+            {"entity_id": TODO_ENTITY_ID, "item": planned.uid},
+            blocking=True,
+        )
+        await hass.async_block_till_done()
+
+        assert [i.due for i in _open(todo_list, CARE_REPOT)] == [
+            three_days_ago + timedelta(days=30)
+        ]
+
     async def test_without_a_list_it_records_the_event(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
     ) -> None:

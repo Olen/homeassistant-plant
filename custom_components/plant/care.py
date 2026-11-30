@@ -64,6 +64,9 @@ TODO_DOMAIN = "todo"
 MARKER_SEPARATOR = " · "
 STATUS_OPEN = "needs_action"
 STATUS_COMPLETED = "completed"
+# An event state may keep only milliseconds, so a report right after ticking
+# an item off can read as slightly earlier
+REPORT_TIME_SLACK = timedelta(seconds=1)
 
 
 async def async_care_summaries(hass: HomeAssistant) -> dict[str, str]:
@@ -735,32 +738,37 @@ class CareTasks:
     def _last_done(
         self, items: list[dict[str, Any]], care: str, just_completed: set[str]
     ) -> date | None:
-        """When this care was last done: the newer of this list's history and
-        the care event, which carries it over from other lists."""
-        completed = self._last_completed(items, care)
+        """When this care was last done, by the later of the list's newest tick-off
+        and the care event, which carries backdated days and other lists' care."""
+        completed = self._last_completed_time(items, care)
         if care in just_completed:
             # The event fired for this very item; its completion time is better
             if completed is None:
                 # Lists without a completion time: we just saw it happen
                 return dt_util.now().date()
-            return completed
+            return dt_util.as_local(completed).date()
         reported = self._last_reported(care)
-        if completed is None:
-            return reported
         if reported is None:
-            return completed
-        return max(completed, reported)
+            if completed is None:
+                return None
+            return dt_util.as_local(completed).date()
+        reported_at, done = reported
+        if completed is None or reported_at + REPORT_TIME_SLACK >= completed:
+            # The event is the latest word, also when it was given an earlier day
+            return done
+        return dt_util.as_local(completed).date()
 
-    def _last_reported(self, care: str) -> date | None:
-        """The date of the care the event entity last reported, carried over lists."""
+    def _last_reported(self, care: str) -> tuple[datetime, date] | None:
+        """When the event entity last reported this care, and the day it was done."""
         state = self._hass.states.get(self._care_events[care].entity_id)
         if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
             return None
+        reported_at = datetime.fromisoformat(state.state)
         done = state.attributes.get(ATTR_CARE_DONE)
         if done is None:
             # Reported before the event carried the date
-            return dt_util.as_local(datetime.fromisoformat(state.state)).date()
-        return date.fromisoformat(done)
+            return reported_at, dt_util.as_local(reported_at).date()
+        return reported_at, date.fromisoformat(done)
 
     def _summary(self, care: str) -> str:
         return self._summaries[care].format(name=self._plant_name())
@@ -798,13 +806,12 @@ class CareTasks:
         ]
 
     @staticmethod
-    def _last_completed(items: list[dict[str, Any]], care: str) -> date | None:
-        """Date of the newest completed item of this care type."""
-        dates = []
+    def _last_completed_time(items: list[dict[str, Any]], care: str) -> datetime | None:
+        """When the newest completed item of this care type was ticked off."""
+        times = []
         for item in items:
             if item["care"] != care or item["status"] != STATUS_COMPLETED:
                 continue
-            completed = _completed_date(item)
-            if completed is not None:
-                dates.append(completed)
-        return max(dates) if dates else None
+            if "completed" in item:
+                times.append(datetime.fromisoformat(item["completed"]))
+        return max(times) if times else None
