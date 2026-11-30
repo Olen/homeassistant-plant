@@ -17,7 +17,6 @@ from custom_components.plant.const import (
     ATTR_CONDUCTIVITY,
     ATTR_HUMIDITY,
     ATTR_MOISTURE,
-    ATTR_PLANT,
     ATTR_PROBLEMS,
     ATTR_TEMPERATURE,
     DOMAIN,
@@ -50,7 +49,7 @@ class TestProblemsAttribute:
         )
         await update_plant_sensors(hass, init_integration.entry_id)
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         assert plant._problems == []
 
     @pytest.mark.parametrize(
@@ -120,7 +119,7 @@ class TestProblemsAttribute:
         await set_external_sensor_states(hass, **sensor_kwargs)
         await update_plant_sensors(hass, init_integration.entry_id)
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Find the problem for our expected sensor type
         matching = [p for p in plant._problems if p["sensor_type"] == expected_type]
@@ -155,7 +154,7 @@ class TestProblemsAttribute:
         )
         await update_plant_sensors(hass, init_integration.entry_id)
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         problem_types = {p["sensor_type"] for p in plant._problems}
         assert ATTR_MOISTURE in problem_types
         assert ATTR_TEMPERATURE in problem_types
@@ -173,7 +172,7 @@ class TestProblemsAttribute:
         )
         await update_plant_sensors(hass, init_integration.entry_id)
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         assert len(plant._problems) == 1
 
         # Fix it (clear hysteresis: min=20, band_low=1.0, so need > 21)
@@ -209,7 +208,7 @@ class TestLogbookIntegration:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that log_entry is called when a problem is resolved."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         # Pre-seed a tracked problem so recovery can be detected
         plant._logged_problem_types = {ATTR_MOISTURE}
 
@@ -303,7 +302,7 @@ class TestLogbookIntegration:
         await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
         # The active problem was restored as already-logged.
         assert plant._logged_problem_types == {ATTR_MOISTURE}
 
@@ -378,7 +377,7 @@ class TestLogbookIntegration:
         await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
         assert plant._logged_problem_types == {ATTR_MOISTURE}
 
         # Live reading shows moisture is now healthy -> log one recovery.
@@ -409,7 +408,7 @@ class TestLogbookIntegration:
         is False), so an already-logged problem must be held, not reported as
         "back in range".
         """
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Cause and log a moisture problem.
         await set_external_sensor_states(

@@ -17,6 +17,12 @@
       "humidity": {
         "name": "空气湿度"
       },
+      "co2": {
+        "name": "二氧化碳"
+      },
+      "soil_temperature": {
+        "name": "土壤温度"
+      },
       "ppfd": {
         "name": "PPFD"
       },
@@ -26,17 +32,31 @@
       "dli": {
         "name": "每日光照积分"
       },
+      "dli_24h": {
+        "name": "DLI (24小时滚动)"
+      },
       "vpd": {
         "name": "饱和水汽压差"
       },
-      "co2": {
-        "name": "二氧化碳"
+      "next_watering": {
+        "name": "下次浇水"
       },
-      "soil_temperature": {
-        "name": "土壤温度"
+      "plants_needing_attention": {
+        "name": "需要照料的植物",
+        "state_attributes": {
+          "plants": {
+            "name": "植物"
+          }
+        }
       },
-      "dli_24h": {
-        "name": "DLI (24小时滚动)"
+      "tasks_needing_attention": {
+        "name": "待办任务"
+      },
+      "overdue_tasks": {
+        "name": "逾期任务"
+      },
+      "plants_with_problem": {
+        "name": "有问题的植物"
       }
     },
     "number": {
@@ -76,12 +96,6 @@
       "min_humidity": {
         "name": "最小空气湿度"
       },
-      "max_vpd": {
-        "name": "最大VPD"
-      },
-      "min_vpd": {
-        "name": "最小VPD"
-      },
       "max_co2": {
         "name": "最大二氧化碳"
       },
@@ -93,6 +107,12 @@
       },
       "min_soil_temperature": {
         "name": "最低土壤温度"
+      },
+      "max_vpd": {
+        "name": "最大VPD"
+      },
+      "min_vpd": {
+        "name": "最小VPD"
       },
       "lux_to_ppfd": {
         "name": "勒克斯转PPFD系数"
@@ -137,6 +157,9 @@
         },
         "vpd_status": {
           "name": "VPD 状态"
+        },
+        "care_todo_list": {
+          "name": "养护待办清单"
         },
         "care_watering": {
           "name": "浇水"
@@ -220,6 +243,9 @@
           "entity_picture": "图片URL"
         }
       }
+    },
+    "abort": {
+      "already_configured": "植物概览已设置。"
     }
   },
   "options": {
@@ -920,6 +946,11 @@
     "missing_flower_card": {
       "title": "仪表板资源指向已移除的 flower card",
       "description": "您的仪表板资源中仍列有一个文件已不存在的 flower card：{urls}\n\n该条目已不算作已安装的卡片，因此不会妨碍 Plant Monitor 加载自己的卡片。请在“设置 → 仪表板 → 资源”或 YAML 配置中的 `lovelace` 资源里删除这个残留条目，浏览器就不会再请求那个不存在的文件。"
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "植物概览"
     }
   }
 }

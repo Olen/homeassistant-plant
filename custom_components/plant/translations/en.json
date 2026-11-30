@@ -37,6 +37,40 @@
       },
       "vpd": {
         "name": "Vapour pressure deficit"
+      },
+      "next_watering": {
+        "name": "Next watering",
+        "state_attributes": {
+          "readings": {
+            "name": "Readings used"
+          },
+          "fit_error": {
+            "name": "Scatter around the dry-down line"
+          },
+          "margin_hours": {
+            "name": "Uncertainty (± hours)"
+          },
+          "confident": {
+            "name": "Reliable enough to add watering early"
+          }
+        }
+      },
+      "plants_needing_attention": {
+        "name": "Plants needing attention",
+        "state_attributes": {
+          "plants": {
+            "name": "Plants"
+          }
+        }
+      },
+      "tasks_needing_attention": {
+        "name": "Tasks needing attention"
+      },
+      "overdue_tasks": {
+        "name": "Overdue tasks"
+      },
+      "plants_with_problem": {
+        "name": "Plants with a problem"
       }
     },
     "number": {
@@ -97,6 +131,20 @@
       "lux_to_ppfd": {
         "name": "Lux to PPFD factor"
       }
+    },
+    "event": {
+      "watered": {
+        "name": "Watered"
+      },
+      "fertilized": {
+        "name": "Fertilized"
+      },
+      "repotted": {
+        "name": "Repotted"
+      },
+      "pruned": {
+        "name": "Pruned"
+      }
     }
   },
   "entity_component": {
@@ -137,6 +185,9 @@
         },
         "vpd_status": {
           "name": "VPD status"
+        },
+        "care_todo_list": {
+          "name": "Care to-do list"
         },
         "care_watering": {
           "name": "Watering"
@@ -220,16 +271,20 @@
           "entity_picture": "Image URL"
         }
       }
+    },
+    "abort": {
+      "already_configured": "The plant summary is already set up."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Options",
-        "description": "Configure options for **{plant_name}**",
+        "description": "Configure options for **{plant_name}**\n\nCare tasks: {care_todo_list}",
         "menu_options": {
           "plant_properties": "Plant properties",
-          "replace_sensor": "Replace sensors"
+          "replace_sensor": "Replace sensors",
+          "care_tasks": "Care tasks"
         }
       },
       "plant_properties": {
@@ -251,6 +306,12 @@
           "co2_trigger": "Use CO2 as problem trigger",
           "soil_temperature_trigger": "Use soil temperature as problem trigger",
           "vpd_trigger": "Use VPD as problem trigger"
+        },
+        "data_description": {
+          "moisture_trigger": "Also decides watering tasks: checked, the moisture sensor opens and closes them; unchecked, watering follows the watering interval.",
+          "conductivity_trigger": "Also decides fertilizing tasks: checked, the conductivity sensor opens and closes them; unchecked, fertilizing follows the fertilize interval.",
+          "illuminance_trigger": "Light problems also mark the Light & soil row on the plant-care card.",
+          "dli_trigger": "Light problems also mark the Light & soil row on the plant-care card."
         }
       },
       "replace_sensor": {
@@ -269,7 +330,31 @@
         "data_description": {
           "source_device": "Pick a device, such as a soil sensor, and submit the form to fill the fields below from its entities. The form opens again so you can review them before continuing; fields you have already set are kept."
         }
+      },
+      "care_tasks": {
+        "title": "Care tasks",
+        "description": "Keep care tasks for **{plant_name}** in a to-do list. Pick an existing list, or type a name to create a new one. Plants that use the same list share it.",
+        "data": {
+          "care_todo": "Use this to-do list",
+          "care_todo_new": "Or create a new list named",
+          "water_interval": "Water every (days, 0 = off)",
+          "fertilize_interval": "Fertilize every (days, 0 = off)",
+          "repot_interval": "Repot every (days, 0 = off)",
+          "prune_interval": "Prune every (days, 0 = off)",
+          "water_lead_days": "Add watering ahead of the predicted dry day (days, 0 = off)"
+        },
+        "data_description": {
+          "care_todo": "With a moisture sensor and its problem trigger switched on, watering is added when the soil gets dry and ticked off when watering is detected. The same goes for fertilizing and the conductivity sensor. Otherwise an interval is used.",
+          "care_todo_new": "A new Local To-do list. If a list with this name already exists, it is used. Leave this empty to use the list picked above.",
+          "water_lead_days": "With a moisture sensor, the plant predicts when the soil will be dry. Once a reliable prediction is this close, the watering is added with the predicted date. Dry soil still adds it right away."
+        }
       }
+    },
+    "error": {
+      "todo_list_not_created": "The to-do list could not be created.",
+      "todo_list_pick_or_create": "Pick an existing list or type a name for a new one, not both.",
+      "todo_list_missing": "This to-do list does not exist.",
+      "todo_list_unsupported": "This to-do list cannot hold care items; it lacks: {missing}."
     }
   },
   "services": {
@@ -286,6 +371,20 @@
           "description": "Entity id of the new sensor. Leave blank to remove sensor."
         }
       }
+    },
+    "mark_cared": {
+      "name": "Mark as cared for",
+      "description": "Records that a plant was watered, fertilized, repotted or pruned, today or on an earlier day. Ticks off the open care item and plans the next one from that day.",
+      "fields": {
+        "care": {
+          "name": "Care",
+          "description": "What was done."
+        },
+        "date": {
+          "name": "Date",
+          "description": "The day it was done. Leave empty for today; it cannot be in the future."
+        }
+      }
     }
   },
   "triggers": {
@@ -294,7 +393,7 @@
       "description": "Triggers when the plant develops a problem (any reading crosses its threshold).",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -304,7 +403,7 @@
       "description": "Triggers when the plant's last problem clears and all readings are back to normal.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -314,7 +413,7 @@
       "description": "Triggers when the plant's moisture drops below its configured minimum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -324,7 +423,7 @@
       "description": "Triggers when the plant's moisture rises above its configured maximum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -334,7 +433,7 @@
       "description": "Triggers when the plant's moisture returns to its normal range.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -344,7 +443,7 @@
       "description": "Triggers when the plant's conductivity drops below its configured minimum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -354,7 +453,7 @@
       "description": "Triggers when the plant's conductivity rises above its configured maximum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -364,7 +463,7 @@
       "description": "Triggers when the plant's conductivity returns to its normal range.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -374,7 +473,7 @@
       "description": "Triggers when the plant's temperature drops below its configured minimum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -384,7 +483,7 @@
       "description": "Triggers when the plant's temperature rises above its configured maximum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -394,7 +493,7 @@
       "description": "Triggers when the plant's temperature returns to its normal range.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -404,7 +503,7 @@
       "description": "Triggers when the plant's soil temperature drops below its configured minimum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -414,7 +513,7 @@
       "description": "Triggers when the plant's soil temperature rises above its configured maximum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -424,7 +523,7 @@
       "description": "Triggers when the plant's soil temperature returns to its normal range.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -434,7 +533,7 @@
       "description": "Triggers when the plant's humidity drops below its configured minimum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -444,7 +543,7 @@
       "description": "Triggers when the plant's humidity rises above its configured maximum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -454,7 +553,7 @@
       "description": "Triggers when the plant's humidity returns to its normal range.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -464,7 +563,7 @@
       "description": "Triggers when the plant's illuminance drops below its configured minimum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -474,7 +573,7 @@
       "description": "Triggers when the plant's illuminance rises above its configured maximum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -484,7 +583,7 @@
       "description": "Triggers when the plant's illuminance returns to its normal range.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -494,7 +593,7 @@
       "description": "Triggers when the plant's CO2 drops below its configured minimum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -504,7 +603,7 @@
       "description": "Triggers when the plant's CO2 rises above its configured maximum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -514,7 +613,7 @@
       "description": "Triggers when the plant's CO2 returns to its normal range.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -524,7 +623,7 @@
       "description": "Triggers when the plant's DLI drops below its configured minimum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -534,7 +633,7 @@
       "description": "Triggers when the plant's DLI rises above its configured maximum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -544,7 +643,7 @@
       "description": "Triggers when the plant's DLI returns to its normal range.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -554,7 +653,7 @@
       "description": "Triggers when the plant's VPD drops below its configured minimum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -564,7 +663,7 @@
       "description": "Triggers when the plant's VPD rises above its configured maximum.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -574,7 +673,7 @@
       "description": "Triggers when the plant's VPD returns to its normal range.",
       "fields": {
         "behavior": {
-          "name": "Behavior",
+          "name": "Trigger when",
           "description": "Whether the trigger fires for each targeted plant or only once for the group."
         }
       }
@@ -584,7 +683,7 @@
       "description": "Triggers when the plant's moisture sensor stops sending updates.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must stay in this state for at least this long before the trigger fires."
         }
       }
@@ -594,7 +693,7 @@
       "description": "Triggers when the plant's moisture sensor starts sending updates again.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must stay in this state for at least this long before the trigger fires."
         }
       }
@@ -604,7 +703,7 @@
       "description": "Triggers when the plant's conductivity sensor stops sending updates.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must stay in this state for at least this long before the trigger fires."
         }
       }
@@ -614,7 +713,7 @@
       "description": "Triggers when the plant's conductivity sensor starts sending updates again.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must stay in this state for at least this long before the trigger fires."
         }
       }
@@ -624,7 +723,7 @@
       "description": "Triggers when the plant's temperature sensor stops sending updates.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must stay in this state for at least this long before the trigger fires."
         }
       }
@@ -634,7 +733,7 @@
       "description": "Triggers when the plant's temperature sensor starts sending updates again.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must stay in this state for at least this long before the trigger fires."
         }
       }
@@ -644,7 +743,7 @@
       "description": "Triggers when the plant's soil temperature sensor stops sending updates.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must stay in this state for at least this long before the trigger fires."
         }
       }
@@ -654,7 +753,7 @@
       "description": "Triggers when the plant's soil temperature sensor starts sending updates again.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must stay in this state for at least this long before the trigger fires."
         }
       }
@@ -664,7 +763,7 @@
       "description": "Triggers when the plant's humidity sensor stops sending updates.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must stay in this state for at least this long before the trigger fires."
         }
       }
@@ -674,7 +773,7 @@
       "description": "Triggers when the plant's humidity sensor starts sending updates again.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must stay in this state for at least this long before the trigger fires."
         }
       }
@@ -684,7 +783,7 @@
       "description": "Triggers when the plant's illuminance sensor stops sending updates.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must stay in this state for at least this long before the trigger fires."
         }
       }
@@ -694,7 +793,7 @@
       "description": "Triggers when the plant's illuminance sensor starts sending updates again.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must stay in this state for at least this long before the trigger fires."
         }
       }
@@ -704,7 +803,7 @@
       "description": "Triggers when the plant's CO2 sensor stops sending updates.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must stay in this state for at least this long before the trigger fires."
         }
       }
@@ -714,10 +813,26 @@
       "description": "Triggers when the plant's CO2 sensor starts sending updates again.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must stay in this state for at least this long before the trigger fires."
         }
       }
+    },
+    "watered": {
+      "name": "Plant watered",
+      "description": "Triggers when the plant is watered: detected from a quick rise in soil moisture, or a watering item ticked off in its to-do list."
+    },
+    "fertilized": {
+      "name": "Plant fertilized",
+      "description": "Triggers when a fertilizing item for the plant is ticked off in its to-do list."
+    },
+    "repotted": {
+      "name": "Plant repotted",
+      "description": "Triggers when a repotting item for the plant is ticked off in its to-do list."
+    },
+    "pruned": {
+      "name": "Plant pruned",
+      "description": "Triggers when a pruning item for the plant is ticked off in its to-do list."
     }
   },
   "conditions": {
@@ -838,7 +953,7 @@
       "description": "Passes while the plant's moisture sensor has not sent updates for the configured time.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must have been stale for at least this long for the condition to pass."
         }
       }
@@ -848,7 +963,7 @@
       "description": "Passes while the plant's conductivity sensor has not sent updates for the configured time.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must have been stale for at least this long for the condition to pass."
         }
       }
@@ -858,7 +973,7 @@
       "description": "Passes while the plant's temperature sensor has not sent updates for the configured time.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must have been stale for at least this long for the condition to pass."
         }
       }
@@ -868,7 +983,7 @@
       "description": "Passes while the plant's soil temperature sensor has not sent updates for the configured time.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must have been stale for at least this long for the condition to pass."
         }
       }
@@ -878,7 +993,7 @@
       "description": "Passes while the plant's humidity sensor has not sent updates for the configured time.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must have been stale for at least this long for the condition to pass."
         }
       }
@@ -888,7 +1003,7 @@
       "description": "Passes while the plant's illuminance sensor has not sent updates for the configured time.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must have been stale for at least this long for the condition to pass."
         }
       }
@@ -898,7 +1013,7 @@
       "description": "Passes while the plant's CO2 sensor has not sent updates for the configured time.",
       "fields": {
         "for": {
-          "name": "For",
+          "name": "For at least",
           "description": "The sensor must have been stale for at least this long for the condition to pass."
         }
       }
@@ -910,6 +1025,18 @@
     },
     "plant_entity_not_added": {
       "message": "The plant entity {entity_id} was not added to Home Assistant, possibly because its unique ID is already in use."
+    },
+    "care_date_in_future": {
+      "message": "The care date {date} is in the future."
+    },
+    "plant_not_found": {
+      "message": "{entity_id} is not a plant that is set up."
+    },
+    "no_plant_targeted": {
+      "message": "No plant was targeted."
+    },
+    "care_tasks_starting": {
+      "message": "The care tasks of {entity_id} are still starting; try again in a moment."
     }
   },
   "issues": {
@@ -920,6 +1047,35 @@
     "missing_flower_card": {
       "title": "A dashboard resource points to a removed flower card",
       "description": "Your dashboard resources still list a flower card whose file is gone: {urls}\n\nThat entry no longer counts as an installed card, so it does not stop Plant Monitor from loading its own. Delete the leftover resource under Settings → Dashboards → Resources, or from the `lovelace` resources in your YAML configuration, to stop the browser asking for the missing file."
+    },
+    "care_todo_list_missing": {
+      "title": "The to-do list for {plant_name} is gone",
+      "description": "The care tasks of **{plant_name}** are kept in `{todo_list}`, which no longer exists. Pick another list or switch care tasks off under Settings → Devices & services → Plant Monitor → {plant_name} → Configure → Care tasks."
+    },
+    "care_todo_list_unsupported": {
+      "title": "The to-do list for {plant_name} cannot hold care items",
+      "description": "The care tasks of **{plant_name}** are kept in `{todo_list}`, which lacks: {missing}. Pick another list or switch care tasks off under Settings → Devices & services → Plant Monitor → {plant_name} → Configure → Care tasks."
+    }
+  },
+  "common": {
+    "care_item_water": "Water {name}",
+    "care_item_fertilize": "Fertilize {name}",
+    "care_item_repot": "Repot {name}",
+    "care_item_prune": "Prune {name}"
+  },
+  "selector": {
+    "care_type": {
+      "options": {
+        "water": "Water",
+        "fertilize": "Fertilize",
+        "repot": "Repot",
+        "prune": "Prune"
+      }
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "Plant summary"
     }
   }
 }

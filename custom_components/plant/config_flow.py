@@ -5,10 +5,11 @@ from __future__ import annotations
 import logging
 import re
 import urllib.parse
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.components.local_todo.const import CONF_STORAGE_KEY
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN, SensorDeviceClass
 from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.const import (
@@ -19,14 +20,18 @@ from homeassistant.const import (
     UnitOfTemperature,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.data_entry_flow import UnknownHandler
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
     config_validation as cv,
     entity_registry as er,
 )
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.selector import selector
+from homeassistant.util import slugify
 from homeassistant.util.unit_conversion import TemperatureConverter
 
+from .care import CareSettings, care_settings, missing_todo_features
 from .const import (
     ATTR_CARE,
     ATTR_DEVICE,
@@ -37,6 +42,7 @@ from .const import (
     ATTR_SELECT,
     ATTR_SENSORS,
     ATTR_SPECIES,
+    CARE_MODE_INTERVAL,
     CONF_MAX_CONDUCTIVITY,
     CONF_MAX_DLI,
     CONF_MAX_HUMIDITY,
@@ -72,12 +78,16 @@ from .const import (
     DEFAULT_MIN_TEMPERATURE,
     DEFAULT_MIN_VPD,
     DEFAULT_MOISTURE_GRACE_PERIOD,
+    DEFAULT_WATER_LEAD_DAYS,
     DOMAIN,
     DOMAIN_PLANTBOOK,
+    FLOW_CARE_TODO,
+    FLOW_CARE_TODO_NEW,
     FLOW_CO2_TRIGGER,
     FLOW_CONDUCTIVITY_TRIGGER,
     FLOW_DLI_TRIGGER,
     FLOW_ERROR_NOTFOUND,
+    FLOW_FERTILIZE_INTERVAL,
     FLOW_FORCE_SPECIES_UPDATE,
     FLOW_HUMIDITY_TRIGGER,
     FLOW_ILLUMINANCE_TRIGGER,
@@ -86,6 +96,8 @@ from .const import (
     FLOW_MOISTURE_TRIGGER,
     FLOW_PLANT_INFO,
     FLOW_PLANT_LIMITS,
+    FLOW_PRUNE_INTERVAL,
+    FLOW_REPOT_INTERVAL,
     FLOW_RIGHT_PLANT,
     FLOW_SENSOR_CO2,
     FLOW_SENSOR_CONDUCTIVITY,
@@ -100,11 +112,18 @@ from .const import (
     FLOW_TEMP_UNIT,
     FLOW_TEMPERATURE_TRIGGER,
     FLOW_VPD_TRIGGER,
+    FLOW_WATER_INTERVAL,
+    FLOW_WATER_LEAD_DAYS,
     OPB_DISPLAY_PID,
     URL_SCHEME_HTTP,
     URL_SCHEME_MEDIA_SOURCE,
 )
+from .plant_data import PlantConfigEntry, has_plant_data
 from .plant_helpers import PlantHelper
+from .summary import SUMMARY_TITLE, SUMMARY_UNIQUE_ID, is_summary_entry
+
+if TYPE_CHECKING:
+    from . import PlantDevice
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -271,6 +290,22 @@ class PlantConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> OptionsFlowHandler:
         """Create the options flow."""
         return OptionsFlowHandler()
+
+    @classmethod
+    @callback
+    def async_supports_options_flow(
+        cls, config_entry: config_entries.ConfigEntry
+    ) -> bool:
+        """Only plants have options."""
+        return not is_summary_entry(config_entry)
+
+    async def async_step_system(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create the plant summary entry, which asks nothing."""
+        await self.async_set_unique_id(SUMMARY_UNIQUE_ID)
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(title=SUMMARY_TITLE, data={})
 
     async def async_step_import(self, import_input: dict[str, Any]) -> ConfigFlowResult:
         """Import config from configuration.yaml."""
@@ -758,12 +793,24 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Show menu to choose between plant properties and sensor replacement."""
-        self.plant = self.hass.data[DOMAIN][self.config_entry.entry_id]["plant"]
+        self.plant = self.config_entry.runtime_data.plant
         return self.async_show_menu(
             step_id="init",
-            menu_options=["plant_properties", "replace_sensor"],
-            description_placeholders={"plant_name": self.plant.name},
+            menu_options=["plant_properties", "replace_sensor", "care_tasks"],
+            description_placeholders={
+                "plant_name": self.config_entry.title,
+                "care_todo_list": self._care_todo_list_name(),
+            },
         )
+
+    def _care_todo_list_name(self) -> str:
+        """Name of the to-do list care tasks use, or "off"."""
+        if self.plant.care_tasks is None:
+            return "off"
+        state = self.hass.states.get(self.plant.care_tasks.todo_entity_id)
+        if state is None:
+            return self.plant.care_tasks.todo_entity_id
+        return state.name
 
     async def async_step_plant_properties(
         self, user_input: dict[str, Any] | None = None
@@ -817,7 +864,8 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 user_input,
                 dict(self.config_entry.options),
             )
-            return self.async_create_entry(title="", data=user_input)
+            options = {**self.config_entry.options, **user_input}
+            return self.async_create_entry(title="", data=options)
 
         plant_helper = PlantHelper(hass=self.hass)
         data_schema = {}
@@ -895,7 +943,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         return self.async_show_form(
             step_id="plant_properties",
             data_schema=vol.Schema(data_schema),
-            description_placeholders={"plant_name": self.plant.name},
+            description_placeholders={"plant_name": self.config_entry.title},
         )
 
     async def async_step_replace_sensor(
@@ -916,7 +964,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     data_schema=vol.Schema(
                         _build_sensor_schema(self.sensor_form_values)
                     ),
-                    description_placeholders={"plant_name": self.plant.name},
+                    description_placeholders={"plant_name": self.config_entry.title},
                 )
             plant_info = self.config_entry.data.get(FLOW_PLANT_INFO, {})
             for key, attr_name in _SENSOR_ATTR_MAP.items():
@@ -948,13 +996,185 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         return self.async_show_form(
             step_id="replace_sensor",
             data_schema=vol.Schema(_build_sensor_schema(defaults=plant_info)),
-            description_placeholders={"plant_name": self.plant.name},
+            description_placeholders={"plant_name": self.config_entry.title},
+        )
+
+    async def async_step_care_tasks(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose the to-do list for care tasks and the care intervals."""
+        errors: dict[str, str] = {}
+        missing: list[str] = []
+        if user_input is not None:
+            todo_entity_id = user_input.get(FLOW_CARE_TODO)
+            new_list_name = user_input.get(FLOW_CARE_TODO_NEW, "").strip()
+            if todo_entity_id and new_list_name:
+                errors[FLOW_CARE_TODO_NEW] = "todo_list_pick_or_create"
+            elif new_list_name:
+                todo_entity_id = await _async_create_todo_list(self.hass, new_list_name)
+                if todo_entity_id is None:
+                    errors[FLOW_CARE_TODO_NEW] = "todo_list_not_created"
+                else:
+                    # The name may match an existing list that is disabled or broken
+                    missing = self._check_todo_list(
+                        todo_entity_id, FLOW_CARE_TODO_NEW, errors
+                    )
+            elif todo_entity_id:
+                missing = self._check_todo_list(todo_entity_id, FLOW_CARE_TODO, errors)
+            if not errors:
+                options = dict(self.config_entry.options)
+                options[FLOW_CARE_TODO] = todo_entity_id
+                for interval_option in (
+                    FLOW_WATER_INTERVAL,
+                    FLOW_FERTILIZE_INTERVAL,
+                    FLOW_REPOT_INTERVAL,
+                    FLOW_PRUNE_INTERVAL,
+                ):
+                    options[interval_option] = int(user_input.get(interval_option, 0))
+                options[FLOW_WATER_LEAD_DAYS] = int(
+                    user_input.get(FLOW_WATER_LEAD_DAYS, DEFAULT_WATER_LEAD_DAYS)
+                )
+                return self.async_create_entry(title="", data=options)
+
+        # After an error the form shows what the user typed, not the saved options
+        shown = self.config_entry.options if user_input is None else user_input
+        days = {
+            "number": {"min": 0, "max": 730, "mode": "box", "unit_of_measurement": "d"}
+        }
+        data_schema = {
+            vol.Optional(
+                FLOW_CARE_TODO,
+                description={"suggested_value": shown.get(FLOW_CARE_TODO)},
+            ): selector({"entity": {"domain": "todo"}}),
+            vol.Optional(
+                FLOW_CARE_TODO_NEW,
+                description={"suggested_value": shown.get(FLOW_CARE_TODO_NEW, "")},
+            ): str,
+            vol.Optional(
+                FLOW_WATER_INTERVAL,
+                default=shown.get(FLOW_WATER_INTERVAL, 0),
+            ): selector(days),
+            vol.Optional(
+                FLOW_FERTILIZE_INTERVAL,
+                default=shown.get(FLOW_FERTILIZE_INTERVAL, 0),
+            ): selector(days),
+            vol.Optional(
+                FLOW_REPOT_INTERVAL,
+                default=shown.get(FLOW_REPOT_INTERVAL, 0),
+            ): selector(days),
+            vol.Optional(
+                FLOW_PRUNE_INTERVAL,
+                default=shown.get(FLOW_PRUNE_INTERVAL, 0),
+            ): selector(days),
+            vol.Optional(
+                FLOW_WATER_LEAD_DAYS,
+                default=shown.get(FLOW_WATER_LEAD_DAYS, DEFAULT_WATER_LEAD_DAYS),
+            ): selector(days),
+        }
+        return self.async_show_form(
+            step_id="care_tasks",
+            data_schema=vol.Schema(data_schema),
+            errors=errors,
+            description_placeholders={
+                "plant_name": self.config_entry.title,
+                "missing": ", ".join(missing),
+            },
+        )
+
+    def _check_todo_list(
+        self, todo_entity_id: str, field: str, errors: dict[str, str]
+    ) -> list[str]:
+        """Put an error on `field` if the list is gone or lacks features; return those."""
+        state = self.hass.states.get(todo_entity_id)
+        if state is None:
+            errors[field] = "todo_list_missing"
+            return []
+        missing = missing_todo_features(state)
+        if missing:
+            errors[field] = "todo_list_unsupported"
+        return missing
+
+
+async def _async_create_todo_list(hass: HomeAssistant, name: str) -> str | None:
+    """Create a Local To-do list (or find the one with this name); return its entity_id."""
+    try:
+        result = await hass.config_entries.flow.async_init(
+            "local_todo",
+            context={"source": config_entries.SOURCE_USER},
+            data={"todo_list_name": name},
+        )
+    except UnknownHandler:
+        _LOGGER.warning(
+            "Could not create to-do list %s: Local To-do is not available", name
+        )
+        return None
+    if result["type"] == "create_entry":
+        entry_id = result["result"].entry_id
+    elif result.get("reason") == "already_configured":
+        entry_id = _local_todo_entry_id(hass, name)
+    else:
+        _LOGGER.warning("Could not create to-do list %s: %s", name, result)
+        return None
+    if entry_id is None:
+        return None
+    for registry_entry in er.async_entries_for_config_entry(
+        er.async_get(hass), entry_id
+    ):
+        if registry_entry.domain == "todo":
+            return registry_entry.entity_id
+    return None
+
+
+def _local_todo_entry_id(hass: HomeAssistant, name: str) -> str | None:
+    """The Local To-do entry for this name; Local To-do matches names by their slug."""
+    key = slugify(name)
+    for entry in hass.config_entries.async_entries("local_todo"):
+        if entry.data.get(CONF_STORAGE_KEY) == key:
+            return entry.entry_id
+    return None
+
+
+async def _async_update_care_items(
+    plant: PlantDevice, new_settings: CareSettings
+) -> None:
+    """Fit the open care items to new care settings before the plant reloads.
+
+    Items whose list or mode changed are removed; items on a changed interval
+    move by the difference, so they keep the date they were planned from.
+    """
+    care_tasks = plant.care_tasks
+    # Removing items would make it plan new ones under the old modes
+    care_tasks.async_stop()
+    plant.care_tasks = None
+    shift_days = {}
+    if care_tasks.todo_entity_id != new_settings.todo:
+        # Switched off or moved: all open items go
+        stale = None
+    else:
+        stale = set()
+        for care, mode in plant.care_modes.items():
+            old_mode = care_tasks.modes[care]
+            if mode != old_mode:
+                stale.add(care)
+            elif mode == CARE_MODE_INTERVAL:
+                shift = new_settings.intervals[care] - care_tasks.intervals[care]
+                if shift != 0:
+                    shift_days[care] = shift
+    try:
+        if stale is None or stale:
+            await care_tasks.async_remove_open_items(stale)
+        if shift_days:
+            await care_tasks.async_shift_open_items(shift_days)
+    except HomeAssistantError as err:
+        _LOGGER.warning(
+            "Could not update care items of %s in %s: %s",
+            plant.entity_id,
+            care_tasks.todo_entity_id,
+            err,
         )
 
 
-async def update_plant_options(
-    hass: HomeAssistant, entry: config_entries.ConfigEntry
-) -> None:
+async def update_plant_options(hass: HomeAssistant, entry: PlantConfigEntry) -> None:
     """Apply non-OPB options changes to the plant entity.
 
     Fired by HA whenever entry.options changes. Note that HA short-circuits
@@ -963,11 +1183,20 @@ async def update_plant_options(
     directly from OptionsFlowHandler.async_step_plant_properties, not here.
     """
     _LOGGER.debug("update_plant_options CALLED for entry %s", entry.entry_id)
-    if entry.entry_id not in hass.data.get(DOMAIN, {}):
+    if not has_plant_data(entry):
         _LOGGER.debug("Ignoring update for unloaded entry %s", entry.entry_id)
         return
 
-    plant = hass.data[DOMAIN][entry.entry_id]["plant"]
+    plant = entry.runtime_data.plant
+    new_settings = care_settings(entry.options)
+    old_modes = None if plant.care_tasks is None else plant.care_tasks.modes
+    modes_changed = old_modes is not None and old_modes != plant.care_modes
+    if new_settings != plant.care_settings or modes_changed:
+        if plant.care_tasks is not None:
+            await _async_update_care_items(plant, new_settings)
+        # Care tasks are set up when the plant loads
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+        return
     _LOGGER.debug(
         "update_plant_options begin for %s Options: %s",
         entry.entry_id,
@@ -1034,8 +1263,8 @@ async def update_plant_options(
     # On a reload, a child sensor's state restoration re-persists its
     # external_sensor to the config entry, which fires this listener before the
     # plant has been re-added to the shared EntityComponent. Writing state
-    # without a platform warns in HA 2026.7 and raises in 2026.8; the plant
-    # writes its initial state when it is added (async_setup_entry).
+    # without a platform warns; the plant writes its initial state when it is
+    # added (async_setup_entry).
     if plant.platform is not None:
         plant.async_write_ha_state()
     _LOGGER.debug("update_plant_options done for %s", entry.entry_id)
@@ -1119,11 +1348,9 @@ async def refresh_plant_from_openplantbook(
                 plant.name,
             )
             continue
-        # Disabled threshold entities (e.g. CO2 thresholds when no CO2
-        # sensor is configured) get aborted by HA's EntityPlatform with
-        # entity.hass set back to None. The instance is still referenced
-        # from plant.add_thresholds, but it cannot publish state — skip.
-        if set_entity.hass is None:
+        # A disabled threshold (e.g. CO2 without a CO2 sensor) cannot publish
+        # state; one disabled after setup still has its hass reference.
+        if not set_entity.enabled:
             _LOGGER.debug(
                 "Threshold entity for '%s' is disabled on plant %s, skipping",
                 key,
