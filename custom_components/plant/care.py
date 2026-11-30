@@ -291,13 +291,25 @@ class CareTasks:
         """Add a watering item unless one is already open; only in sensor mode."""
         await self._async_add_unless_open(CARE_WATER, dt_util.now().date())
 
-    async def async_water_predicted(self, due: date) -> None:
+    async def async_water_predicted(self, due: date, since: date) -> None:
         """Add a watering item due on the predicted day unless one is already open.
 
         Only in sensor mode. An open item keeps its date, whatever a later
-        prediction says.
+        prediction says, and one ticked off by hand on or after `since` (the
+        day the forecast's readings start) is not opened again.
         """
-        await self._async_add_unless_open(CARE_WATER, due)
+        if self._modes[CARE_WATER] != CARE_MODE_SENSOR:
+            return
+        async with self._lock:
+            if self._stopped:
+                return
+            items = await self._async_own_items()
+            if self._open_of(items, CARE_WATER):
+                return
+            last_done = self._last_completed(items, CARE_WATER)
+            if last_done is not None and last_done >= since:
+                return
+            await self._async_add(CARE_WATER, due)
 
     async def async_conductivity_low(self) -> None:
         """Add a fertilize item unless one is already open; only in sensor mode."""

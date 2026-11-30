@@ -481,6 +481,9 @@ async def _async_start_care_tasks(
     entry.async_on_unload(care_tasks.async_stop)
     await plant.async_care_tasks_started(care_tasks)
     plant.async_write_ha_state()
+    if plant.next_watering is not None:
+        # The forecast at startup may have run before the list was ready
+        await plant.next_watering.async_care_tasks_started()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

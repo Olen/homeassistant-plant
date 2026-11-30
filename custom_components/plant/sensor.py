@@ -1077,8 +1077,14 @@ class PlantNextWatering(SensorEntity):
         if prediction.dry_time > dt_util.utcnow() + timedelta(days=lead_days):
             return
         await care_tasks.async_water_predicted(
-            dt_util.as_local(prediction.dry_time).date()
+            due=dt_util.as_local(prediction.dry_time).date(),
+            since=dt_util.as_local(prediction.since).date(),
         )
+
+    async def async_care_tasks_started(self) -> None:
+        """Offer the forecast computed before the care tasks were up."""
+        if self._prediction is not None:
+            await self._async_add_item_when_due_soon(self._prediction)
 
     async def _async_predict(self) -> Prediction | None:
         minimum = self._minimum_moisture()

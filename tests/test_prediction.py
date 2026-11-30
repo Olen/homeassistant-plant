@@ -96,7 +96,11 @@ def test_a_straight_dry_down_is_fully_confident() -> None:
     result = predict_dry_time(readings, 15.0, NOW)
 
     assert result == Prediction(
-        dry_time=NOW + timedelta(hours=2), readings=49, fit_error=0.0, confidence=1.0
+        dry_time=NOW + timedelta(hours=2),
+        since=NOW - timedelta(hours=48),
+        readings=49,
+        fit_error=0.0,
+        confidence=1.0,
     )
     assert result.confident
 

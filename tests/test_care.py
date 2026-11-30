@@ -2086,6 +2086,7 @@ def _next_watering_entity(hass: HomeAssistant):
 
 PREDICTED = Prediction(
     dry_time=dt_util.utcnow() + timedelta(days=2),
+    since=dt_util.utcnow() - timedelta(days=2),
     readings=49,
     fit_error=0.3,
     confidence=0.95,
@@ -2236,6 +2237,7 @@ def test_moisture_history_skips_readings_that_are_not_numbers(
 def _forecast(hours_ahead: float, confidence: float = 0.95) -> Prediction:
     return Prediction(
         dry_time=dt_util.utcnow() + timedelta(hours=hours_ahead),
+        since=dt_util.utcnow() - timedelta(days=2),
         readings=40,
         fit_error=0.4,
         confidence=confidence,
@@ -2341,6 +2343,57 @@ class TestLeadDays:
 
         await _set_moisture(hass, 10)
         assert [i.due for i in _own(todo_list)] == [due]
+
+    async def test_a_forecast_item_survives_a_restart_in_moist_soil(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """The soil reads fine before the list is up; that is not a watering."""
+        todo_list = await _setup_todo_list(hass)
+        forecast_item = todo_list.add_existing(
+            summary=f"Water {TEST_PLANT_NAME}",
+            status=TodoItemStatus.NEEDS_ACTION,
+            due=dt_util.now().date() + timedelta(days=1),
+            description=f"{PLANT_ENTITY_ID} · water",
+        )
+        entry = await _setup_plant(hass, plant_config_data, {})
+        await _set_moisture(hass, 45)
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+
+        await _start_care_tasks_late(hass, plant, {CARE_WATER})
+
+        assert _current(todo_list, forecast_item).status == TodoItemStatus.NEEDS_ACTION
+        assert _care_events(hass, "watered") == []
+
+    async def test_an_item_ticked_off_by_hand_is_not_opened_again(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        todo_list = await _setup_todo_list(hass)
+        await _setup_plant(hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID})
+        forecast = _forecast(hours_ahead=12)
+        await _recompute_with(hass, forecast)
+        await _tick_off(hass, _own(todo_list)[0])
+
+        await _recompute_with(hass, forecast)
+
+        assert [i.status for i in _own(todo_list)] == [TodoItemStatus.COMPLETED]
+
+    async def test_a_forecast_from_before_the_list_was_up_is_offered_when_it_is(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        todo_list = await _setup_todo_list(hass)
+        entry = await _setup_plant(
+            hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
+        )
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant.care_tasks.async_stop()
+        plant.care_tasks = None
+        await _recompute_with(hass, _forecast(hours_ahead=12))
+        assert _own(todo_list) == []
+
+        await _async_start_care_tasks(hass, entry, plant)
+        await hass.async_block_till_done()
+
+        assert [i.summary for i in _own(todo_list)] == [f"Water {TEST_PLANT_NAME}"]
 
     async def test_interval_mode_ignores_the_forecast(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]

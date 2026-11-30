@@ -21,6 +21,8 @@ class Prediction:
     """A dry-down forecast and how well the line fitted the readings."""
 
     dry_time: datetime
+    # Time of the first reading the line was fitted through
+    since: datetime
     # Hourly means the line was fitted through
     readings: int
     # RMS distance of the readings from the line, in moisture points
@@ -130,6 +132,7 @@ def predict_dry_time(
         dry_time = max(latest_time + timedelta(hours=hours_left), now)
     return Prediction(
         dry_time=dry_time,
+        since=since_watering[0][0],
         readings=len(since_watering),
         fit_error=line.fit_error,
         confidence=line.confidence,
