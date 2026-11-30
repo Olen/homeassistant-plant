@@ -128,23 +128,6 @@ from .prediction import Prediction, predict_dry_time
 _LOGGER = logging.getLogger(__name__)
 
 
-def _init_accepts_hass(cls: type) -> bool:
-    """Return True if ``cls.__init__`` still accepts a ``hass`` argument.
-
-    HA 2026.8 (core PRs #177596 / #177597 / #177603 - "Do not set a device on
-    YAML integration / statistics / utility_meter entities") dropped the leading
-    ``hass`` argument from ``IntegrationSensor`` / ``StatisticsSensor`` /
-    ``UtilityMeterSensor.__init__`` and added an optional ``device``. We pass
-    ``hass`` only on HA < 2026.8; on newer cores the plant subclasses still
-    supply their own device through the ``device_info`` property, so the new
-    ``device`` argument is not needed.
-    """
-    return "hass" in inspect.signature(cls.__init__).parameters
-
-
-_INTEGRATION_SENSOR_ACCEPTS_HASS = _init_accepts_hass(IntegrationSensor)
-_UTILITY_METER_SENSOR_ACCEPTS_HASS = _init_accepts_hass(UtilityMeterSensor)
-_STATISTICS_SENSOR_ACCEPTS_HASS = _init_accepts_hass(StatisticsSensor)
 # HA 2026.11 made ``device_class`` a required keyword of IntegrationSensor.
 # None keeps the device class derived from the source sensor, as before.
 _INTEGRATION_SENSOR_TAKES_DEVICE_CLASS = (
@@ -1627,8 +1610,6 @@ class PlantTotalLightIntegral(IntegrationSensor):
             "unit_time": UnitOfTime.SECONDS,
             "max_sub_interval": None,
         }
-        if _INTEGRATION_SENSOR_ACCEPTS_HASS:
-            integration_kwargs["hass"] = hass
         if _INTEGRATION_SENSOR_TAKES_DEVICE_CLASS:
             integration_kwargs["device_class"] = None
         super().__init__(**integration_kwargs)
@@ -1699,8 +1680,6 @@ class PlantDailyLightIntegral(UtilityMeterSensor):
             "suggested_entity_id": None,
             "periodically_resetting": True,
         }
-        if _UTILITY_METER_SENSOR_ACCEPTS_HASS:
-            utility_meter_kwargs["hass"] = hass
         super().__init__(**utility_meter_kwargs)
         ent_reg = er_async_get(hass)
         if ent_reg.async_get_entity_id(SENSOR_DOMAIN, DOMAIN, f"{config.entry_id}-dli"):
@@ -1768,8 +1747,6 @@ class PlantDailyLightIntegral24h(StatisticsSensor):
             "precision": 2,
             "percentile": 50,  # Not used for "change" characteristic
         }
-        if _STATISTICS_SENSOR_ACCEPTS_HASS:
-            statistics_kwargs["hass"] = hass
         super().__init__(**statistics_kwargs)
         ent_reg = er_async_get(hass)
         if ent_reg.async_get_entity_id(
