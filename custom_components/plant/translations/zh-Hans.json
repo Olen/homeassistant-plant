@@ -39,7 +39,21 @@
         "name": "饱和水汽压差"
       },
       "next_watering": {
-        "name": "下次浇水"
+        "name": "下次浇水",
+        "state_attributes": {
+          "readings": {
+            "name": "使用的读数"
+          },
+          "fit_error": {
+            "name": "围绕变干趋势线的离散度"
+          },
+          "margin_hours": {
+            "name": "不确定度（± 小时）"
+          },
+          "confident": {
+            "name": "足够可靠，可提前添加浇水"
+          }
+        }
       },
       "plants_needing_attention": {
         "name": "需要照料的植物",
@@ -116,6 +130,20 @@
       },
       "lux_to_ppfd": {
         "name": "勒克斯转PPFD系数"
+      }
+    },
+    "event": {
+      "watered": {
+        "name": "已浇水"
+      },
+      "fertilized": {
+        "name": "已施肥"
+      },
+      "repotted": {
+        "name": "已换盆"
+      },
+      "pruned": {
+        "name": "已修剪"
       }
     }
   },
@@ -252,10 +280,11 @@
     "step": {
       "init": {
         "title": "选项",
-        "description": "**{plant_name}**",
+        "description": "**{plant_name}**\n\n养护任务：{care_todo_list}",
         "menu_options": {
           "plant_properties": "植物属性",
-          "replace_sensor": "替换传感器"
+          "replace_sensor": "替换传感器",
+          "care_tasks": "养护任务"
         }
       },
       "plant_properties": {
@@ -277,6 +306,12 @@
           "co2_trigger": "使用二氧化碳作为问题触发器",
           "soil_temperature_trigger": "使用土壤温度作为问题触发器",
           "vpd_trigger": "使用VPD作为问题触发器"
+        },
+        "data_description": {
+          "moisture_trigger": "同时决定浇水任务：勾选时，由湿度传感器创建和关闭浇水任务；不勾选时，浇水按浇水间隔进行。",
+          "conductivity_trigger": "同时决定施肥任务：勾选时，由电导率传感器创建和关闭施肥任务；不勾选时，施肥按施肥间隔进行。",
+          "illuminance_trigger": "光照问题也会标记植物养护卡片上的“光照与土壤”一行。",
+          "dli_trigger": "光照问题也会标记植物养护卡片上的“光照与土壤”一行。"
         }
       },
       "replace_sensor": {
@@ -295,7 +330,31 @@
         "data_description": {
           "source_device": "选择一个设备（例如土壤传感器）并提交表单，即可根据其实体填充下面的字段。表单会再次打开，方便您在继续之前检查；您已填写的字段会保留。"
         }
+      },
+      "care_tasks": {
+        "title": "养护任务",
+        "description": "将 **{plant_name}** 的养护任务保存在待办清单中。选择一个现有清单，或输入名称来创建新清单。使用同一清单的植物会共用它。",
+        "data": {
+          "care_todo": "使用此待办清单",
+          "care_todo_new": "或创建新清单，名称为",
+          "water_interval": "浇水间隔（天，0 = 关闭）",
+          "fertilize_interval": "施肥间隔（天，0 = 关闭）",
+          "repot_interval": "换盆间隔（天，0 = 关闭）",
+          "prune_interval": "修剪间隔（天，0 = 关闭）",
+          "water_lead_days": "在预测土壤变干之日前提前添加浇水（天，0 = 关闭）"
+        },
+        "data_description": {
+          "care_todo": "如果有湿度传感器并开启了其问题触发器，土壤变干时会添加浇水任务，检测到浇水后自动勾选完成。施肥与电导率传感器同理。否则按间隔进行。",
+          "care_todo_new": "新的 Local To-do 清单。如果已存在同名清单，则使用该清单。留空则使用上面选择的清单。",
+          "water_lead_days": "有湿度传感器时，植物会预测土壤何时变干。当可靠的预测距今不超过这个天数时，会以预测日期添加浇水任务。土壤已干时仍会立即添加。"
+        }
       }
+    },
+    "error": {
+      "todo_list_not_created": "无法创建待办清单。",
+      "todo_list_pick_or_create": "请选择现有清单或输入新清单的名称，不能同时两者。",
+      "todo_list_missing": "此待办清单不存在。",
+      "todo_list_unsupported": "此待办清单无法保存养护事项；它缺少：{missing}。"
     }
   },
   "services": {
@@ -310,6 +369,20 @@
         "new_sensor": {
           "name": "新传感器实体",
           "description": "新传感器的实体ID。留空以移除传感器。"
+        }
+      }
+    },
+    "mark_cared": {
+      "name": "标记为已养护",
+      "description": "记录植物在今天或之前某天已浇水、施肥、换盆或修剪。勾选完成未完成的养护事项，并从那天起计划下一次。",
+      "fields": {
+        "care": {
+          "name": "养护",
+          "description": "做了什么。"
+        },
+        "date": {
+          "name": "日期",
+          "description": "完成的日期。留空表示今天；不能是将来的日期。"
         }
       }
     }
@@ -744,6 +817,22 @@
           "description": "传感器必须保持该状态至少这么长时间，触发器才会触发。"
         }
       }
+    },
+    "watered": {
+      "name": "植物已浇水",
+      "description": "植物浇水时触发：通过土壤湿度快速上升检测到，或其待办清单中的浇水事项被勾选完成。"
+    },
+    "fertilized": {
+      "name": "植物已施肥",
+      "description": "植物待办清单中的施肥事项被勾选完成时触发。"
+    },
+    "repotted": {
+      "name": "植物已换盆",
+      "description": "植物待办清单中的换盆事项被勾选完成时触发。"
+    },
+    "pruned": {
+      "name": "植物已修剪",
+      "description": "植物待办清单中的修剪事项被勾选完成时触发。"
     }
   },
   "conditions": {
@@ -936,6 +1025,18 @@
     },
     "plant_entity_not_added": {
       "message": "植物实体 {entity_id} 未添加到 Home Assistant，可能是因为它的唯一 ID 已被使用。"
+    },
+    "care_date_in_future": {
+      "message": "养护日期 {date} 在将来。"
+    },
+    "plant_not_found": {
+      "message": "{entity_id} 不是已设置的植物。"
+    },
+    "no_plant_targeted": {
+      "message": "未选择任何植物。"
+    },
+    "care_tasks_starting": {
+      "message": "{entity_id} 的养护任务仍在启动中；请稍后再试。"
     }
   },
   "issues": {
@@ -946,6 +1047,30 @@
     "missing_flower_card": {
       "title": "仪表板资源指向已移除的 flower card",
       "description": "您的仪表板资源中仍列有一个文件已不存在的 flower card：{urls}\n\n该条目已不算作已安装的卡片，因此不会妨碍 Plant Monitor 加载自己的卡片。请在“设置 → 仪表板 → 资源”或 YAML 配置中的 `lovelace` 资源里删除这个残留条目，浏览器就不会再请求那个不存在的文件。"
+    },
+    "care_todo_list_missing": {
+      "title": "{plant_name} 的待办清单已不存在",
+      "description": "**{plant_name}** 的养护任务保存在 `{todo_list}` 中，但该清单已不存在。请在“设置 → 设备与服务 → Plant Monitor → {plant_name} → 配置 → 养护任务”中选择其他清单或关闭养护任务。"
+    },
+    "care_todo_list_unsupported": {
+      "title": "{plant_name} 的待办清单无法保存养护事项",
+      "description": "**{plant_name}** 的养护任务保存在 `{todo_list}` 中，但该清单缺少：{missing}。请在“设置 → 设备与服务 → Plant Monitor → {plant_name} → 配置 → 养护任务”中选择其他清单或关闭养护任务。"
+    }
+  },
+  "common": {
+    "care_item_water": "给{name}浇水",
+    "care_item_fertilize": "给{name}施肥",
+    "care_item_repot": "给{name}换盆",
+    "care_item_prune": "修剪{name}"
+  },
+  "selector": {
+    "care_type": {
+      "options": {
+        "water": "浇水",
+        "fertilize": "施肥",
+        "repot": "换盆",
+        "prune": "修剪"
+      }
     }
   },
   "device": {
