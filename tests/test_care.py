@@ -3842,7 +3842,7 @@ class TestItemLanguage:
     async def test_a_language_without_the_strings_gets_english(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
     ) -> None:
-        await hass.config.async_update(language="de")
+        await hass.config.async_update(language="sv")
         todo_list = await _setup_todo_list(hass)
 
         await _setup_plant(hass, plant_config_data, FERTILIZE_AND_REPOT_BY_INTERVAL)
