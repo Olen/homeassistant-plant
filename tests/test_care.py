@@ -668,6 +668,21 @@ class TestWateredRule:
         await _set_moisture(hass, 23)
         assert _care_events(hass, "watered") == ["watered"]
 
+    async def test_slow_fill_in_moist_soil_counts_once(
+        self,
+        hass: HomeAssistant,
+        plant_config_data: dict[str, Any],
+        freezer: FrozenDateTimeFactory,
+    ) -> None:
+        """Bottom watering lifts 30 to 42, a point every quarter of an hour."""
+        await _setup_plant(hass, plant_config_data, {})
+
+        for value in range(30, 43):
+            freezer.tick(timedelta(minutes=15))
+            await _set_moisture(hass, value)
+
+        assert _care_events(hass, "watered") == ["watered"]
+
     async def test_small_rise_in_moist_soil_is_not_watered(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
     ) -> None:
@@ -1988,6 +2003,17 @@ class TestFertilizeSensor:
         await _set_conductivity(hass, 1099)
 
         assert [i.status for i in _own(todo_list)] == [TodoItemStatus.NEEDS_ACTION]
+        assert _care_events(hass, "fertilized") == []
+
+    async def test_a_conductivity_rise_spread_over_readings_is_not_fertilized(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """A pot warming up raises the reading of a sensor without compensation."""
+        await _setup_plant(hass, plant_config_data, {})
+
+        for value in (900, 1050, 1200):
+            await _set_conductivity(hass, value)
+
         assert _care_events(hass, "fertilized") == []
 
     async def test_conductivity_jump_records_fertilized_without_a_list(

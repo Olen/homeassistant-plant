@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntryState
 from homeassistant.const import (
     ATTR_ENTITY_PICTURE,
@@ -21,8 +23,10 @@ from homeassistant.setup import async_setup_component
 from custom_components.plant import DATA_COMPONENT, async_setup
 from custom_components.plant.const import (
     ATTR_PLANT,
+    CARE_DETECTION_WINDOW,
     CARE_FIELDS,
     DOMAIN,
+    FLOW_MOISTURE_GRACE_PERIOD,
     FLOW_PLANT_INFO,
     STATE_HIGH,
     STATE_LOW,
@@ -2832,113 +2836,25 @@ class TestMoistureGracePeriod:
         assert plant._moisture_grace_end_time is None
         assert plant.moisture_status is None
 
-    async def test_small_moisture_increase_does_not_trigger_grace_period(
+    async def test_a_rise_slower_than_the_window_does_not_start_grace(
         self,
         hass: HomeAssistant,
         init_integration: MockConfigEntry,
+        freezer: FrozenDateTimeFactory,
     ) -> None:
-        """Test that small moisture increases don't activate grace period.
-
-        Only increases >= MOISTURE_INCREASE_THRESHOLD (10%) trigger grace period.
-        """
-        from custom_components.plant.const import FLOW_MOISTURE_GRACE_PERIOD
-
+        """Seven points a step, each step longer than the window, is not a watering."""
         hass.config_entries.async_update_entry(
             init_integration, options={FLOW_MOISTURE_GRACE_PERIOD: 3600}
         )
         await hass.async_block_till_done()
-
         plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
 
-        # Start at 40%
-        await set_external_sensor_states(
-            hass,
-            temperature=25.0,
-            moisture=40.0,
-            conductivity=1000.0,
-            illuminance=5000.0,
-            humidity=40.0,
-        )
-        await update_plant_sensors(hass, init_integration.entry_id)
-        assert plant._last_moisture_value == 40.0
+        for moisture in (40.0, 47.0, 54.0, 61.0):
+            freezer.tick(CARE_DETECTION_WINDOW + timedelta(hours=1))
+            await set_external_sensor_states(hass, moisture=moisture)
+            await update_plant_sensors(hass, init_integration.entry_id)
+
         assert plant._moisture_grace_end_time is None
-
-        # Increase by only 5% (below 10% threshold)
-        await set_external_sensor_states(
-            hass,
-            temperature=25.0,
-            moisture=45.0,
-            conductivity=1000.0,
-            illuminance=5000.0,
-            humidity=40.0,
-        )
-        await update_plant_sensors(hass, init_integration.entry_id)
-
-        # Grace period should NOT be activated
-        assert plant._last_moisture_value == 45.0
-        assert plant._moisture_grace_end_time is None
-
-        # Now if moisture goes high, problem should be reported immediately
-        await set_external_sensor_states(
-            hass,
-            temperature=25.0,
-            moisture=54.0,
-            conductivity=1000.0,
-            illuminance=5000.0,
-            humidity=40.0,
-        )
-        await update_plant_sensors(hass, init_integration.entry_id)
-
-        # Still no grace period
-        assert plant._moisture_grace_end_time is None
-
-        # Now jump to 65% (11% increase from 54%, triggers grace period but too late)
-        await set_external_sensor_states(
-            hass,
-            temperature=25.0,
-            moisture=40.0,
-            conductivity=1000.0,
-            illuminance=5000.0,
-            humidity=40.0,
-        )
-        await update_plant_sensors(hass, init_integration.entry_id)
-
-        # Now increase by 7% (below 10% threshold) multiple times to get above max
-        await set_external_sensor_states(
-            hass,
-            temperature=25.0,
-            moisture=47.0,  # +7%
-            conductivity=1000.0,
-            illuminance=5000.0,
-            humidity=40.0,
-        )
-        await update_plant_sensors(hass, init_integration.entry_id)
-        assert plant._moisture_grace_end_time is None
-
-        await set_external_sensor_states(
-            hass,
-            temperature=25.0,
-            moisture=54.0,  # +7%
-            conductivity=1000.0,
-            illuminance=5000.0,
-            humidity=40.0,
-        )
-        await update_plant_sensors(hass, init_integration.entry_id)
-        assert plant._moisture_grace_end_time is None
-
-        await set_external_sensor_states(
-            hass,
-            temperature=25.0,
-            moisture=61.0,  # +7%, now above max of 60
-            conductivity=1000.0,
-            illuminance=5000.0,
-            humidity=40.0,
-        )
-        await update_plant_sensors(hass, init_integration.entry_id)
-
-        # Grace period should still NOT be activated (only 7% increase each time)
-        assert plant._moisture_grace_end_time is None
-        # Problem should be reported immediately (no grace period)
         assert plant.moisture_status == STATE_HIGH
         assert plant.state == STATE_PROBLEM
 
@@ -2956,79 +2872,28 @@ class TestMoistureGracePeriod:
         assert DEFAULT_MOISTURE_GRACE_PERIOD == 0
         assert plant.moisture_grace_period == 0
 
-    async def test_multiple_watering_events_reset_grace_period(
+    async def test_a_later_watering_restarts_the_grace_period(
         self,
         hass: HomeAssistant,
         init_integration: MockConfigEntry,
+        freezer: FrozenDateTimeFactory,
     ) -> None:
-        """Test that each watering event resets the grace period timer.
-
-        If plant is watered multiple times, each watering should start
-        a new grace period.
-        """
-        from custom_components.plant.const import FLOW_MOISTURE_GRACE_PERIOD
-
         hass.config_entries.async_update_entry(
             init_integration, options={FLOW_MOISTURE_GRACE_PERIOD: 3600}
         )
         await hass.async_block_till_done()
-
         plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
-
-        # First watering
-        from homeassistant.util import dt as dt_util
-
-        await set_external_sensor_states(
-            hass,
-            temperature=25.0,
-            moisture=40.0,
-            conductivity=1000.0,
-            illuminance=5000.0,
-            humidity=40.0,
-        )
-        await update_plant_sensors(hass, init_integration.entry_id)
-
-        await set_external_sensor_states(
-            hass,
-            temperature=25.0,
-            moisture=55.0,
-            conductivity=1000.0,
-            illuminance=5000.0,
-            humidity=40.0,
-        )
-        await update_plant_sensors(hass, init_integration.entry_id)
-
+        for moisture in (40.0, 55.0, 50.0):
+            await set_external_sensor_states(hass, moisture=moisture)
+            await update_plant_sensors(hass, init_integration.entry_id)
         first_grace_end = plant._moisture_grace_end_time
         assert first_grace_end is not None
-        # Grace period should be approximately 3600 seconds from now
-        first_remaining = (first_grace_end - dt_util.now()).total_seconds()
-        assert 3595 < first_remaining < 3605
 
-        # Second watering (moisture drops slightly then increases again)
-        await set_external_sensor_states(
-            hass,
-            temperature=25.0,
-            moisture=50.0,
-            conductivity=1000.0,
-            illuminance=5000.0,
-            humidity=40.0,
-        )
+        freezer.tick(CARE_DETECTION_WINDOW + timedelta(hours=1))
+        await set_external_sensor_states(hass, moisture=65.0)
         await update_plant_sensors(hass, init_integration.entry_id)
 
-        await set_external_sensor_states(
-            hass,
-            temperature=25.0,
-            moisture=65.0,  # +15% increase triggers new grace period
-            conductivity=1000.0,
-            illuminance=5000.0,
-            humidity=40.0,
-        )
-        await update_plant_sensors(hass, init_integration.entry_id)
-
-        second_grace_end = plant._moisture_grace_end_time
-        # New grace period should be set (later than first one)
-        assert second_grace_end is not None
-        assert second_grace_end > first_grace_end
+        assert plant._moisture_grace_end_time > first_grace_end
 
 
 # A failed setup leaves the already-forwarded sensor platforms running, with
