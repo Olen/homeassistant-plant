@@ -29,7 +29,7 @@ from custom_components.plant.const import (
 from custom_components.plant.sensor import PlantCurrentStatus, PlantCurrentVpd
 
 from .common import set_sensor_state
-from .conftest import device_info_field
+from .conftest import create_plant_config_data, device_info_field
 from .ha_common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -1548,10 +1548,10 @@ class TestDliSensorsWhenIlluminanceRemoved:
 class TestPpfdSensorWithPpfdSource:
     """Tests for PPFD sensor when source already provides PPFD (e.g., FYTA sensors)."""
 
-    async def test_ppfd_passthrough_when_source_is_ppfd(
+    async def test_ppfd_converts_umol_source_to_mol(
         self, hass: HomeAssistant, init_integration: MockConfigEntry
     ) -> None:
-        """Test PPFD passes through unchanged when source provides PPFD."""
+        """A µmol/s⋅m² source is converted to the sensor's mol/s⋅m²."""
         plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
         ppfd_sensor = plant.ppfd
         illuminance_sensor = plant.sensor_illuminance
@@ -1573,8 +1573,7 @@ class TestPpfdSensorWithPpfdSource:
 
         await ppfd_sensor.async_update()
 
-        # Value should pass through unchanged (not converted)
-        assert ppfd_sensor.native_value == pytest.approx(ppfd_value, rel=0.01)
+        assert ppfd_sensor.native_value == pytest.approx(ppfd_value / 1e6)
 
     async def test_illuminance_from_ppfd_source_has_no_illuminance_class(
         self,
@@ -1647,9 +1646,14 @@ class TestPpfdSensorWithPpfdSource:
         ppfd_sensor = plant.ppfd
         illuminance_sensor = plant.sensor_illuminance
 
-        ppfd_units = ["µmol/s⋅m²", "μmol/s⋅m²", "mol/s⋅m²"]
+        # U+00B5 micro sign, U+03BC Greek mu, plain mol
+        expected_by_unit = {
+            "\u00b5mol/s⋅m²": 100e-6,
+            "\u03bcmol/s⋅m²": 100e-6,
+            "mol/s⋅m²": 100,
+        }
 
-        for unit in ppfd_units:
+        for unit, expected in expected_by_unit.items():
             await set_sensor_state(
                 hass, "sensor.ppfd_test", 100, {"unit_of_measurement": unit}
             )
@@ -1660,8 +1664,31 @@ class TestPpfdSensorWithPpfdSource:
             await ppfd_sensor.async_update()
 
             assert ppfd_sensor.native_value == pytest.approx(
-                100, rel=0.01
+                expected
             ), f"Failed for unit: {unit}"
+
+    async def test_ppfd_unknown_source_unit_gives_no_value(
+        self,
+        hass: HomeAssistant,
+        init_integration: MockConfigEntry,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """An unknown PPFD unit is not guessed at, and is logged once."""
+        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        illuminance_sensor = plant.sensor_illuminance
+        await set_sensor_state(
+            hass, "sensor.ppfd_test", 100, {"unit_of_measurement": "mmol/s⋅m²"}
+        )
+        illuminance_sensor.replace_external_sensor("sensor.ppfd_test")
+        await hass.async_block_till_done()
+
+        await set_sensor_state(
+            hass, "sensor.ppfd_test", 200, {"unit_of_measurement": "mmol/s⋅m²"}
+        )
+        await hass.async_block_till_done()
+
+        assert plant.ppfd.native_value is None
+        assert caplog.text.count("Unknown PPFD unit 'mmol/s⋅m²'") == 1
 
     async def test_ppfd_source_detection_flag(
         self, hass: HomeAssistant, init_integration: MockConfigEntry
@@ -1694,6 +1721,46 @@ class TestPpfdSensorWithPpfdSource:
         await hass.async_block_till_done()
         await ppfd_sensor.async_update()
         assert ppfd_sensor._source_is_ppfd is True
+
+    async def test_dli_from_umol_source_matches_lux(
+        self, hass: HomeAssistant, mock_external_sensors: None, freezer
+    ) -> None:
+        """A µmol/s⋅m² source gives the same DLI as the equivalent lux source."""
+        lux = 10000
+        await set_sensor_state(
+            hass, "sensor.lux_light", lux, {"unit_of_measurement": "lx"}
+        )
+        await set_sensor_state(
+            hass,
+            "sensor.umol_light",
+            lux * DEFAULT_LUX_TO_PPFD,
+            {"unit_of_measurement": "\u03bcmol/s⋅m²"},
+        )
+        plants = []
+        for source in ("sensor.lux_light", "sensor.umol_light"):
+            entry = MockConfigEntry(
+                domain=DOMAIN,
+                data=create_plant_config_data(name=source, illuminance_sensor=source),
+                entry_id=source,
+            )
+            entry.add_to_hass(hass)
+            await hass.config_entries.async_setup(entry.entry_id)
+            await hass.async_block_till_done()
+            plants.append(hass.data[DOMAIN][entry.entry_id][ATTR_PLANT])
+
+        for _ in range(7):
+            freezer.tick(600)
+            for source in ("sensor.lux_light", "sensor.umol_light"):
+                state = hass.states.get(source)
+                hass.states.async_set(source, state.state, state.attributes, True)
+            await hass.async_block_till_done()
+        await hass.async_block_till_done()
+
+        lux_dli, umol_dli = (
+            float(hass.states.get(plant.dli.entity_id).state) for plant in plants
+        )
+        assert lux_dli > 0.1
+        assert umol_dli == pytest.approx(lux_dli, rel=0.01)
 
 
 class TestProblemDetectionWithPpfdSource:

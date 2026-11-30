@@ -183,6 +183,11 @@ DATA_UPDATED = "plant_data_updated"
 
 
 UNIT_PPFD = "mol/s⋅m²"
+# A PPFD source's unit (micro sign as U+03BC) and its factor to UNIT_PPFD
+PPFD_SOURCE_UNIT_FACTORS = {
+    "μmol/s⋅m²": 1e-6,
+    UNIT_PPFD: 1.0,
+}
 UNIT_TOTAL_LIGHT_INTEGRAL = "mol/m²"
 UNIT_DLI = "mol/d⋅m²"
 UNIT_VPD = "kPa"
