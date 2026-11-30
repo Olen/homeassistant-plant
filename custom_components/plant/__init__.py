@@ -752,7 +752,6 @@ class PlantDevice(RestoreEntity):
             False  # True while showing restored startup values
         )
         self.plant_complete = False
-        self._device_id = None
         self._problems = []
         # Problem sensor_types already written to the logbook, used to
         # de-duplicate onset/recovery entries. Restored in async_added_to_hass
@@ -859,11 +858,6 @@ class PlantDevice(RestoreEntity):
     def device_class(self) -> str:
         """Return the device class for the plant entity."""
         return DOMAIN
-
-    @property
-    def device_id(self) -> str:
-        """The device ID used for all the entities"""
-        return self._device_id
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -2202,10 +2196,10 @@ class PlantDevice(RestoreEntity):
         if known_state:
             self._log_problem_changes(_problem_sensors)
         # Note: do NOT call self.update_registry() here. update() runs in
-        # an executor thread (HA's polling), and device_registry.async_get_or_create
-        # raises in HA 2026.5+ when called off the event loop. Device-registry
-        # updates are handled by the async paths (async_added_to_hass,
-        # update_plant_options, refresh_plant_from_openplantbook), which fire
+        # an executor thread (HA's polling), and device registry writes
+        # raise in HA 2026.5+ when called off the event loop. Device-registry
+        # updates are handled by the async paths (update_plant_options,
+        # refresh_plant_from_openplantbook), which fire
         # whenever model/manufacturer can actually change.
 
     @property
@@ -2214,24 +2208,20 @@ class PlantDevice(RestoreEntity):
         return None
 
     def update_registry(self) -> None:
-        """Update registry with correct data"""
-        # Is there a better way to add an entity to the device registry?
-
-        device_registry = dr.async_get(self.hass)
-        device = device_registry.async_get_or_create(
-            config_entry_id=self._config.entry_id,
-            identifiers={(DOMAIN, self.unique_id)},
+        """Push the plant's current name and species to its device."""
+        if self.device_entry is None:
+            # Not added yet: the platform registers the device from device_info
+            return
+        dr.async_get(self.hass).async_update_device(
+            self.device_entry.id,
             name=self.name,
             model=self.display_species,
             manufacturer=self.data_source,
         )
-        if self._device_id is None:
-            self._device_id = device.id
 
     async def async_added_to_hass(self) -> None:
         """Restore plant state and status attributes on startup."""
         await super().async_added_to_hass()
-        self.update_registry()
 
         if last_state := await self.async_get_last_state():
             if last_state.state not in (STATE_UNKNOWN, STATE_UNAVAILABLE):
