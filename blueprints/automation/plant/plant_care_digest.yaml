@@ -1,9 +1,9 @@
 blueprint:
   name: Plant care digest
   description: >-
-    Send one notification at the times you choose, listing the plants whose
-    care tasks are due, for example "Aloe (water), Monstera (fertilize,
-    prune)". Nothing is sent when nothing is due.
+    Send one notification at the times you choose, listing the care tasks
+    that are due, for example "Water Aloe, Fertilize Monstera, Fill
+    reservoir". Nothing is sent when nothing is due.
 
 
     The tasks come from the to-do list your plants keep their care tasks in
@@ -163,35 +163,33 @@ actions:
         sequence:
           - variables:
               last_day: "{{ (now().date() + timedelta(days=horizon_days | int)) | string }}"
-              # One entry per plant and task, from the "plant.<id> · <task>"
-              # line the plant writes in each item's description
-              due_tasks: >-
-                {% set ns = namespace(tasks=[]) %}
+              # Items with a "plant.<id> · ..." line in the description, unless
+              # every plant they belong to is left out
+              due_items: >-
+                {% set ns = namespace(items=[], counts=false) %}
                 {% for item in open_items[todo_list]['items'] %}
                   {# A due time starts with its date #}
                   {% if item.due is defined and item.due[:10] <= last_day %}
+                    {% set ns.counts = false %}
                     {% for line in (item.description or '').splitlines() %}
                       {% set plant, separator, task = line.strip().partition(' · ') %}
                       {% set excluded = exclude_label != ''
                          and (exclude_label in labels(plant)
                               or exclude_label in labels(device_id(plant) or '')) %}
                       {% if separator and plant.startswith('plant.') and not excluded %}
-                        {% set ns.tasks = ns.tasks + [{'uid': item.uid, 'plant': plant, 'task': task}] %}
+                        {% set ns.counts = true %}
                       {% endif %}
                     {% endfor %}
+                    {% if ns.counts %}
+                      {% set ns.items = ns.items + [{'uid': item.uid, 'summary': item.summary}] %}
+                    {% endif %}
                   {% endif %}
                 {% endfor %}
-                {{ ns.tasks }}
-          - condition: "{{ due_tasks | count > 0 }}"
+                {{ ns.items }}
+          - condition: "{{ due_items | count > 0 }}"
           - variables:
-              message: >-
-                {% set ns = namespace(parts=[]) %}
-                {% for plant, tasks in due_tasks | groupby('plant') %}
-                  {% set name = state_attr(plant, 'friendly_name') or plant %}
-                  {% set ns.parts = ns.parts + [name ~ ' (' ~ tasks | map(attribute='task') | join(', ') ~ ')'] %}
-                {% endfor %}
-                {{ ns.parts | join(', ') }}
-              uids: "{{ due_tasks | map(attribute='uid') | unique | join(',') }}"
+              message: "{{ due_items | map(attribute='summary') | join(', ') }}"
+              uids: "{{ due_items | map(attribute='uid') | join(',') }}"
           - repeat:
               for_each: "{{ phones }}"
               sequence:

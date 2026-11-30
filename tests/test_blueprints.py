@@ -222,7 +222,7 @@ async def _run_digest(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> No
     await hass.async_block_till_done()
 
 
-async def test_care_digest_lists_due_tasks_per_plant(
+async def test_care_digest_lists_due_items_once(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory, installed_blueprints
 ) -> None:
     todo_list, inputs = await _digest_setup(hass, freezer)
@@ -256,6 +256,18 @@ async def test_care_digest_lists_due_tasks_per_plant(
     )
     label = lr.async_get(hass).async_create("No digest")
     er.async_get(hass).async_update_entity("plant.fern", labels={label.label_id})
+    reservoir = _add_open(
+        todo_list,
+        summary="Fill reservoir",
+        due=today,
+        description="plant.fern · task:fill-reservoir\nplant.aloe · task:fill-reservoir",
+    )
+    _add_open(
+        todo_list,
+        summary="Mist Fern",
+        due=today,
+        description="plant.fern · task:mist",
+    )
     _add_open(todo_list, summary="Buy soil", due=today)
     todo_list.add_existing(
         summary="Water Aloe",
@@ -273,8 +285,8 @@ async def test_care_digest_lists_due_tasks_per_plant(
 
     await _run_digest(hass, freezer)
 
-    message = "Aloe (water, fertilize), Monstera (prune)"
-    uids = f"{water.uid},{fertilize.uid},{prune.uid}"
+    message = "Water Aloe, Fertilize Aloe, Prune Monstera, Fill reservoir"
+    uids = f"{water.uid},{fertilize.uid},{prune.uid},{reservoir.uid}"
     assert len(phone_calls) == 1
     assert phone_calls[0].data["message"] == message
     assert phone_calls[0].data["data"]["clickAction"] == "/todo"
