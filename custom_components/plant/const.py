@@ -13,6 +13,8 @@ ISSUE_OTHER_FLOWER_CARD = "other_flower_card"
 ISSUE_MISSING_FLOWER_CARD = "missing_flower_card"
 ISSUE_CARE_TODO_LIST_MISSING = "care_todo_list_missing"
 ISSUE_CARE_TODO_LIST_UNSUPPORTED = "care_todo_list_unsupported"
+# hass.data[DOMAIN] key: to-do lists whose outage has been warned about
+DATA_CARE_LISTS_FAILING = "_care_lists_failing"
 
 # URL patterns
 URL_SCHEME_HTTP = "http"

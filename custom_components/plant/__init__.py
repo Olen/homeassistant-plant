@@ -535,7 +535,12 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Prevent auto-disable from firing during unload teardown
     plant_data = hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
     if ATTR_PLANT in plant_data:
-        plant_data[ATTR_PLANT].plant_complete = False
+        plant = plant_data[ATTR_PLANT]
+        plant.plant_complete = False
+        if plant.care_tasks is not None:
+            # A removal that follows must not miss an item still being added
+            plant.care_tasks.async_stop()
+            await plant.care_tasks.async_wait_idle()
 
     # Reset this entry's platform on the shared component so the plant.<name>
     # entity is removed cleanly (mirror of component.async_setup_entry in

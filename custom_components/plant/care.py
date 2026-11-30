@@ -40,6 +40,8 @@ from .const import (
     CARE_PRUNE,
     CARE_REPOT,
     CARE_WATER,
+    DATA_CARE_LISTS_FAILING,
+    DOMAIN,
     FLOW_CARE_TODO,
     FLOW_FERTILIZE_INTERVAL,
     FLOW_PRUNE_INTERVAL,
@@ -271,20 +273,7 @@ class CareTasks:
                 self._hass, [self._plant_entity_id], self._plant_changed
             ),
         ]
-        try:
-            await self._async_start_from_list()
-        except HomeAssistantError as err:
-            self._note_list_error("read", err)
-            return
-        self._note_list_ok()
-
-    async def _async_start_from_list(self) -> None:
-        """Read the list once, then match it to what the sensors say now."""
-        if self._stopped:
-            return
-        await self._async_sync(report_completed=False)
-        self._started = True
-        await self._async_match_sensors()
+        await self._async_sync_once()
 
     async def _async_match_sensors(self) -> None:
         """Match sensor-tracked items to what the sensors say now.
@@ -314,8 +303,8 @@ class CareTasks:
 
     @property
     def working(self) -> bool:
-        """True once the list has been read; before that care tasks wait for it."""
-        return self._started
+        """True while the list answers; false before the first read and in an outage."""
+        return self._started and not self._list_failing
 
     @property
     def modes(self) -> dict[str, str]:
@@ -368,6 +357,9 @@ class CareTasks:
         for unsubscribe in self._unsubscribe:
             unsubscribe()
         self._unsubscribe = []
+        if self._list_failing:
+            # Let the next outage be warned about by the plants still running
+            self._warned_lists().discard(self._todo_entity_id)
 
     async def async_move_items(self, new_plant_entity_id: str) -> None:
         """Point all of this plant's items at its new entity_id."""
@@ -474,19 +466,23 @@ class CareTasks:
             self._syncing = False
 
     async def _async_sync_once(self) -> None:
-        """Read the list; the first read starts care tasks, one after an outage
-        also catches up on what the sensors did meanwhile."""
-        recovering = self._started and self._list_failing
+        """Read the list and plan interval items.
+
+        The first read, and the first after a failure, also match sensor items
+        to the sensors, which may have changed meanwhile.
+        """
+        catch_up = not self._started or self._list_failing
         try:
-            if self._started:
-                await self._async_sync(report_completed=True)
-            else:
-                await self._async_start_from_list()
+            await self._async_sync(report_completed=self._started)
         except HomeAssistantError as err:
             self._note_list_error("read", err)
             return
+        if self._stopped:
+            return
+        self._started = True
         self._note_list_ok()
-        if recovering:
+        if catch_up:
+            # A failure here keeps the outage open, so the next read tries again
             await self._async_match_sensors()
 
     @callback
@@ -528,8 +524,10 @@ class CareTasks:
             self._note_list_ok()
 
     def _note_list_error(self, what: str, err: HomeAssistantError) -> None:
-        """Log a failing list once per outage; a list that keeps failing is debug."""
-        if self._list_failing:
+        """Log a failing list once per outage, for all plants that share it."""
+        warned_lists = self._warned_lists()
+        if self._list_failing or self._todo_entity_id in warned_lists:
+            self._list_failing = True
             _LOGGER.debug(
                 "Still cannot %s for %s in %s: %s",
                 what,
@@ -539,6 +537,7 @@ class CareTasks:
             )
             return
         self._list_failing = True
+        warned_lists.add(self._todo_entity_id)
         if self._started:
             _LOGGER.warning(
                 "Could not %s for %s in to-do list %s: %s",
@@ -560,11 +559,21 @@ class CareTasks:
         if not self._list_failing:
             return
         self._list_failing = False
-        _LOGGER.info(
-            "To-do list %s works again for %s",
-            self._todo_entity_id,
-            self._plant_entity_id,
-        )
+        warned_lists = self._warned_lists()
+        if self._todo_entity_id not in warned_lists:
+            return
+        warned_lists.discard(self._todo_entity_id)
+        _LOGGER.info("To-do list %s works again", self._todo_entity_id)
+
+    def _warned_lists(self) -> set[str]:
+        """The lists whose outage was logged, shared by all plants."""
+        domain_data = self._hass.data.setdefault(DOMAIN, {})
+        return domain_data.setdefault(DATA_CARE_LISTS_FAILING, set())
+
+    async def async_wait_idle(self) -> None:
+        """Wait for list work that is already running; call after async_stop."""
+        async with self._lock:
+            return
 
     async def _async_sync(self, report_completed: bool) -> None:
         """Report items completed since the last look, then plan interval items."""
