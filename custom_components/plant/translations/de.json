@@ -37,6 +37,26 @@
       },
       "vpd": {
         "name": "Dampfdruckdefizit"
+      },
+      "next_watering": {
+        "name": "Nächste Bewässerung"
+      },
+      "plants_needing_attention": {
+        "name": "Pflanzen, die Pflege brauchen",
+        "state_attributes": {
+          "plants": {
+            "name": "Pflanzen"
+          }
+        }
+      },
+      "tasks_needing_attention": {
+        "name": "Anstehende Aufgaben"
+      },
+      "overdue_tasks": {
+        "name": "Überfällige Aufgaben"
+      },
+      "plants_with_problem": {
+        "name": "Pflanzen mit Problem"
       }
     },
     "number": {
@@ -138,6 +158,9 @@
         "vpd_status": {
           "name": "Status VPD"
         },
+        "care_todo_list": {
+          "name": "Pflege-To-do-Liste"
+        },
         "care_watering": {
           "name": "Bewässerung"
         },
@@ -220,6 +243,9 @@
           "entity_picture": "Bild-URL"
         }
       }
+    },
+    "abort": {
+      "already_configured": "Die Pflanzenübersicht ist bereits eingerichtet."
     }
   },
   "options": {
@@ -251,6 +277,12 @@
           "co2_trigger": "CO2 als Problemauslöser verwenden",
           "soil_temperature_trigger": "Bodentemperatur als Problemauslöser verwenden",
           "vpd_trigger": "VPD als Problemauslöser verwenden"
+        },
+        "data_description": {
+          "moisture_trigger": "Bestimmt auch die Gießaufgaben: aktiviert, öffnet und schließt der Feuchtesensor sie; deaktiviert, richten sie sich nach dem Gießintervall.",
+          "conductivity_trigger": "Bestimmt auch die Düngeaufgaben: aktiviert, öffnet und schließt der Leitfähigkeitssensor sie; deaktiviert, richten sie sich nach dem Düngeintervall.",
+          "illuminance_trigger": "Lichtprobleme markieren auch die Zeile Licht & Boden auf der Pflanzenpflege-Karte.",
+          "dli_trigger": "Lichtprobleme markieren auch die Zeile Licht & Boden auf der Pflanzenpflege-Karte."
         }
       },
       "replace_sensor": {
@@ -286,6 +318,11 @@
           "description": "Entitäts-ID des neuen Sensors. Leer lassen, um den Sensor zu entfernen."
         }
       }
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "Pflanzenübersicht"
     }
   }
 }

@@ -17,6 +17,12 @@
       "humidity": {
         "name": "Humedad del aire"
       },
+      "co2": {
+        "name": "CO2"
+      },
+      "soil_temperature": {
+        "name": "Temperatura del suelo"
+      },
       "ppfd": {
         "name": "PPFD"
       },
@@ -26,17 +32,31 @@
       "dli": {
         "name": "Integral de luz diaria"
       },
+      "dli_24h": {
+        "name": "DLI (24h móvil)"
+      },
       "vpd": {
         "name": "Déficit de presión de vapor"
       },
-      "co2": {
-        "name": "CO2"
+      "next_watering": {
+        "name": "Próximo riego"
       },
-      "soil_temperature": {
-        "name": "Temperatura del suelo"
+      "plants_needing_attention": {
+        "name": "Plantas que necesitan atención",
+        "state_attributes": {
+          "plants": {
+            "name": "Plantas"
+          }
+        }
       },
-      "dli_24h": {
-        "name": "DLI (24h móvil)"
+      "tasks_needing_attention": {
+        "name": "Tareas pendientes"
+      },
+      "overdue_tasks": {
+        "name": "Tareas vencidas"
+      },
+      "plants_with_problem": {
+        "name": "Plantas con un problema"
       }
     },
     "number": {
@@ -76,12 +96,6 @@
       "min_humidity": {
         "name": "Mín. humedad del aire"
       },
-      "max_vpd": {
-        "name": "Máx. VPD"
-      },
-      "min_vpd": {
-        "name": "Mín. VPD"
-      },
       "max_co2": {
         "name": "Máx. CO2"
       },
@@ -93,6 +107,12 @@
       },
       "min_soil_temperature": {
         "name": "Mín. temperatura del suelo"
+      },
+      "max_vpd": {
+        "name": "Máx. VPD"
+      },
+      "min_vpd": {
+        "name": "Mín. VPD"
       },
       "lux_to_ppfd": {
         "name": "Factor Lux a PPFD"
@@ -137,6 +157,9 @@
         },
         "vpd_status": {
           "name": "Estado del VPD"
+        },
+        "care_todo_list": {
+          "name": "Lista de tareas de cuidado"
         },
         "care_watering": {
           "name": "Riego"
@@ -220,6 +243,9 @@
           "entity_picture": "URL de la imagen"
         }
       }
+    },
+    "abort": {
+      "already_configured": "El resumen de plantas ya está configurado."
     }
   },
   "options": {
@@ -920,6 +946,11 @@
     "missing_flower_card": {
       "title": "Un recurso del panel apunta a una tarjeta de flor eliminada",
       "description": "Los recursos de tu panel aún incluyen una tarjeta de flor cuyo archivo ya no existe: {urls}\n\nEsa entrada ya no cuenta como tarjeta instalada, así que no impide que Plant Monitor cargue la suya. Elimina el recurso sobrante en Ajustes → Paneles → Recursos, o en los recursos `lovelace` de tu configuración YAML, para que el navegador deje de pedir el archivo que falta."
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "Resumen de plantas"
     }
   }
 }
