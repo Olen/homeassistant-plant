@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+import pytest
 from homeassistant import config_entries
 from homeassistant.const import ATTR_ENTITY_PICTURE, ATTR_NAME
 from homeassistant.core import HomeAssistant
@@ -1601,7 +1602,7 @@ class TestOptionsFlow:
     ) -> None:
         """Test that options flow actually updates the plant entity."""
         # Get the plant entity before making changes
-        plant = hass.data[DOMAIN][init_integration.entry_id]["plant"]
+        plant = init_integration.runtime_data.plant
         original_display_species = plant.display_species
         original_entity_picture = plant.entity_picture
 
@@ -1639,7 +1640,7 @@ class TestOptionsFlow:
         mock_no_openplantbook,
     ) -> None:
         """Test that options flow accepts media-source:// URLs for images."""
-        plant = hass.data[DOMAIN][init_integration.entry_id]["plant"]
+        plant = init_integration.runtime_data.plant
         media_source_url = "media-source://media_source/local/plants/my_plant.jpg"
 
         result = await hass.config_entries.options.async_init(init_integration.entry_id)
@@ -1669,7 +1670,7 @@ class TestOptionsFlow:
         mock_no_openplantbook,
     ) -> None:
         """Test that options flow accepts /local/ paths for images."""
-        plant = hass.data[DOMAIN][init_integration.entry_id]["plant"]
+        plant = init_integration.runtime_data.plant
         local_path = "/local/plants/my_plant.jpg"
 
         result = await hass.config_entries.options.async_init(init_integration.entry_id)
@@ -1698,7 +1699,7 @@ class TestOptionsFlow:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test replacing a sensor through the options flow."""
-        plant = hass.data[DOMAIN][init_integration.entry_id]["plant"]
+        plant = init_integration.runtime_data.plant
 
         # Set up a new sensor entity
         hass.states.async_set(
@@ -1736,7 +1737,7 @@ class TestOptionsFlow:
         init_integration: MockConfigEntry,
     ) -> None:
         """Picking a device re-points a plant's sensors in one step."""
-        plant = hass.data[DOMAIN][init_integration.entry_id]["plant"]
+        plant = init_integration.runtime_data.plant
         device_id = _register_sensor_device(
             hass, "spare_probe", ["temperature", "moisture"]
         )
@@ -1888,7 +1889,7 @@ class TestOptionsFlow:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test replace_sensor with same values makes no replacements."""
-        plant = hass.data[DOMAIN][init_integration.entry_id]["plant"]
+        plant = init_integration.runtime_data.plant
         original_sensor = plant.sensor_temperature.external_sensor
 
         # Navigate to replace_sensor and submit the same sensor value
@@ -1922,7 +1923,7 @@ class TestOptionsFlow:
         replace_external_sensor() to crash with AttributeError.
         """
         entry = init_integration
-        plant = hass.data[DOMAIN][entry.entry_id]["plant"]
+        plant = entry.runtime_data.plant
 
         # Simulate a disabled entity by setting hass to None on the sensor.
         # In production, disabled entities never have async_added_to_hass
@@ -1976,7 +1977,7 @@ class TestOptionsFlow:
             FLOW_MOISTURE_GRACE_PERIOD,
         )
 
-        plant = hass.data[DOMAIN][init_integration.entry_id]["plant"]
+        plant = init_integration.runtime_data.plant
 
         # Default should be 0
         assert plant.moisture_grace_period == DEFAULT_MOISTURE_GRACE_PERIOD
@@ -2061,7 +2062,7 @@ class TestOptionsFlow:
         fires, and OPB sync is silently skipped.
         """
         entry = init_integration
-        plant = hass.data[DOMAIN][entry.entry_id]["plant"]
+        plant = entry.runtime_data.plant
 
         # Simulate the stale state: every option the form would submit is
         # already in entry.options at the same value, including a stale
@@ -2128,7 +2129,7 @@ class TestOptionsFlow:
         polling fires.
         """
         entry = init_integration
-        plant = hass.data[DOMAIN][entry.entry_id]["plant"]
+        plant = entry.runtime_data.plant
 
         result = await hass.config_entries.options.async_init(entry.entry_id)
         result = await hass.config_entries.options.async_configure(
@@ -2167,7 +2168,7 @@ class TestOptionsFlow:
         always saw the un-converted default values.
         """
         entry = init_integration
-        plant = hass.data[DOMAIN][entry.entry_id]["plant"]
+        plant = entry.runtime_data.plant
 
         result = await hass.config_entries.options.async_init(entry.entry_id)
         result = await hass.config_entries.options.async_configure(
@@ -2229,7 +2230,7 @@ class TestOptionsFlow:
         await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][config_entry.entry_id]["plant"]
+        plant = config_entry.runtime_data.plant
 
         # Sanity-check the precondition: at least one threshold has
         # hass=None because the platform aborted the add for it.
@@ -2262,6 +2263,55 @@ class TestOptionsFlow:
             plant.max_moisture.native_value
             == GET_RESULT_MONSTERA_DELICIOSA["max_soil_moist"]
         )
+
+        await hass.config_entries.async_unload(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    async def test_force_refresh_skips_a_threshold_disabled_while_running(
+        self,
+        hass: HomeAssistant,
+        mock_openplantbook_services,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """A threshold disabled after setup gets no new value and no state write."""
+        config_entry = MockConfigEntry(
+            domain=DOMAIN,
+            data=create_plant_config_data(),
+            entry_id="test_runtime_disabled_threshold",
+        )
+        config_entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+        plant = config_entry.runtime_data.plant
+        max_moisture_before = plant.max_moisture.native_value
+        er.async_get(hass).async_update_entity(
+            plant.max_moisture.entity_id,
+            disabled_by=er.RegistryEntryDisabler.USER,
+        )
+        await hass.async_block_till_done()
+
+        result = await hass.config_entries.options.async_init(config_entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": "plant_properties"}
+        )
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            {
+                ATTR_SPECIES: "monstera deliciosa",
+                FLOW_FORCE_SPECIES_UPDATE: True,
+                OPB_DISPLAY_PID: "Monstera deliciosa",
+                ATTR_ENTITY_PICTURE: "https://example.com/test.jpg",
+            },
+        )
+        await hass.async_block_till_done()
+
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        assert plant.max_moisture.native_value == max_moisture_before
+        assert (
+            plant.min_moisture.native_value
+            == GET_RESULT_MONSTERA_DELICIOSA["min_soil_moist"]
+        )
+        assert "while it is disabled" not in caplog.text
 
         await hass.config_entries.async_unload(config_entry.entry_id)
         await hass.async_block_till_done()
@@ -2311,7 +2361,7 @@ class TestOptionsFlow:
         plant_info — so the attributes were stale until a full reload.
         """
         entry = init_integration
-        plant = hass.data[DOMAIN][entry.entry_id]["plant"]
+        plant = entry.runtime_data.plant
 
         # The plant was created with empty care (default from conftest).
         assert plant.care == {}

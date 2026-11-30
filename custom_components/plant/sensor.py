@@ -6,10 +6,14 @@ import inspect
 import logging
 import math
 import random
-from datetime import datetime, timedelta
+from collections.abc import Mapping
+from datetime import date, datetime, timedelta
+from typing import Any
 
 from homeassistant.components.integration.const import METHOD_TRAPEZOIDAL
 from homeassistant.components.integration.sensor import IntegrationSensor
+from homeassistant.components.recorder import get_instance
+from homeassistant.components.recorder.history import state_changes_during_period
 from homeassistant.components.sensor import (
     DOMAIN as SENSOR_DOMAIN,
     RestoreSensor,
@@ -26,24 +30,13 @@ from homeassistant.const import (
     ATTR_NAME,
     ATTR_UNIT_OF_MEASUREMENT,
     LIGHT_LUX,
-    PERCENTAGE,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
     UnitOfConductivity,
+    UnitOfRatio,
     UnitOfTemperature,
     UnitOfTime,
 )
-
-try:
-    # HA 2026.7+ deprecated CONCENTRATION_PARTS_PER_MILLION in favour of the
-    # UnitOfRatio enumerator (removed in HA Core 2027.8). Fall back to the old
-    # constant on HA < 2026.7, where UnitOfRatio does not exist yet.
-    from homeassistant.const import UnitOfRatio
-
-    _UNIT_PPM: str = UnitOfRatio.PARTS_PER_MILLION
-except ImportError:  # HA < 2026.7
-    from homeassistant.const import CONCENTRATION_PARTS_PER_MILLION as _UNIT_PPM
-
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, State, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -52,7 +45,7 @@ from homeassistant.helpers.entity import (
     EntityCategory,
     async_generate_entity_id,
 )
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.entity_registry import (
     EVENT_ENTITY_REGISTRY_UPDATED,
     EventEntityRegistryUpdatedData,
@@ -62,16 +55,18 @@ from homeassistant.helpers.event import (
     async_call_later,
     async_track_state_change_event,
 )
+from homeassistant.helpers.start import async_at_started
+from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import TemperatureConverter
 
 from . import SETUP_DUMMY_SENSORS
 from .const import (
     ATTR_CONDUCTIVITY,
     ATTR_DLI,
+    ATTR_EXTERNAL_SENSOR,
     ATTR_MOISTURE,
-    ATTR_PLANT,
-    ATTR_SENSORS,
     ATTR_VPD,
+    CARE_WATER,
     DATA_UPDATED,
     DEFAULT_LUX_TO_PPFD,
     DOMAIN,
@@ -93,6 +88,8 @@ from .const import (
     ICON_SOIL_TEMPERATURE,
     ICON_TEMPERATURE,
     ICON_VPD,
+    PPFD_SOURCE_UNIT_FACTORS,
+    PREDICTION_WINDOW,
     READING_CO2,
     READING_CONDUCTIVITY,
     READING_DLI,
@@ -112,6 +109,7 @@ from .const import (
     TRANSLATION_KEY_HUMIDITY,
     TRANSLATION_KEY_ILLUMINANCE,
     TRANSLATION_KEY_MOISTURE,
+    TRANSLATION_KEY_NEXT_WATERING,
     TRANSLATION_KEY_PPFD,
     TRANSLATION_KEY_SOIL_TEMPERATURE,
     TRANSLATION_KEY_TEMPERATURE,
@@ -122,27 +120,12 @@ from .const import (
     UNIT_TOTAL_LIGHT_INTEGRAL,
     UNIT_VPD,
 )
+from .prediction import Prediction, predict_dry_time
+from .summary import async_add_summary_sensors, is_summary_entry
 
 _LOGGER = logging.getLogger(__name__)
 
 
-def _init_accepts_hass(cls: type) -> bool:
-    """Return True if ``cls.__init__`` still accepts a ``hass`` argument.
-
-    HA 2026.8 (core PRs #177596 / #177597 / #177603 - "Do not set a device on
-    YAML integration / statistics / utility_meter entities") dropped the leading
-    ``hass`` argument from ``IntegrationSensor`` / ``StatisticsSensor`` /
-    ``UtilityMeterSensor.__init__`` and added an optional ``device``. We pass
-    ``hass`` only on HA < 2026.8; on newer cores the plant subclasses still
-    supply their own device through the ``device_info`` property, so the new
-    ``device`` argument is not needed.
-    """
-    return "hass" in inspect.signature(cls.__init__).parameters
-
-
-_INTEGRATION_SENSOR_ACCEPTS_HASS = _init_accepts_hass(IntegrationSensor)
-_UTILITY_METER_SENSOR_ACCEPTS_HASS = _init_accepts_hass(UtilityMeterSensor)
-_STATISTICS_SENSOR_ACCEPTS_HASS = _init_accepts_hass(StatisticsSensor)
 # HA 2026.11 made ``device_class`` a required keyword of IntegrationSensor.
 # None keeps the device class derived from the source sensor, as before.
 _INTEGRATION_SENSOR_TAKES_DEVICE_CLASS = (
@@ -151,11 +134,16 @@ _INTEGRATION_SENSOR_TAKES_DEVICE_CLASS = (
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> bool:
     """Set up Plant Sensors from a config entry."""
+    if is_summary_entry(entry):
+        async_add_summary_sensors(entry, async_add_entities)
+        return True
     _LOGGER.debug(entry.data)
-    plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+    plant = entry.runtime_data.plant
 
     if SETUP_DUMMY_SENSORS:
         sensor_entities = [
@@ -184,7 +172,7 @@ async def async_setup_entry(
         pcurst,
     ]
     async_add_entities(plant_sensors)
-    hass.data[DOMAIN][entry.entry_id][ATTR_SENSORS] = plant_sensors
+    entry.runtime_data.sensors = plant_sensors
     plant.add_sensors(
         temperature=pcurt,
         moisture=pcurm,
@@ -233,7 +221,24 @@ async def async_setup_entry(
     async_add_entities([pvpd])
     plant.add_vpd(vpd=pvpd)
 
+    if entry.data[FLOW_PLANT_INFO].get(FLOW_SENSOR_MOISTURE):
+        next_watering = PlantNextWatering(hass, entry, plant)
+        async_add_entities([next_watering])
+        plant.next_watering = next_watering
+    else:
+        _remove_next_watering(hass, entry)
+
     return True
+
+
+def _remove_next_watering(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Drop the next-watering entity left over from a removed moisture sensor."""
+    registry = er_async_get(hass)
+    entity_id = registry.async_get_entity_id(
+        SENSOR_DOMAIN, DOMAIN, f"{entry.entry_id}-next-watering"
+    )
+    if entity_id is not None:
+        registry.async_remove(entity_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -273,6 +278,8 @@ class PlantCurrentStatus(RestoreSensor):
         self.hass = hass
         self._config = config
         self._default_state = None
+        # The unit a source without one is read in
+        self._default_unit = self._attr_native_unit_of_measurement
         self._plant = plantdevice
         # entity_id -> unsubscribe for the state listeners this sensor holds
         self._tracker: dict[str, CALLBACK_TYPE] = {}
@@ -318,7 +325,7 @@ class PlantCurrentStatus(RestoreSensor):
     def extra_state_attributes(self) -> dict:
         if self._external_sensor:
             return {
-                "external_sensor": self.external_sensor,
+                ATTR_EXTERNAL_SENSOR: self.external_sensor,
             }
         return {}
 
@@ -339,6 +346,10 @@ class PlantCurrentStatus(RestoreSensor):
 
         if new_sensor is None:
             self._attr_native_value = self._default_state
+            self._restored_value_active = False
+        elif new_sensor != old_sensor and self.hass is not None:
+            # Never write the old source's reading under the new source's name
+            self._take_source_reading()
             self._restored_value_active = False
 
         # Disabled entities have self.hass = None; use the plant's hass reference
@@ -366,6 +377,29 @@ class PlantCurrentStatus(RestoreSensor):
             and not hass.is_stopping
         ):
             self._plant.update_entity_disabled_state(self)
+
+    def _take_source_reading(self) -> None:
+        """Take the external sensor's reading and unit now, or the default without one."""
+        source_state = self.hass.states.get(self.external_sensor)
+        if source_state is None or source_state.state in (
+            STATE_UNKNOWN,
+            STATE_UNAVAILABLE,
+        ):
+            self._attr_native_value = self._default_state
+            return
+        try:
+            value = float(source_state.state)
+        except ValueError:
+            self._attr_native_value = self._default_state
+            return
+        self._attr_native_value = value
+        self._take_source_unit(source_state.attributes)
+
+    def _take_source_unit(self, attributes: Mapping[str, Any]) -> None:
+        """Use the source's unit; a source without one reads in the meter's own unit."""
+        self._attr_native_unit_of_measurement = attributes.get(
+            ATTR_UNIT_OF_MEASUREMENT, self._default_unit
+        )
 
     def _update_config_entry(
         self, new_sensor: str | None, hass: HomeAssistant | None = None
@@ -421,6 +455,21 @@ class PlantCurrentStatus(RestoreSensor):
             unsub()
         self._tracker.clear()
 
+    def _restore_external_sensor(self, state: State) -> None:
+        """Take the source from the saved state, for meters without a config key."""
+        if ATTR_EXTERNAL_SENSOR in state.attributes:
+            _LOGGER.debug(
+                "Restoring %s external sensor from state: %s",
+                self.entity_id,
+                state.attributes[ATTR_EXTERNAL_SENSOR],
+            )
+            self.replace_external_sensor(state.attributes[ATTR_EXTERNAL_SENSOR])
+        else:
+            _LOGGER.debug(
+                "No external_sensor in restored state for %s",
+                self.entity_id,
+            )
+
     async def async_added_to_hass(self) -> None:
         """Handle entity which will be added."""
         await super().async_added_to_hass()
@@ -448,18 +497,10 @@ class PlantCurrentStatus(RestoreSensor):
                     ATTR_UNIT_OF_MEASUREMENT
                 ]
 
-            if "external_sensor" in state.attributes:
-                _LOGGER.debug(
-                    "Restoring %s external sensor from state: %s",
-                    self.entity_id,
-                    state.attributes["external_sensor"],
-                )
-                self.replace_external_sensor(state.attributes["external_sensor"])
-            else:
-                _LOGGER.debug(
-                    "No external_sensor in restored state for %s",
-                    self.entity_id,
-                )
+            # A meter with a config key takes its source from the config entry;
+            # a state saved before a replacement would bring the old one back
+            if self._config_key is None:
+                self._restore_external_sensor(state)
         else:
             _LOGGER.debug("No restore data for %s", self.entity_id)
         _LOGGER.debug(
@@ -639,10 +680,7 @@ class PlantCurrentStatus(RestoreSensor):
 
             self._restored_value_active = False
 
-            if ATTR_UNIT_OF_MEASUREMENT in external_state.attributes:
-                self._attr_native_unit_of_measurement = external_state.attributes[
-                    ATTR_UNIT_OF_MEASUREMENT
-                ]
+            self._take_source_unit(external_state.attributes)
             return
 
         if self._restored_value_active:
@@ -679,8 +717,8 @@ class PlantCurrentStatus(RestoreSensor):
 
         if entity_id == self.entity_id:
             current_attrs = self.hass.states.get(self.entity_id).attributes
-            if current_attrs.get("external_sensor") != self.external_sensor:
-                self.replace_external_sensor(current_attrs.get("external_sensor"))
+            if current_attrs.get(ATTR_EXTERNAL_SENSOR) != self.external_sensor:
+                self.replace_external_sensor(current_attrs.get(ATTR_EXTERNAL_SENSOR))
 
             if (
                 new_state is not None
@@ -720,10 +758,7 @@ class PlantCurrentStatus(RestoreSensor):
                 return
             self._restored_value_active = False
 
-            if ATTR_UNIT_OF_MEASUREMENT in new_state.attributes:
-                self._attr_native_unit_of_measurement = new_state.attributes[
-                    ATTR_UNIT_OF_MEASUREMENT
-                ]
+            self._take_source_unit(new_state.attributes)
 
             self.async_write_ha_state()
             return
@@ -749,7 +784,6 @@ class PlantCurrentStatus(RestoreSensor):
 class PlantCurrentIlluminance(PlantCurrentStatus):
     """Entity class for the current illuminance meter"""
 
-    _attr_device_class = SensorDeviceClass.ILLUMINANCE
     _attr_icon = ICON_ILLUMINANCE
     _attr_native_unit_of_measurement = LIGHT_LUX
     _attr_suggested_display_precision = 1
@@ -766,6 +800,14 @@ class PlantCurrentIlluminance(PlantCurrentStatus):
             FLOW_SENSOR_ILLUMINANCE
         )
         super().__init__(hass, config, plantdevice)
+
+    @property
+    def device_class(self) -> SensorDeviceClass | None:
+        """Illuminance for a lux reading, none for a source that reports PPFD."""
+        # HA accepts only lx for the illuminance device class
+        if self.native_unit_of_measurement == LIGHT_LUX:
+            return SensorDeviceClass.ILLUMINANCE
+        return None
 
 
 class PlantCurrentConductivity(PlantCurrentStatus):
@@ -797,7 +839,7 @@ class PlantCurrentMoisture(PlantCurrentStatus):
     # No official device class for moisture - use custom string for UI
     _attr_device_class = ATTR_MOISTURE
     _attr_icon = ICON_MOISTURE
-    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_unit_of_measurement = UnitOfRatio.PERCENTAGE
     _attr_suggested_display_precision = 1
     _attr_translation_key = TRANSLATION_KEY_MOISTURE
     _config_key = FLOW_SENSOR_MOISTURE
@@ -839,7 +881,7 @@ class PlantCurrentHumidity(PlantCurrentStatus):
 
     _attr_device_class = SensorDeviceClass.HUMIDITY
     _attr_icon = ICON_HUMIDITY
-    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_unit_of_measurement = UnitOfRatio.PERCENTAGE
     _attr_suggested_display_precision = 1
     _attr_translation_key = TRANSLATION_KEY_HUMIDITY
     _config_key = FLOW_SENSOR_HUMIDITY
@@ -859,7 +901,7 @@ class PlantCurrentCo2(PlantCurrentStatus):
 
     _attr_device_class = SensorDeviceClass.CO2
     _attr_icon = ICON_CO2
-    _attr_native_unit_of_measurement = _UNIT_PPM
+    _attr_native_unit_of_measurement = UnitOfRatio.PARTS_PER_MILLION
     _attr_suggested_display_precision = 0
     _attr_translation_key = TRANSLATION_KEY_CO2
     _config_key = FLOW_SENSOR_CO2
@@ -894,6 +936,206 @@ class PlantCurrentSoilTemperature(PlantCurrentStatus):
             FLOW_SENSOR_SOIL_TEMPERATURE
         )
         super().__init__(hass, config, plantdevice)
+
+
+def _moisture_history(
+    hass: HomeAssistant, entity_id: str, start: datetime, end: datetime
+) -> list[tuple[datetime, float]]:
+    """Numeric states of `entity_id` as (time, value); runs in the recorder's executor."""
+    # Without the start-state row the first reading is a real one, not `start`
+    states = state_changes_during_period(
+        hass,
+        start,
+        end,
+        entity_id,
+        no_attributes=True,
+        include_start_time_state=False,
+    )
+    readings = []
+    for state in states.get(entity_id, []):
+        try:
+            value = float(state.state)
+        except ValueError:
+            continue
+        if math.isfinite(value):
+            readings.append((state.last_updated, value))
+    return readings
+
+
+class PlantNextWatering(SensorEntity):
+    """When the soil is predicted to reach its minimum moisture."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_translation_key = TRANSLATION_KEY_NEXT_WATERING
+
+    def __init__(
+        self, hass: HomeAssistant, config: ConfigEntry, plantdevice: Entity
+    ) -> None:
+        """Initialize the sensor."""
+        self.hass = hass
+        self._plant = plantdevice
+        self._attr_unique_id = f"{config.entry_id}-next-watering"
+        self._prediction: Prediction | None = None
+        self._last_computed: datetime | None = None
+        # A watering detected but not yet reported on the event entity
+        self._watered_at: datetime | None = None
+        self._computing = False
+        self._generation = 0
+
+    @property
+    def native_value(self) -> datetime | None:
+        """The predicted dry time."""
+        if self._prediction is None:
+            return None
+        return self._prediction.dry_time
+
+    @property
+    def confident_dry_day(self) -> date | None:
+        """The local day the soil is predicted to dry, when the forecast is sure."""
+        if self._prediction is None or not self._prediction.confident:
+            return None
+        return dt_util.as_local(self._prediction.dry_time).date()
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int | float | bool]:
+        """How sure the forecast is, so a missing item can be explained."""
+        if self._prediction is None:
+            return {}
+        return {
+            "readings": self._prediction.readings,
+            "fit_error": round(self._prediction.fit_error, 2),
+            "margin_hours": round(self._prediction.margin_hours, 1),
+            "confident": self._prediction.confident,
+        }
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Device info for devices"""
+        return DeviceInfo(
+            identifiers={(DOMAIN, self._plant.unique_id)},
+            name=self._plant.name,
+        )
+
+    async def async_added_to_hass(self) -> None:
+        """Compute once at startup, then at most hourly when the moisture changes."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_track_state_change_event(
+                self.hass,
+                [self._plant.sensor_moisture.entity_id],
+                self._moisture_changed,
+            )
+        )
+        self.async_on_remove(async_at_started(self.hass, self._started))
+
+    @callback
+    def _started(self, hass: HomeAssistant) -> None:
+        self.hass.async_create_task(self._async_recompute())
+
+    @callback
+    def _moisture_changed(self, event: Event) -> None:
+        if self._recompute_is_due():
+            self.hass.async_create_task(self._async_recompute())
+
+    @callback
+    def async_watered(self) -> None:
+        """Drop the prediction; right after a watering there is no dry-down yet."""
+        if not self.enabled:
+            # Disabled in the registry: there is no state to write
+            return
+        self._generation += 1
+        self._prediction = None
+        self._last_computed = dt_util.utcnow()
+        self._watered_at = self._last_computed
+        self.async_write_ha_state()
+
+    def _recompute_is_due(self) -> bool:
+        if self._last_computed is None:
+            return True
+        return dt_util.utcnow() - self._last_computed >= timedelta(hours=1)
+
+    async def _async_recompute(self) -> None:
+        if self._computing:
+            return
+        self._computing = True
+        generation = self._generation
+        try:
+            prediction = await self._async_predict()
+            if generation != self._generation:
+                # A watering arrived while computing; the result is from before it
+                return
+            self._prediction = prediction
+            self._last_computed = dt_util.utcnow()
+            self.async_write_ha_state()
+            if prediction is not None:
+                await self._async_add_item_when_due_soon(prediction)
+        finally:
+            self._computing = False
+
+    async def _async_add_item_when_due_soon(self, prediction: Prediction) -> None:
+        """Put the watering on the list once it is confidently within the lead days."""
+        care_tasks = self._plant.care_tasks
+        lead_days = self._plant.care_settings.water_lead_days
+        if care_tasks is None or lead_days == 0 or not prediction.confident:
+            return
+        if prediction.dry_time > dt_util.utcnow() + timedelta(days=lead_days):
+            return
+        await care_tasks.async_water_predicted(
+            due=dt_util.as_local(prediction.dry_time).date(),
+            since=prediction.since,
+        )
+
+    async def async_care_tasks_started(self) -> None:
+        """Offer the forecast computed before the care tasks were up."""
+        if self._prediction is not None:
+            await self._async_add_item_when_due_soon(self._prediction)
+
+    async def _async_predict(self) -> Prediction | None:
+        minimum = self._minimum_moisture()
+        if minimum is None:
+            return None
+        if "recorder" not in self.hass.config.components:
+            _LOGGER.debug("No recorder, cannot predict watering for %s", self.entity_id)
+            return None
+        # The source's own history: the plant meter's mixes in a replaced sensor
+        source = self._plant.sensor_moisture.external_sensor
+        if source is None:
+            return None
+        now = dt_util.utcnow()
+        start = now - PREDICTION_WINDOW
+        # Readings from before the last watering are not this dry-down
+        last_watered = self._plant.care_events[CARE_WATER].last_reported
+        for watered_at in (self._watered_at, last_watered):
+            if watered_at is not None:
+                start = max(start, watered_at)
+        readings = await get_instance(self.hass).async_add_executor_job(
+            _moisture_history,
+            self.hass,
+            source,
+            start,
+            now,
+        )
+        return predict_dry_time(readings, minimum, now)
+
+    def _minimum_moisture(self) -> float | None:
+        if self._plant.min_moisture is None:
+            return None
+        state = self.hass.states.get(self._plant.min_moisture.entity_id)
+        if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+            return None
+        return float(state.state)
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Take entity_id changes in place (HA 2026.11+).
+
+        A rename of a plant entity reloads the plant, which resubscribes
+        this sensor under the new entity_ids (see async_setup_entry).
+        """
+        if (parent := getattr(super(), "async_entity_id_changed", None)) is not None:
+            parent(old_entity_id)
 
 
 class PlantCurrentVpd(RestoreSensor):
@@ -1097,7 +1339,7 @@ class PlantCurrentVpd(RestoreSensor):
 
 
 class PlantCurrentPpfd(PlantCurrentStatus):
-    """Entity reporting current PPFD calculated from LX or passed through from PPFD source."""
+    """Entity reporting current PPFD, converted from lux or from a PPFD source."""
 
     _attr_device_class = None
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -1116,6 +1358,7 @@ class PlantCurrentPpfd(PlantCurrentStatus):
         self._plant = plantdevice
         self._external_sensor = self._plant.sensor_illuminance.entity_id
         self._source_is_ppfd = False  # Track if source already provides PPFD
+        self._unknown_unit_logged: str | None = None
         super().__init__(hass, config, plantdevice)
         self._follow_unit = False
         ent_reg = er_async_get(hass)
@@ -1130,8 +1373,7 @@ class PlantCurrentPpfd(PlantCurrentStatus):
         """Check if the external sensor provides PPFD directly (not lux).
 
         FYTA sensors and similar devices report light in PPFD (μmol/s⋅m²)
-        instead of lux. When the source already provides PPFD, we should
-        pass through the value unchanged instead of converting from lux.
+        instead of lux; such a reading is converted by its unit, not from lux.
         """
         if not self.external_sensor:
             return False
@@ -1146,7 +1388,7 @@ class PlantCurrentPpfd(PlantCurrentStatus):
 
     def ppfd(self, value: float | int | str | None) -> float | None:
         """
-        Returns PPFD value - either passed through or converted from lux.
+        Returns PPFD in mol/s⋅m², converted from lux or from the source's PPFD unit.
 
         See https://community.home-assistant.io/t/light-accumulation-for-xiaomi-flower-sensor/111180/3
         https://www.apogeeinstruments.com/conversion-ppfd-to-lux/
@@ -1168,10 +1410,8 @@ class PlantCurrentPpfd(PlantCurrentStatus):
             )
             return None
 
-        # Check if source already provides PPFD
         if self._source_is_ppfd:
-            # Pass through unchanged - source already provides PPFD
-            return numeric_value
+            return self._ppfd_from_source(numeric_value)
 
         # Convert from lux to PPFD (existing logic)
         # Use plant's configurable conversion factor, fallback to default
@@ -1189,6 +1429,24 @@ class PlantCurrentPpfd(PlantCurrentStatus):
                     DEFAULT_LUX_TO_PPFD,
                 )
         return numeric_value * lux_to_ppfd / 1000000
+
+    def _ppfd_from_source(self, value: float) -> float | None:
+        """Convert a PPFD source reading to mol/s⋅m² by the source's unit."""
+        source_state = self.hass.states.get(self.external_sensor)
+        unit = source_state.attributes[ATTR_UNIT_OF_MEASUREMENT]
+        # U+00B5 (micro sign) and U+03BC (Greek mu) look the same
+        factor = PPFD_SOURCE_UNIT_FACTORS.get(unit.replace("\u00b5", "\u03bc"))
+        if factor is None:
+            if self._unknown_unit_logged != unit:
+                self._unknown_unit_logged = unit
+                _LOGGER.error(
+                    "Unknown PPFD unit '%s' on %s; expected one of %s",
+                    unit,
+                    self.external_sensor,
+                    ", ".join(PPFD_SOURCE_UNIT_FACTORS),
+                )
+            return None
+        return value * factor
 
     async def async_update(self) -> None:
         """Run on every update to allow for changes from the GUI and service call"""
@@ -1353,8 +1611,6 @@ class PlantTotalLightIntegral(IntegrationSensor):
             "unit_time": UnitOfTime.SECONDS,
             "max_sub_interval": None,
         }
-        if _INTEGRATION_SENSOR_ACCEPTS_HASS:
-            integration_kwargs["hass"] = hass
         if _INTEGRATION_SENSOR_TAKES_DEVICE_CLASS:
             integration_kwargs["device_class"] = None
         super().__init__(**integration_kwargs)
@@ -1425,8 +1681,6 @@ class PlantDailyLightIntegral(UtilityMeterSensor):
             "suggested_entity_id": None,
             "periodically_resetting": True,
         }
-        if _UTILITY_METER_SENSOR_ACCEPTS_HASS:
-            utility_meter_kwargs["hass"] = hass
         super().__init__(**utility_meter_kwargs)
         ent_reg = er_async_get(hass)
         if ent_reg.async_get_entity_id(SENSOR_DOMAIN, DOMAIN, f"{config.entry_id}-dli"):
@@ -1494,8 +1748,6 @@ class PlantDailyLightIntegral24h(StatisticsSensor):
             "precision": 2,
             "percentile": 50,  # Not used for "change" characteristic
         }
-        if _STATISTICS_SENSOR_ACCEPTS_HASS:
-            statistics_kwargs["hass"] = hass
         super().__init__(**statistics_kwargs)
         ent_reg = er_async_get(hass)
         if ent_reg.async_get_entity_id(
@@ -1638,7 +1890,7 @@ class PlantDummyMoisture(PlantDummyStatus):
         )
         self._attr_unique_id = f"{config.entry_id}-dummy-moisture"
         self._attr_icon = ICON_MOISTURE
-        self._attr_native_unit_of_measurement = PERCENTAGE
+        self._attr_native_unit_of_measurement = UnitOfRatio.PERCENTAGE
         self._attr_native_value = random.randint(10, 70)
 
         super().__init__(hass, config, plantdevice)
@@ -1687,7 +1939,7 @@ class PlantDummyHumidity(PlantDummyStatus):
         )
         self._attr_unique_id = f"{config.entry_id}-dummy-humidity"
         self._attr_icon = ICON_HUMIDITY
-        self._attr_native_unit_of_measurement = PERCENTAGE
+        self._attr_native_unit_of_measurement = UnitOfRatio.PERCENTAGE
         super().__init__(hass, config, plantdevice)
         self._attr_native_value = random.randint(25, 90)
 

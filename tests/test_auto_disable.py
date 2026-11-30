@@ -6,7 +6,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.plant.const import (
-    ATTR_PLANT,
     DOMAIN,
     FLOW_PLANT_INFO,
     FLOW_SENSOR_MOISTURE,
@@ -31,7 +30,7 @@ class TestAutoDisableOnSetup:
     ) -> None:
         """All meter sensors and thresholds should be disabled when no external sensors configured."""
         ent_reg = er.async_get(hass)
-        plant = hass.data[DOMAIN][init_integration_no_sensors.entry_id][ATTR_PLANT]
+        plant = init_integration_no_sensors.runtime_data.plant
 
         # Check all meter sensors are disabled
         for meter in plant.meter_entities:
@@ -66,7 +65,7 @@ class TestAutoDisableOnSetup:
     ) -> None:
         """No entities should be integration-disabled when all external sensors configured."""
         ent_reg = er.async_get(hass)
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         for meter in plant.meter_entities:
             entry = ent_reg.async_get(meter.entity_id)
@@ -93,7 +92,7 @@ class TestAutoDisableOnReplaceSensor:
     ) -> None:
         """Adding an external sensor via service should re-enable the related entities."""
         ent_reg = er.async_get(hass)
-        plant = hass.data[DOMAIN][init_integration_no_sensors.entry_id][ATTR_PLANT]
+        plant = init_integration_no_sensors.runtime_data.plant
         meter_entity = plant.sensor_temperature.entity_id
 
         # Verify initially disabled
@@ -135,7 +134,7 @@ class TestAutoDisableOnReplaceSensor:
     ) -> None:
         """Removing an external sensor should disable the related entities."""
         ent_reg = er.async_get(hass)
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         meter_entity = plant.sensor_temperature.entity_id
 
         # Verify initially enabled
@@ -169,7 +168,7 @@ class TestAutoDisableOnReplaceSensor:
     ) -> None:
         """Removing illuminance sensor should disable DLI, PPFD, integral, etc."""
         ent_reg = er.async_get(hass)
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         meter_entity = plant.sensor_illuminance.entity_id
 
         # Remove illuminance sensor
@@ -209,7 +208,7 @@ class TestAutoDisableOnReplaceSensor:
     ) -> None:
         """Service call on a disabled meter should re-enable it and update config."""
         ent_reg = er.async_get(hass)
-        plant = hass.data[DOMAIN][init_integration_no_sensors.entry_id][ATTR_PLANT]
+        plant = init_integration_no_sensors.runtime_data.plant
         meter_entity = plant.sensor_moisture.entity_id
 
         # Verify initially disabled
@@ -281,7 +280,7 @@ class TestAutoDisablePartialSensors:
         await hass.async_block_till_done()
 
         ent_reg = er.async_get(hass)
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
 
         # Temperature and moisture should be enabled
         for entity in [

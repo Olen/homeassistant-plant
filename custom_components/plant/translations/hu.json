@@ -17,6 +17,12 @@
       "humidity": {
         "name": "Páratartalom"
       },
+      "co2": {
+        "name": "CO2"
+      },
+      "soil_temperature": {
+        "name": "Talajhőmérséklet"
+      },
       "ppfd": {
         "name": "PPFD"
       },
@@ -26,17 +32,31 @@
       "dli": {
         "name": "Napi fényintegrál"
       },
+      "dli_24h": {
+        "name": "DLI (24 órás gördülő)"
+      },
       "vpd": {
         "name": "Gőznyomáshiány"
       },
-      "co2": {
-        "name": "CO2"
+      "next_watering": {
+        "name": "Következő öntözés"
       },
-      "soil_temperature": {
-        "name": "Talajhőmérséklet"
+      "plants_needing_attention": {
+        "name": "Figyelmet igénylő növények",
+        "state_attributes": {
+          "plants": {
+            "name": "Növények"
+          }
+        }
       },
-      "dli_24h": {
-        "name": "DLI (24 órás gördülő)"
+      "tasks_needing_attention": {
+        "name": "Esedékes feladatok"
+      },
+      "overdue_tasks": {
+        "name": "Lejárt feladatok"
+      },
+      "plants_with_problem": {
+        "name": "Problémás növények"
       }
     },
     "number": {
@@ -76,12 +96,6 @@
       "min_humidity": {
         "name": "Min. páratartalom"
       },
-      "max_vpd": {
-        "name": "Max. VPD"
-      },
-      "min_vpd": {
-        "name": "Min. VPD"
-      },
       "max_co2": {
         "name": "Max. CO2"
       },
@@ -93,6 +107,12 @@
       },
       "min_soil_temperature": {
         "name": "Min. talajhőmérséklet"
+      },
+      "max_vpd": {
+        "name": "Max. VPD"
+      },
+      "min_vpd": {
+        "name": "Min. VPD"
       },
       "lux_to_ppfd": {
         "name": "Lux-PPFD átalakítási tényező"
@@ -137,6 +157,9 @@
         },
         "vpd_status": {
           "name": "VPD állapota"
+        },
+        "care_todo_list": {
+          "name": "Gondozási teendőlista"
         },
         "care_watering": {
           "name": "Öntözés"
@@ -220,6 +243,9 @@
           "entity_picture": "Kép URL"
         }
       }
+    },
+    "abort": {
+      "already_configured": "A növényösszesítő már be van állítva."
     }
   },
   "options": {
@@ -920,6 +946,11 @@
     "missing_flower_card": {
       "title": "Egy vezérlőpult-erőforrás eltávolított Flower card-ra mutat",
       "description": "A vezérlőpult-erőforrások között még szerepel egy Flower card, amelynek a fájlja már nem létezik: {urls}\n\nEz a bejegyzés már nem számít telepített kártyának, ezért nem akadályozza, hogy a Plant Monitor betöltse a sajátját. Törölje a megmaradt erőforrást a Beállítások → Vezérlőpultok → Erőforrások alatt, vagy a YAML-konfiguráció `lovelace` erőforrásai közül, hogy a böngésző ne kérje tovább a hiányzó fájlt."
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "Növényösszesítő"
     }
   }
 }

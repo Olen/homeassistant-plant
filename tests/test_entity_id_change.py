@@ -15,7 +15,6 @@ from homeassistant.helpers import entity as entity_helper
 from homeassistant.helpers.entity import Entity
 
 import custom_components.plant as plant_package
-from custom_components.plant.const import ATTR_PLANT, DOMAIN
 from custom_components.plant.number import PlantMinMax
 
 from .common import set_sensor_state
@@ -30,11 +29,7 @@ def _plant_entity_classes() -> set[type[Entity]]:
     for info in pkgutil.iter_modules(
         plant_package.__path__, plant_package.__name__ + "."
     ):
-        try:
-            modules.append(importlib.import_module(info.name))
-        except ImportError:
-            # trigger_impl / condition_impl need HA 2026.7+ and hold no entities
-            continue
+        modules.append(importlib.import_module(info.name))
     return {
         cls
         for module in modules
@@ -55,7 +50,7 @@ async def test_entity_id_changed_runs_on_every_plant_entity(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
     """Plant's hooks work on HA versions whose Entity does not define one."""
-    plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+    plant = init_integration.runtime_data.plant
     entities = [plant] + [
         entity
         for entity in vars(plant).values()
@@ -90,10 +85,10 @@ async def test_reloaded_threshold_leaves_no_listeners_behind(
         mock_config_entry.add_to_hass(hass)
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
-        old = hass.data[DOMAIN][mock_config_entry.entry_id][ATTR_PLANT].max_moisture
+        old = mock_config_entry.runtime_data.plant.max_moisture
         await hass.config_entries.async_reload(mock_config_entry.entry_id)
         await hass.async_block_till_done()
-        new = hass.data[DOMAIN][mock_config_entry.entry_id][ATTR_PLANT].max_moisture
+        new = mock_config_entry.runtime_data.plant.max_moisture
         calls.clear()
         hass.states.async_set(new.entity_id, "77", {"unit_of_measurement": "%"})
         await hass.async_block_till_done()
@@ -127,7 +122,7 @@ async def test_entity_id_changed_moves_threshold_listener(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
     """After the hook, edits arrive under the new entity_id only."""
-    threshold = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT].max_moisture
+    threshold = init_integration.runtime_data.plant.max_moisture
     attributes = dict(hass.states.get(threshold.entity_id).attributes)
 
     with _renamed_in_place(hass, threshold) as old_id:
@@ -143,7 +138,7 @@ async def test_entity_id_changed_keeps_ppfd_on_old_state_removal(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
     """The old id's state removal, if it arrives after the hook, is ignored."""
-    plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+    plant = init_integration.runtime_data.plant
     ppfd = plant.ppfd
     await set_sensor_state(hass, plant.sensor_illuminance.external_sensor, "1000")
     assert ppfd.native_value is not None
