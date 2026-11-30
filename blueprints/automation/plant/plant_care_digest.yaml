@@ -1,0 +1,248 @@
+blueprint:
+  name: Plant care digest
+  description: >-
+    Send one notification at the times you choose, listing the care tasks
+    that are due, for example "Water Aloe, Fertilize Monstera, Fill
+    reservoir". Nothing is sent when nothing is due.
+
+
+    The tasks come from the to-do list your plants keep their care tasks in
+    (the plant's Configure → Care tasks). Other items in the list are left out.
+
+
+    On phones with the Home Assistant app the notification has two buttons:
+    Done ticks the listed tasks off, Snooze moves them to tomorrow.
+  domain: automation
+  source_url: https://github.com/Olen/homeassistant-plant/blob/main/blueprints/automation/plant/plant_care_digest.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    todo_list:
+      name: Care task list
+      description: The to-do list the plants keep their care tasks in.
+      selector:
+        entity:
+          filter:
+            - domain: todo
+    times:
+      name: Times of day
+      description: >-
+        When to check for due tasks. Pick one or more, or type a time such as
+        07:30.
+      default:
+        - "09:00"
+      selector:
+        select:
+          multiple: true
+          custom_value: true
+          options:
+            - "06:00"
+            - "07:00"
+            - "08:00"
+            - "09:00"
+            - "10:00"
+            - "11:00"
+            - "12:00"
+            - "13:00"
+            - "14:00"
+            - "15:00"
+            - "16:00"
+            - "17:00"
+            - "18:00"
+            - "19:00"
+            - "20:00"
+            - "21:00"
+            - "22:00"
+    horizon_days:
+      name: Days ahead
+      description: >-
+        Also list tasks due within this many days. 0 lists only tasks due
+        today or overdue.
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 14
+          unit_of_measurement: days
+    exclude_label:
+      name: Leave out plants with this label
+      description: A label on the plant or on its device. Optional.
+      default: ""
+      selector:
+        label: {}
+    phones:
+      name: Phones
+      description: >-
+        Phones with the Home Assistant app. They get the Done and Snooze
+        buttons.
+      default: []
+      selector:
+        device:
+          multiple: true
+          filter:
+            - integration: mobile_app
+    notify_entities:
+      name: Other notification targets
+      description: >-
+        Notification entities, such as a Telegram chat or persistent
+        notifications. They get the message without buttons.
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: notify
+    tap_path:
+      name: Open when tapped
+      description: The dashboard path the phone opens when you tap the notification.
+      default: /todo
+      selector:
+        text: {}
+    texts:
+      name: Texts
+      collapsed: true
+      input:
+        title:
+          name: Title
+          default: Plants need care
+          selector:
+            text: {}
+        done_title:
+          name: Done button
+          default: Done
+          selector:
+            text: {}
+        snooze_title:
+          name: Snooze button
+          default: Snooze 1 day
+          selector:
+            text: {}
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: time
+    at: !input times
+    id: digest
+  - trigger: event
+    event_type: mobile_app_notification_action
+    id: button
+
+variables:
+  todo_list: !input todo_list
+  horizon_days: !input horizon_days
+  exclude_label: !input exclude_label
+  phones: !input phones
+  notify_entities: !input notify_entities
+  tap_path: !input tap_path
+  title: !input title
+  done_title: !input done_title
+  snooze_title: !input snooze_title
+  done_action: PLANT_CARE_DONE
+  snooze_action: PLANT_CARE_SNOOZE
+
+conditions:
+  - or:
+      - condition: trigger
+        id: digest
+      # Every notification button in the house fires this event; keep our own
+      - "{{ trigger.event.data.get('action', '').split(':')[0] in [done_action, snooze_action] }}"
+
+actions:
+  - action: todo.get_items
+    target:
+      entity_id: "{{ todo_list }}"
+    data:
+      status: needs_action
+    response_variable: open_items
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: digest
+        sequence:
+          - variables:
+              last_day: "{{ (now().date() + timedelta(days=horizon_days | int)) | string }}"
+              # Items with a "plant.<id> · ..." line in the description, unless
+              # every plant they belong to is left out
+              due_items: >-
+                {% set ns = namespace(items=[], counts=false) %}
+                {% for item in open_items[todo_list]['items'] %}
+                  {# A due time starts with its date #}
+                  {% if item.due is defined and item.due[:10] <= last_day %}
+                    {% set ns.counts = false %}
+                    {% for line in (item.description or '').splitlines() %}
+                      {% set plant, separator, task = line.strip().partition(' · ') %}
+                      {% set excluded = exclude_label != ''
+                         and (exclude_label in labels(plant)
+                              or exclude_label in labels(device_id(plant) or '')) %}
+                      {% if separator and plant.startswith('plant.') and not excluded %}
+                        {% set ns.counts = true %}
+                      {% endif %}
+                    {% endfor %}
+                    {% if ns.counts %}
+                      {% set ns.items = ns.items + [{'uid': item.uid, 'summary': item.summary}] %}
+                    {% endif %}
+                  {% endif %}
+                {% endfor %}
+                {{ ns.items }}
+          - condition: "{{ due_items | count > 0 }}"
+          - variables:
+              message: "{{ due_items | map(attribute='summary') | join(', ') }}"
+              uids: "{{ due_items | map(attribute='uid') | join(',') }}"
+          - repeat:
+              for_each: "{{ phones }}"
+              sequence:
+                # The app's notify action is named after the device name the app registered
+                - action: "notify.{{ ('mobile_app_' ~ device_attr(repeat.item, 'name')) | slugify }}"
+                  data:
+                    title: "{{ title }}"
+                    message: "{{ message }}"
+                    data:
+                      tag: plant-care-digest
+                      url: "{{ tap_path }}"
+                      clickAction: "{{ tap_path }}"
+                      actions:
+                        - action: "{{ done_action }}:{{ uids }}"
+                          title: "{{ done_title }}"
+                        - action: "{{ snooze_action }}:{{ uids }}"
+                          title: "{{ snooze_title }}"
+          - if:
+              - "{{ notify_entities | count > 0 }}"
+            then:
+              - action: notify.send_message
+                target:
+                  entity_id: "{{ notify_entities }}"
+                data:
+                  title: "{{ title }}"
+                  message: "{{ message }}"
+      - conditions:
+          - condition: trigger
+            id: button
+        sequence:
+          - variables:
+              command: "{{ trigger.event.data.action.split(':')[0] }}"
+              tapped_uids: "{{ trigger.event.data.action.split(':', 1)[1].split(',') }}"
+              tomorrow: "{{ (now().date() + timedelta(days=1)) | string }}"
+          # Only tasks still open in this list: the button may be old, or meant for another list
+          - repeat:
+              for_each: >-
+                {{ open_items[todo_list]['items'] | map(attribute='uid')
+                   | select('in', tapped_uids) | list }}
+              sequence:
+                - if:
+                    - "{{ command == done_action }}"
+                  then:
+                    - action: todo.update_item
+                      target:
+                        entity_id: "{{ todo_list }}"
+                      data:
+                        item: "{{ repeat.item }}"
+                        status: completed
+                  else:
+                    - action: todo.update_item
+                      target:
+                        entity_id: "{{ todo_list }}"
+                      data:
+                        item: "{{ repeat.item }}"
+                        due_date: "{{ tomorrow }}"

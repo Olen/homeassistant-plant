@@ -17,7 +17,6 @@ from homeassistant.helpers.entity_registry import EVENT_ENTITY_REGISTRY_UPDATED
 from homeassistant.util import dt as dt_util
 
 from custom_components.plant.const import (
-    ATTR_PLANT,
     DATA_UPDATED,
     DEFAULT_LUX_TO_PPFD,
     DOMAIN,
@@ -29,7 +28,7 @@ from custom_components.plant.const import (
 from custom_components.plant.sensor import PlantCurrentStatus, PlantCurrentVpd
 
 from .common import set_sensor_state
-from .conftest import device_info_field
+from .conftest import create_plant_config_data, device_info_field
 from .ha_common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -62,7 +61,7 @@ class TestPlantCurrentSensors:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test temperature sensor entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_temperature
 
         assert sensor is not None
@@ -75,7 +74,7 @@ class TestPlantCurrentSensors:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test moisture sensor entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_moisture
 
         assert sensor is not None
@@ -88,7 +87,7 @@ class TestPlantCurrentSensors:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test conductivity sensor entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_conductivity
 
         assert sensor is not None
@@ -100,7 +99,7 @@ class TestPlantCurrentSensors:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test illuminance sensor entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_illuminance
 
         assert sensor is not None
@@ -113,7 +112,7 @@ class TestPlantCurrentSensors:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test humidity sensor entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_humidity
 
         assert sensor is not None
@@ -126,7 +125,7 @@ class TestPlantCurrentSensors:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test CO2 sensor entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_co2
 
         assert sensor is not None
@@ -139,7 +138,7 @@ class TestPlantCurrentSensors:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test soil temperature sensor entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_soil_temperature
 
         assert sensor is not None
@@ -152,7 +151,7 @@ class TestPlantCurrentSensors:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that plant sensor tracks external sensor state."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_temperature
 
         # Set external sensor value
@@ -174,7 +173,7 @@ class TestPlantCurrentSensors:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test sensor handles unavailable external sensor."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_temperature
 
         # Set external sensor to unavailable
@@ -193,7 +192,7 @@ class TestPlantCurrentSensors:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test sensor handles unknown external sensor state."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_temperature
 
         # Set external sensor to unknown
@@ -211,7 +210,7 @@ class TestPlantCurrentSensors:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test sensor extra state attributes include external sensor."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_temperature
 
         attrs = sensor.extra_state_attributes
@@ -225,7 +224,7 @@ class TestPlantCurrentSensors:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test replacing the external sensor."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_temperature
 
         # Create a new sensor
@@ -247,7 +246,7 @@ class TestPlantCurrentSensors:
         init_integration: MockConfigEntry,
     ) -> None:
         """After a replace, only the new sensor updates the reading (#551)."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         meter = plant.sensor_moisture
         old_sensor = meter.external_sensor
         await set_sensor_state(hass, "sensor.new_moisture", "55")
@@ -283,13 +282,13 @@ class TestPlantCurrentSensors:
             mock_config_entry.add_to_hass(hass)
             await hass.config_entries.async_setup(mock_config_entry.entry_id)
             await hass.async_block_till_done()
-            plant = hass.data[DOMAIN][mock_config_entry.entry_id][ATTR_PLANT]
+            plant = mock_config_entry.runtime_data.plant
             old_meter = plant.sensor_moisture
             source = old_meter.external_sensor
 
             await hass.config_entries.async_reload(mock_config_entry.entry_id)
             await hass.async_block_till_done()
-            plant = hass.data[DOMAIN][mock_config_entry.entry_id][ATTR_PLANT]
+            plant = mock_config_entry.runtime_data.plant
             new_meter = plant.sensor_moisture
             assert new_meter is not old_meter
 
@@ -311,7 +310,7 @@ class TestPlantCurrentSensors:
         init_integration: MockConfigEntry,
     ) -> None:
         """Replacing A with B and back again makes A the only source again."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         meter = plant.sensor_moisture
         original = meter.external_sensor
         await set_sensor_state(hass, "sensor.new_moisture", "55")
@@ -329,7 +328,7 @@ class TestPlantCurrentSensors:
         init_integration_no_sensors: MockConfigEntry,
     ) -> None:
         """Test sensor behavior when no external sensor is configured."""
-        plant = hass.data[DOMAIN][init_integration_no_sensors.entry_id][ATTR_PLANT]
+        plant = init_integration_no_sensors.runtime_data.plant
         sensor = plant.sensor_temperature
 
         await sensor.async_update()
@@ -344,7 +343,7 @@ class TestPlantCurrentSensors:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test sensor handles non-numeric external sensor state."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_temperature
 
         # Set external sensor to non-numeric value
@@ -367,7 +366,7 @@ class TestPlantCurrentSensors:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test sensor handles missing external sensor entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_temperature
 
         # Replace with a sensor that doesn't exist
@@ -445,7 +444,7 @@ class TestSensorRestoreState:
             source_state=STATE_UNAVAILABLE,
         )
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
         sensor = plant.sensor_temperature
 
         assert sensor.native_value == 21.5
@@ -468,7 +467,7 @@ class TestSensorRestoreState:
             source_state=STATE_UNAVAILABLE,
         )
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
         sensor = plant.sensor_temperature
 
         # Within the grace window, the restored value is held.
@@ -501,7 +500,7 @@ class TestSensorRestoreState:
             source_state="25.5",
         )
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
         sensor = plant.sensor_temperature
 
         assert sensor.native_value == 25.5
@@ -525,7 +524,7 @@ class TestSensorRestoreState:
             source_state="25.5",
         )
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
         sensor = plant.sensor_temperature
 
         assert sensor.native_value == 25.5
@@ -549,7 +548,7 @@ class TestSensorRestoreState:
         init_integration: MockConfigEntry,
     ) -> None:
         """Non-numeric source values must not be stored as literal strings."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_temperature
 
         hass.states.async_set(
@@ -594,7 +593,7 @@ class TestSensorRestoreState:
         await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
 
         assert plant.vpd.native_value == 0.72
 
@@ -658,7 +657,7 @@ class TestSensorRestoreState:
         await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
 
         # Restored value is kept while the illuminance source is unavailable
         # during the startup restore window (not wiped to None).
@@ -749,7 +748,7 @@ class TestSensorRestoreState:
         await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
 
         assert plant.state == "problem"
         assert plant.moisture_status == "Low"
@@ -828,7 +827,7 @@ class TestPpfdSensor:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that PPFD sensor is created."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         assert plant.ppfd is not None
         assert "ppfd" in plant.ppfd.name.lower()
@@ -839,7 +838,7 @@ class TestPpfdSensor:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test PPFD calculation from illuminance."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         ppfd_sensor = plant.ppfd
         illuminance_sensor = plant.sensor_illuminance
 
@@ -870,7 +869,7 @@ class TestPpfdSensor:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test PPFD calculation when illuminance is unavailable."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         ppfd_sensor = plant.ppfd
 
         # Set illuminance to unavailable
@@ -889,7 +888,7 @@ class TestPpfdSensor:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test PPFD sensor unit of measurement."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         ppfd_sensor = plant.ppfd
 
         assert ppfd_sensor.native_unit_of_measurement == UNIT_PPFD
@@ -904,7 +903,7 @@ class TestDliSensor:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that DLI sensor is created."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         assert plant.dli is not None
         assert "dli" in plant.dli.name.lower()
@@ -920,7 +919,7 @@ class TestDliSensor:
         sensor on every state change. We override native_unit_of_measurement
         property to always return the correct DLI unit.
         """
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         dli_sensor = plant.dli
 
         # Verify the property returns the correct unit
@@ -936,7 +935,7 @@ class TestTotalLightIntegralSensor:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that total light integral sensor is created."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         assert plant.total_integral is not None
         assert "integral" in plant.total_integral.name.lower()
@@ -952,7 +951,7 @@ class TestTotalLightIntegralSensor:
         unit to source unit. We override _calculate_unit to return mol/m²
         (the seconds cancel out when integrating mol/s⋅m² over time).
         """
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Verify the sensor exists and is properly set up
         assert plant.total_integral is not None
@@ -976,11 +975,10 @@ class TestSensorDeviceInfo:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that sensors have correct device info."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         for sensor in plant.meter_entities:
             device_info = sensor.device_info
-            assert "identifiers" in device_info
             assert (DOMAIN, plant.unique_id) in device_info_field(
                 device_info, "identifiers"
             )
@@ -991,11 +989,10 @@ class TestSensorDeviceInfo:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that integral sensors have correct device info."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         for sensor in plant.integral_entities:
             device_info = sensor.device_info
-            assert "identifiers" in device_info
             assert (DOMAIN, plant.unique_id) in device_info_field(
                 device_info, "identifiers"
             )
@@ -1010,7 +1007,7 @@ class TestSensorEntityIdRename:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that renaming an external sensor updates the tracking."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_temperature
 
         old_entity_id = "sensor.test_temperature"
@@ -1048,7 +1045,7 @@ class TestSensorEntityIdRename:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that non-rename updates don't affect tracking."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_temperature
 
         original_external = sensor.external_sensor
@@ -1073,7 +1070,7 @@ class TestSensorEntityIdRename:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that renaming an unrelated entity doesn't affect tracking."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_temperature
 
         original_external = sensor.external_sensor
@@ -1099,7 +1096,7 @@ class TestSensorEntityIdRename:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that renaming the PPFD sensor updates the total integral tracking."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         integral_sensor = plant.total_integral
         ppfd_sensor = plant.ppfd
 
@@ -1116,7 +1113,7 @@ class TestSensorEntityIdRename:
         await hass.async_block_till_done()
 
         # The rename reloads the plant; the new integral is built on the new id
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         integral_sensor = plant.total_integral
         assert integral_sensor._source_entity == new_entity_id
         assert integral_sensor._sensor_source_id == new_entity_id
@@ -1127,7 +1124,7 @@ class TestSensorEntityIdRename:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that renaming the integral sensor updates the DLI tracking."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         dli_sensor = plant.dli
         integral_sensor = plant.total_integral
 
@@ -1144,7 +1141,7 @@ class TestSensorEntityIdRename:
         await hass.async_block_till_done()
 
         # The rename reloads the plant; the new DLI is built on the new id
-        dli_sensor = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT].dli
+        dli_sensor = init_integration.runtime_data.plant.dli
         assert dli_sensor._sensor_source_id == new_entity_id
 
 
@@ -1157,7 +1154,7 @@ class TestSensorRemovalAndConfigPersistence:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that deleting an external sensor clears the reference."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_temperature
 
         original_external = "sensor.test_temperature"
@@ -1182,7 +1179,7 @@ class TestSensorRemovalAndConfigPersistence:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that deleting an unrelated sensor doesn't affect tracking."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_temperature
 
         original_external = sensor.external_sensor
@@ -1211,7 +1208,7 @@ class TestSensorRemovalAndConfigPersistence:
             FLOW_SENSOR_TEMPERATURE,
         )
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_temperature
 
         original_external = "sensor.test_temperature"
@@ -1249,7 +1246,7 @@ class TestSensorRemovalAndConfigPersistence:
             FLOW_SENSOR_MOISTURE,
         )
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_moisture
 
         original_external = "sensor.test_moisture"
@@ -1278,7 +1275,7 @@ class TestSensorRemovalAndConfigPersistence:
             FLOW_SENSOR_ILLUMINANCE,
         )
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         sensor = plant.sensor_illuminance
 
         original_external = "sensor.test_illuminance"
@@ -1318,7 +1315,7 @@ class TestSensorRemovalAndConfigPersistence:
             FLOW_SENSOR_TEMPERATURE,
         )
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Verify all sensors have the expected config keys
         assert plant.sensor_temperature._config_key == FLOW_SENSOR_TEMPERATURE
@@ -1365,7 +1362,7 @@ class TestRemovedSourceComesBack:
             FLOW_SENSOR_TEMPERATURE,
         )
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         meter = plant.sensor_temperature
         _register_existing_source(hass)
 
@@ -1397,7 +1394,7 @@ class TestRemovedSourceComesBack:
         init_integration: MockConfigEntry,
     ) -> None:
         """A source that comes back under its old entity_id is kept."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         meter = plant.sensor_temperature
         _register_existing_source(hass)
 
@@ -1419,7 +1416,7 @@ class TestRemovedSourceComesBack:
         init_integration: MockConfigEntry,
     ) -> None:
         """A different entity created in the window is not taken as the source."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         meter = plant.sensor_temperature
         _register_existing_source(hass)
 
@@ -1440,7 +1437,7 @@ class TestRemovedSourceComesBack:
         init_integration: MockConfigEntry,
     ) -> None:
         """A removed source is kept for the window, then cleared and its meter disabled."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         meter = plant.sensor_temperature
         _register_existing_source(hass)
 
@@ -1463,7 +1460,7 @@ class TestRemovedSourceComesBack:
         init_integration: MockConfigEntry,
     ) -> None:
         """A sensor chosen by the user during the window is not cleared by it."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         meter = plant.sensor_temperature
         _register_existing_source(hass)
 
@@ -1485,7 +1482,7 @@ class TestDliSensorsWhenIlluminanceRemoved:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that PPFD is disabled when illuminance external sensor is removed."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         illuminance_sensor = plant.sensor_illuminance
         ppfd_sensor = plant.ppfd
 
@@ -1520,7 +1517,7 @@ class TestDliSensorsWhenIlluminanceRemoved:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that deleting the illuminance external sensor affects PPFD."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         illuminance_sensor = plant.sensor_illuminance
         ppfd_sensor = plant.ppfd
 
@@ -1540,9 +1537,8 @@ class TestDliSensorsWhenIlluminanceRemoved:
         # Verify illuminance external sensor was cleared
         assert illuminance_sensor.external_sensor is None
 
-        # Update PPFD to reflect the change
-        ppfd_sensor.async_schedule_update_ha_state(True)
-        await hass.async_block_till_done()
+        # The PPFD sensor is disabled now, so read it without writing state
+        await ppfd_sensor.async_update()
 
         # PPFD should become None
         assert ppfd_sensor.native_value is None
@@ -1551,11 +1547,11 @@ class TestDliSensorsWhenIlluminanceRemoved:
 class TestPpfdSensorWithPpfdSource:
     """Tests for PPFD sensor when source already provides PPFD (e.g., FYTA sensors)."""
 
-    async def test_ppfd_passthrough_when_source_is_ppfd(
+    async def test_ppfd_converts_umol_source_to_mol(
         self, hass: HomeAssistant, init_integration: MockConfigEntry
     ) -> None:
-        """Test PPFD passes through unchanged when source provides PPFD."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        """A µmol/s⋅m² source is converted to the sensor's mol/s⋅m²."""
+        plant = init_integration.runtime_data.plant
         ppfd_sensor = plant.ppfd
         illuminance_sensor = plant.sensor_illuminance
 
@@ -1576,14 +1572,51 @@ class TestPpfdSensorWithPpfdSource:
 
         await ppfd_sensor.async_update()
 
-        # Value should pass through unchanged (not converted)
-        assert ppfd_sensor.native_value == pytest.approx(ppfd_value, rel=0.01)
+        assert ppfd_sensor.native_value == pytest.approx(ppfd_value / 1e6)
+
+    async def test_illuminance_from_ppfd_source_has_no_illuminance_class(
+        self,
+        hass: HomeAssistant,
+        init_integration: MockConfigEntry,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """A PPFD reading is not published under the lux-only illuminance class."""
+        plant = init_integration.runtime_data.plant
+        illuminance_sensor = plant.sensor_illuminance
+        await set_sensor_state(
+            hass, "sensor.fyta_light", 500, {"unit_of_measurement": "μmol/s⋅m²"}
+        )
+
+        illuminance_sensor.replace_external_sensor("sensor.fyta_light")
+        await hass.async_block_till_done()
+
+        state = hass.states.get(illuminance_sensor.entity_id)
+        assert state.state == "500.0"
+        assert state.attributes["unit_of_measurement"] == "μmol/s⋅m²"
+        assert "device_class" not in state.attributes
+        assert "is not a valid unit for the device class" not in caplog.text
+
+    async def test_illuminance_from_lux_source_keeps_illuminance_class(
+        self, hass: HomeAssistant, init_integration: MockConfigEntry
+    ) -> None:
+        """A lux reading keeps the illuminance device class."""
+        plant = init_integration.runtime_data.plant
+        illuminance_sensor = plant.sensor_illuminance
+        await set_sensor_state(
+            hass, "sensor.test_illuminance", 5000, {"unit_of_measurement": "lx"}
+        )
+        await hass.async_block_till_done()
+
+        state = hass.states.get(illuminance_sensor.entity_id)
+        assert state.state == "5000.0"
+        assert state.attributes["unit_of_measurement"] == "lx"
+        assert state.attributes["device_class"] == "illuminance"
 
     async def test_ppfd_still_converts_lux_source(
         self, hass: HomeAssistant, init_integration: MockConfigEntry
     ) -> None:
         """Test PPFD still converts from lux when source provides lux."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         ppfd_sensor = plant.ppfd
         illuminance_sensor = plant.sensor_illuminance
 
@@ -1608,13 +1641,18 @@ class TestPpfdSensorWithPpfdSource:
         self, hass: HomeAssistant, init_integration: MockConfigEntry
     ) -> None:
         """Test PPFD detection works for various mol unit formats."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         ppfd_sensor = plant.ppfd
         illuminance_sensor = plant.sensor_illuminance
 
-        ppfd_units = ["µmol/s⋅m²", "μmol/s⋅m²", "mol/s⋅m²"]
+        # U+00B5 micro sign, U+03BC Greek mu, plain mol
+        expected_by_unit = {
+            "\u00b5mol/s⋅m²": 100e-6,
+            "\u03bcmol/s⋅m²": 100e-6,
+            "mol/s⋅m²": 100,
+        }
 
-        for unit in ppfd_units:
+        for unit, expected in expected_by_unit.items():
             await set_sensor_state(
                 hass, "sensor.ppfd_test", 100, {"unit_of_measurement": unit}
             )
@@ -1625,14 +1663,37 @@ class TestPpfdSensorWithPpfdSource:
             await ppfd_sensor.async_update()
 
             assert ppfd_sensor.native_value == pytest.approx(
-                100, rel=0.01
+                expected
             ), f"Failed for unit: {unit}"
+
+    async def test_ppfd_unknown_source_unit_gives_no_value(
+        self,
+        hass: HomeAssistant,
+        init_integration: MockConfigEntry,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """An unknown PPFD unit is not guessed at, and is logged once."""
+        plant = init_integration.runtime_data.plant
+        illuminance_sensor = plant.sensor_illuminance
+        await set_sensor_state(
+            hass, "sensor.ppfd_test", 100, {"unit_of_measurement": "mmol/s⋅m²"}
+        )
+        illuminance_sensor.replace_external_sensor("sensor.ppfd_test")
+        await hass.async_block_till_done()
+
+        await set_sensor_state(
+            hass, "sensor.ppfd_test", 200, {"unit_of_measurement": "mmol/s⋅m²"}
+        )
+        await hass.async_block_till_done()
+
+        assert plant.ppfd.native_value is None
+        assert caplog.text.count("Unknown PPFD unit 'mmol/s⋅m²'") == 1
 
     async def test_ppfd_source_detection_flag(
         self, hass: HomeAssistant, init_integration: MockConfigEntry
     ) -> None:
         """Test that _source_is_ppfd flag is correctly set."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         ppfd_sensor = plant.ppfd
         illuminance_sensor = plant.sensor_illuminance
 
@@ -1660,6 +1721,46 @@ class TestPpfdSensorWithPpfdSource:
         await ppfd_sensor.async_update()
         assert ppfd_sensor._source_is_ppfd is True
 
+    async def test_dli_from_umol_source_matches_lux(
+        self, hass: HomeAssistant, mock_external_sensors: None, freezer
+    ) -> None:
+        """A µmol/s⋅m² source gives the same DLI as the equivalent lux source."""
+        lux = 10000
+        await set_sensor_state(
+            hass, "sensor.lux_light", lux, {"unit_of_measurement": "lx"}
+        )
+        await set_sensor_state(
+            hass,
+            "sensor.umol_light",
+            lux * DEFAULT_LUX_TO_PPFD,
+            {"unit_of_measurement": "\u03bcmol/s⋅m²"},
+        )
+        plants = []
+        for source in ("sensor.lux_light", "sensor.umol_light"):
+            entry = MockConfigEntry(
+                domain=DOMAIN,
+                data=create_plant_config_data(name=source, illuminance_sensor=source),
+                entry_id=source,
+            )
+            entry.add_to_hass(hass)
+            await hass.config_entries.async_setup(entry.entry_id)
+            await hass.async_block_till_done()
+            plants.append(entry.runtime_data.plant)
+
+        for _ in range(7):
+            freezer.tick(600)
+            for source in ("sensor.lux_light", "sensor.umol_light"):
+                state = hass.states.get(source)
+                hass.states.async_set(source, state.state, state.attributes, True)
+            await hass.async_block_till_done()
+        await hass.async_block_till_done()
+
+        lux_dli, umol_dli = (
+            float(hass.states.get(plant.dli.entity_id).state) for plant in plants
+        )
+        assert lux_dli > 0.1
+        assert umol_dli == pytest.approx(lux_dli, rel=0.01)
+
 
 class TestProblemDetectionWithPpfdSource:
     """Tests for problem detection when using PPFD source."""
@@ -1668,7 +1769,7 @@ class TestProblemDetectionWithPpfdSource:
         self, hass: HomeAssistant, init_integration: MockConfigEntry
     ) -> None:
         """Test that illuminance_status is None when source is PPFD."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         illuminance_sensor = plant.sensor_illuminance
 
         # Set up PPFD source with high value that would trigger alert with lux
@@ -1691,7 +1792,7 @@ class TestProblemDetectionWithPpfdSource:
         self, hass: HomeAssistant, init_integration: MockConfigEntry
     ) -> None:
         """Test that illuminance_status works normally for lux sources."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         illuminance_sensor = plant.sensor_illuminance
 
         # Set high lux value (above typical max threshold of 100000)
@@ -1715,7 +1816,7 @@ class TestProblemDetectionWithPpfdSource:
         self, hass: HomeAssistant, init_integration: MockConfigEntry
     ) -> None:
         """Test that plant state is not 'problem' when PPFD value is high."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         illuminance_sensor = plant.sensor_illuminance
 
         # Set up PPFD source with value that would be way over lux threshold
@@ -1775,7 +1876,7 @@ class TestVpdSensor:
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][mock_config_entry.entry_id][ATTR_PLANT]
+        plant = mock_config_entry.runtime_data.plant
         await plant.sensor_temperature.async_update()
         plant.sensor_temperature.async_write_ha_state()
         await plant.sensor_humidity.async_update()
@@ -1815,7 +1916,7 @@ class TestVpdSensor:
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][mock_config_entry.entry_id][ATTR_PLANT]
+        plant = mock_config_entry.runtime_data.plant
         await plant.sensor_temperature.async_update()
         plant.sensor_temperature.async_write_ha_state()
         await plant.sensor_humidity.async_update()
@@ -1855,7 +1956,7 @@ class TestVpdSensor:
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][mock_config_entry.entry_id][ATTR_PLANT]
+        plant = mock_config_entry.runtime_data.plant
         await plant.sensor_temperature.async_update()
         plant.sensor_temperature.async_write_ha_state()
         await plant.sensor_humidity.async_update()
@@ -1888,12 +1989,12 @@ class TestInternalSensorRename:
     async def test_vpd_follows_temperature_sensor_rename(
         self, hass: HomeAssistant, init_integration: MockConfigEntry
     ) -> None:
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         source = plant.sensor_temperature.external_sensor
         await set_sensor_state(hass, source, "30")
 
         await _rename(hass, plant.sensor_temperature.entity_id)
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         before = hass.states.get(plant.vpd.entity_id).state
         await set_sensor_state(hass, source, "20")
         # VPD is a second hop; HA 2026.3 delivers state changes one loop later
@@ -1918,9 +2019,9 @@ class TestInternalSensorRename:
         watcher_attr: str,
         values: list[float],
     ) -> None:
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         new_source = await _rename(hass, getattr(plant, source_attr).entity_id)
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         watcher = getattr(plant, watcher_attr)
         await _feed(hass, freezer, new_source, values)
         before = hass.states.get(watcher.entity_id).state
@@ -1945,13 +2046,13 @@ class TestInternalSensorRename:
             mock_config_entry.add_to_hass(hass)
             await hass.config_entries.async_setup(mock_config_entry.entry_id)
             await hass.async_block_till_done()
-            plant = hass.data[DOMAIN][mock_config_entry.entry_id][ATTR_PLANT]
+            plant = mock_config_entry.runtime_data.plant
             old_vpd = plant.vpd
             source = plant.sensor_temperature.external_sensor
 
             await hass.config_entries.async_reload(mock_config_entry.entry_id)
             await hass.async_block_till_done()
-            new_vpd = hass.data[DOMAIN][mock_config_entry.entry_id][ATTR_PLANT].vpd
+            new_vpd = mock_config_entry.runtime_data.plant.vpd
             calls.clear()
             await set_sensor_state(hass, source, "25")
             # VPD is a second hop; HA 2026.3 delivers state changes one loop later
@@ -1963,7 +2064,7 @@ class TestInternalSensorRename:
     async def test_only_renames_of_own_entities_reload_the_plant(
         self, hass: HomeAssistant, init_integration: MockConfigEntry
     ) -> None:
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         er.async_get(hass).async_get_or_create(
             "sensor", "other", "x1", suggested_object_id="unrelated"
         )

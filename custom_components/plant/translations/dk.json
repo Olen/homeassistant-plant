@@ -17,6 +17,12 @@
       "humidity": {
         "name": "Luftfugtighed"
       },
+      "co2": {
+        "name": "CO2"
+      },
+      "soil_temperature": {
+        "name": "Jordtemperatur"
+      },
       "ppfd": {
         "name": "PPFD"
       },
@@ -26,17 +32,31 @@
       "dli": {
         "name": "Daglig lysintegral"
       },
+      "dli_24h": {
+        "name": "DLI (24t rullende)"
+      },
       "vpd": {
         "name": "Damptryksdeficit"
       },
-      "co2": {
-        "name": "CO2"
+      "next_watering": {
+        "name": "Næste vanding"
       },
-      "soil_temperature": {
-        "name": "Jordtemperatur"
+      "plants_needing_attention": {
+        "name": "Planter der kræver pleje",
+        "state_attributes": {
+          "plants": {
+            "name": "Planter"
+          }
+        }
       },
-      "dli_24h": {
-        "name": "DLI (24t rullende)"
+      "tasks_needing_attention": {
+        "name": "Opgaver der venter"
+      },
+      "overdue_tasks": {
+        "name": "Forfaldne opgaver"
+      },
+      "plants_with_problem": {
+        "name": "Planter med et problem"
       }
     },
     "number": {
@@ -76,12 +96,6 @@
       "min_humidity": {
         "name": "Min. luftfugtighed"
       },
-      "max_vpd": {
-        "name": "Maks. VPD"
-      },
-      "min_vpd": {
-        "name": "Min. VPD"
-      },
       "max_co2": {
         "name": "Maks. CO2"
       },
@@ -93,6 +107,12 @@
       },
       "min_soil_temperature": {
         "name": "Min. jordtemperatur"
+      },
+      "max_vpd": {
+        "name": "Maks. VPD"
+      },
+      "min_vpd": {
+        "name": "Min. VPD"
       },
       "lux_to_ppfd": {
         "name": "Lux til PPFD faktor"
@@ -137,6 +157,9 @@
         },
         "vpd_status": {
           "name": "Status for VPD"
+        },
+        "care_todo_list": {
+          "name": "Pleje-opgaveliste"
         },
         "care_watering": {
           "name": "Vanding"
@@ -220,6 +243,9 @@
           "entity_picture": "Billed-URL"
         }
       }
+    },
+    "abort": {
+      "already_configured": "Planteoversigten er allerede sat op."
     }
   },
   "options": {
@@ -251,6 +277,12 @@
           "co2_trigger": "Brug CO2 som problemudløser",
           "soil_temperature_trigger": "Brug jordtemperatur som problemudløser",
           "vpd_trigger": "Brug VPD som problemudløser"
+        },
+        "data_description": {
+          "moisture_trigger": "Bestemmer også vandingsopgaver: afkrydset åbner og lukker fugtsensoren dem; ikke afkrydset følger vanding vandingsintervallet.",
+          "conductivity_trigger": "Bestemmer også gødningsopgaver: afkrydset åbner og lukker ledningsevnesensoren dem; ikke afkrydset følger gødning gødningsintervallet.",
+          "illuminance_trigger": "Lysproblemer markerer også rækken Lys & jord på plantepleje-kortet.",
+          "dli_trigger": "Lysproblemer markerer også rækken Lys & jord på plantepleje-kortet."
         }
       },
       "replace_sensor": {
@@ -920,6 +952,11 @@
     "missing_flower_card": {
       "title": "En dashboard-ressource peger på et fjernet flower card",
       "description": "Dine dashboard-ressourcer angiver stadig et flower card, hvis fil er væk: {urls}\n\nDen post tæller ikke længere som et installeret kort, så den forhindrer ikke Plant Monitor i at indlæse sit eget. Slet den efterladte ressource under Indstillinger → Dashboards → Ressourcer, eller fra `lovelace`-ressourcerne i din YAML-konfiguration, så browseren holder op med at bede om den manglende fil."
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "Planteoversigt"
     }
   }
 }
