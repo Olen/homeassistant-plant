@@ -804,7 +804,6 @@ class PlantDevice(RestoreEntity):
         self._last_moisture_value: float | None = None
         self._last_conductivity_value: float | None = None
         self._moisture_rise = RiseDetector(MOISTURE_INCREASE_THRESHOLD)
-        self._conductivity_rise = RiseDetector(CONDUCTIVITY_INCREASE_THRESHOLD)
         # The lowest reading since the status went low; None once care was seen
         self._moisture_low_floor: float | None = None
         self._conductivity_low_floor: float | None = None
@@ -1850,13 +1849,14 @@ class PlantDevice(RestoreEntity):
                 self._conductivity_source = conductivity_source
                 if conductivity_source_changed:
                     self._last_conductivity_value = None
-                    self._conductivity_rise.clear()
                     self._conductivity_low_floor = None
                     self._conductivity_cared_for_while_low = False
-                read_at = dt_util.utcnow()
+                # Between consecutive readings only: unless temperature-compensated,
+                # conductivity can climb this much over a warm morning
                 conductivity_jumped = (
-                    self._conductivity_rise.rise_from(read_at, conductivity_val)
-                    is not None
+                    self._last_conductivity_value is not None
+                    and conductivity_val - self._last_conductivity_value
+                    >= CONDUCTIVITY_INCREASE_THRESHOLD
                 )
                 previous_conductivity_value = self._last_conductivity_value
                 self._last_conductivity_value = conductivity_val
@@ -1893,9 +1893,9 @@ class PlantDevice(RestoreEntity):
                         self._conductivity_low_floor, conductivity_val
                     )
                 no_longer_low = self.conductivity_status in (STATE_OK, STATE_HIGH)
-                # Fertilized: a rise within the detection window, a slower rise
-                # that lifted the reading clear of low, or the first reading after
-                # a restart when the restored status was low
+                # Fertilized: a quick rise, a slow rise that lifted the reading
+                # clear of low, or the first reading after a restart when the
+                # restored status was low
                 rose_clear_of_low = no_longer_low and _rose_out_of_low(
                     self._conductivity_low_floor,
                     conductivity_val,
@@ -1908,7 +1908,6 @@ class PlantDevice(RestoreEntity):
                     and not conductivity_source_changed
                 )
                 if conductivity_jumped or rose_clear_of_low or restored_low_but_not_now:
-                    self._conductivity_rise.cared(read_at, conductivity_val)
                     self._conductivity_low_floor = None
                     self._conductivity_cared_for_while_low = (
                         self.conductivity_status == STATE_LOW
@@ -1930,14 +1929,12 @@ class PlantDevice(RestoreEntity):
                 # non-numeric or not in a conductivity unit
                 self.conductivity_status = None
                 self._last_conductivity_value = None
-                self._conductivity_rise.clear()
                 self._conductivity_low_floor = None
                 self._conductivity_cared_for_while_low = False
         else:
             # Reset status and tracking when sensor is removed
             self.conductivity_status = None
             self._last_conductivity_value = None
-            self._conductivity_rise.clear()
             self._conductivity_low_floor = None
             self._conductivity_cared_for_while_low = False
 

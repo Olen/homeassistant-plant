@@ -1,4 +1,4 @@
-"""Spot watering and fertilizing as a rise in a sensor's readings."""
+"""Spot watering as a rise in the moisture readings."""
 
 from __future__ import annotations
 

@@ -1998,11 +1998,22 @@ class TestFertilizeSensor:
                 FLOW_FERTILIZE_INTERVAL: 15,
             },
         )
-        await _set_conductivity(hass, 750)
+        await _set_conductivity(hass, 900)
 
-        await _set_conductivity(hass, 949)
+        await _set_conductivity(hass, 1099)
 
         assert [i.status for i in _own(todo_list)] == [TodoItemStatus.NEEDS_ACTION]
+        assert _care_events(hass, "fertilized") == []
+
+    async def test_a_conductivity_rise_spread_over_readings_is_not_fertilized(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """A pot warming up raises the reading of a sensor without compensation."""
+        await _setup_plant(hass, plant_config_data, {})
+
+        for value in (900, 1050, 1200):
+            await _set_conductivity(hass, value)
+
         assert _care_events(hass, "fertilized") == []
 
     async def test_conductivity_jump_records_fertilized_without_a_list(
@@ -2030,12 +2041,12 @@ class TestFertilizeSensor:
     ) -> None:
         """200 µS/cm is 0.2 mS/cm: +0.1 is not fertilizing, +0.3 is."""
         await _setup_plant(hass, plant_config_data, {})
-        await _set_conductivity_in(hass, 0.8, "mS/cm")
-
         await _set_conductivity_in(hass, 0.9, "mS/cm")
+
+        await _set_conductivity_in(hass, 1.0, "mS/cm")
         assert _care_events(hass, "fertilized") == []
 
-        await _set_conductivity_in(hass, 1.1, "mS/cm")
+        await _set_conductivity_in(hass, 1.3, "mS/cm")
         assert _care_events(hass, "fertilized") == ["fertilized"]
 
     @pytest.mark.parametrize(
