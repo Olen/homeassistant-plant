@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
@@ -133,6 +133,7 @@ from .const import (
 from .event import PlantCareEvent
 from .frontend import async_setup_card
 from .plant_helpers import PlantHelper, display_name
+from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.EVENT, Platform.NUMBER, Platform.SENSOR]
@@ -249,6 +250,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     # Create the shared domain-level EntityComponent up front, mirroring how
     # HA's built-in plant component registers its domain in async_setup.
     _get_plant_component(hass)
+    async_setup_services(hass)
 
     if config.get(DOMAIN):
         # Only import if we haven't already imported
@@ -1594,6 +1596,20 @@ class PlantDevice(RestoreEntity):
             self._care_seen_while_starting.add(care)
         elif self.care_events is not None:
             self.care_events[care].report()
+
+    async def async_mark_cared(self, care: str, done: date) -> None:
+        """Record care given on `done`, as the plant.mark_cared action asks."""
+        if self.care_tasks is not None:
+            await self.care_tasks.async_mark_cared(care, done)
+            return
+        if self.care_tasks_starting:
+            # The open item could not be ticked off yet
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="care_tasks_starting",
+                translation_placeholders={"entity_id": self.entity_id},
+            )
+        self.care_events[care].report(done)
 
     async def async_care_tasks_started(self, care_tasks: CareTasks) -> None:
         """Take the care tasks and hand over the care seen meanwhile."""

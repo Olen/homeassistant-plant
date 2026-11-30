@@ -490,10 +490,50 @@ class CareTasks:
         if completed > 0 or self._stopped:
             return
         if self._list_failing:
-            for uid, open_care in self._open_items.items():
-                if open_care == care:
-                    self._reported_uids.add(uid)
+            self._mark_open_as_reported(care)
         self._care_events[care].report()
+
+    def _mark_open_as_reported(self, care: str) -> None:
+        """Remember that the care of these open items is reported already."""
+        for uid, open_care in self._open_items.items():
+            if open_care == care:
+                self._reported_uids.add(uid)
+
+    async def async_mark_cared(self, care: str, done: date) -> None:
+        """Record care given on `done`: tick off its open items and plan the next.
+
+        The event carries `done`; the list's completion time stays when the
+        item was ticked off, as lists do not take one.
+        """
+        async with self._lock:
+            if not self._stopped:
+                try:
+                    await self._async_complete_and_plan(care, done)
+                except HomeAssistantError as err:
+                    self._note_list_error(f"mark {care} as done", err)
+                    self._mark_open_as_reported(care)
+                else:
+                    self._note_list_ok()
+            self._care_events[care].report(done)
+
+    async def _async_complete_and_plan(self, care: str, done: date) -> None:
+        """Tick off the open items of one care type and plan the next from `done`."""
+        items = await self._async_own_items()
+        for item in self._open_of(items, care):
+            await self._hass.services.async_call(
+                TODO_DOMAIN,
+                "update_item",
+                {
+                    ATTR_ENTITY_ID: self._todo_entity_id,
+                    "item": item["uid"],
+                    "status": STATUS_COMPLETED,
+                },
+                blocking=True,
+            )
+            # Reported here with its date, so the sync that follows must not
+            self._open_items.pop(item["uid"], None)
+        if self._modes[care] == CARE_MODE_INTERVAL:
+            await self._async_add(care, done + timedelta(days=self._intervals[care]))
 
     async def _async_complete_open(self, care: str) -> int:
         """Tick off this plant's open items of one care type; return how many."""

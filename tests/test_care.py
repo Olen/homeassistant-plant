@@ -28,7 +28,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant, State
 from homeassistant.data_entry_flow import UnknownHandler
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.helpers.entity_platform import (
     AddEntitiesCallback,
@@ -66,6 +66,7 @@ from custom_components.plant.const import (
     FLOW_SENSOR_MOISTURE,
     FLOW_WATER_INTERVAL,
     FLOW_WATER_LEAD_DAYS,
+    SERVICE_MARK_CARED,
     SERVICE_REPLACE_SENSOR,
     STATE_LOW,
 )
@@ -1015,6 +1016,88 @@ class TestIntervals:
         assert [i.due for i in open_items] == [
             dt_util.now().date() + timedelta(days=30)
         ]
+
+
+async def _mark_cared(hass: HomeAssistant, care: str, **data: Any) -> None:
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_MARK_CARED,
+        {"entity_id": PLANT_ENTITY_ID, "care": care, **data},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+
+
+def _care_done(hass: HomeAssistant, event_type: str) -> str | None:
+    """The day the plant's care entity for `event_type` says the care was given."""
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "event", DOMAIN, f"{TEST_ENTRY_ID}-{event_type}"
+    )
+    return hass.states.get(entity_id).attributes.get("done")
+
+
+@pytest.mark.usefixtures("mock_external_sensors", "record_care_events")
+class TestMarkCared:
+    """The plant.mark_cared action records care, also on an earlier day."""
+
+    async def test_backdated_care_ticks_off_the_item_and_plans_from_that_day(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        todo_list = await _setup_todo_list(hass)
+        await _setup_plant(
+            hass,
+            plant_config_data,
+            {
+                FLOW_CARE_TODO: TODO_ENTITY_ID,
+                FLOW_CONDUCTIVITY_TRIGGER: False,
+                FLOW_FERTILIZE_INTERVAL: 30,
+            },
+        )
+        first = _open(todo_list, CARE_FERTILIZE)[0]
+        three_days_ago = dt_util.now().date() - timedelta(days=3)
+
+        await _mark_cared(hass, CARE_FERTILIZE, date=three_days_ago.isoformat())
+
+        assert _current(todo_list, first).status == TodoItemStatus.COMPLETED
+        assert [i.due for i in _open(todo_list, CARE_FERTILIZE)] == [
+            three_days_ago + timedelta(days=30)
+        ]
+        assert _care_events(hass, "fertilized") == ["fertilized"]
+        assert _care_done(hass, "fertilized") == three_days_ago.isoformat()
+
+    async def test_without_a_list_it_records_the_event(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        await _setup_plant(hass, plant_config_data, {})
+
+        await _mark_cared(hass, CARE_REPOT)
+
+        assert _care_events(hass, "repotted") == ["repotted"]
+        assert _care_done(hass, "repotted") == dt_util.now().date().isoformat()
+
+    async def test_a_future_date_is_refused(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        await _setup_plant(hass, plant_config_data, {})
+        tomorrow = dt_util.now().date() + timedelta(days=1)
+
+        with pytest.raises(ServiceValidationError):
+            await _mark_cared(hass, CARE_WATER, date=tomorrow.isoformat())
+
+        assert _care_events(hass, "watered") == []
+
+    async def test_an_entity_that_is_not_a_plant_is_refused(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        await _setup_plant(hass, plant_config_data, {})
+
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(
+                DOMAIN,
+                SERVICE_MARK_CARED,
+                {"entity_id": "plant.no_such_plant", "care": CARE_WATER},
+                blocking=True,
+            )
 
 
 @pytest.mark.usefixtures("mock_external_sensors", "record_care_events")

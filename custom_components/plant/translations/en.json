@@ -351,6 +351,20 @@
           "description": "Entity id of the new sensor. Leave blank to remove sensor."
         }
       }
+    },
+    "mark_cared": {
+      "name": "Mark as cared for",
+      "description": "Records that a plant was watered, fertilized, repotted or pruned, today or on an earlier day. Ticks off the open care item and plans the next one from that day.",
+      "fields": {
+        "care": {
+          "name": "Care",
+          "description": "What was done."
+        },
+        "date": {
+          "name": "Date",
+          "description": "The day it was done. Leave empty for today; it cannot be in the future."
+        }
+      }
     }
   },
   "triggers": {
@@ -991,6 +1005,18 @@
     },
     "plant_entity_not_added": {
       "message": "The plant entity {entity_id} was not added to Home Assistant, possibly because its unique ID is already in use."
+    },
+    "care_date_in_future": {
+      "message": "The care date {date} is in the future."
+    },
+    "plant_not_found": {
+      "message": "{entity_id} is not a plant that is set up."
+    },
+    "no_plant_targeted": {
+      "message": "No plant was targeted."
+    },
+    "care_tasks_starting": {
+      "message": "The care tasks of {entity_id} are still starting; try again in a moment."
     }
   },
   "issues": {
@@ -1016,5 +1042,15 @@
     "care_item_fertilize": "Fertilize {name}",
     "care_item_repot": "Repot {name}",
     "care_item_prune": "Prune {name}"
+  },
+  "selector": {
+    "care_type": {
+      "options": {
+        "water": "Water",
+        "fertilize": "Fertilize",
+        "repot": "Repot",
+        "prune": "Prune"
+      }
+    }
   }
 }

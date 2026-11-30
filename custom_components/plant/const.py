@@ -295,6 +295,7 @@ CONF_LUX_TO_PPFD = "lux_to_ppfd"
 
 
 SERVICE_REPLACE_SENSOR = "replace_sensor"
+SERVICE_MARK_CARED = "mark_cared"
 ATTR_METER_ENTITY = "meter_entity"
 ATTR_NEW_SENSOR = "new_sensor"
 
