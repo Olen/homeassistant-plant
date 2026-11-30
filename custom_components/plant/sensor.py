@@ -30,7 +30,6 @@ from homeassistant.const import (
     ATTR_NAME,
     ATTR_UNIT_OF_MEASUREMENT,
     LIGHT_LUX,
-    PERCENTAGE,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
     UnitOfConductivity,
@@ -838,7 +837,7 @@ class PlantCurrentMoisture(PlantCurrentStatus):
     # No official device class for moisture - use custom string for UI
     _attr_device_class = ATTR_MOISTURE
     _attr_icon = ICON_MOISTURE
-    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_unit_of_measurement = UnitOfRatio.PERCENTAGE
     _attr_suggested_display_precision = 1
     _attr_translation_key = TRANSLATION_KEY_MOISTURE
     _config_key = FLOW_SENSOR_MOISTURE
@@ -880,7 +879,7 @@ class PlantCurrentHumidity(PlantCurrentStatus):
 
     _attr_device_class = SensorDeviceClass.HUMIDITY
     _attr_icon = ICON_HUMIDITY
-    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_unit_of_measurement = UnitOfRatio.PERCENTAGE
     _attr_suggested_display_precision = 1
     _attr_translation_key = TRANSLATION_KEY_HUMIDITY
     _config_key = FLOW_SENSOR_HUMIDITY
@@ -1889,7 +1888,7 @@ class PlantDummyMoisture(PlantDummyStatus):
         )
         self._attr_unique_id = f"{config.entry_id}-dummy-moisture"
         self._attr_icon = ICON_MOISTURE
-        self._attr_native_unit_of_measurement = PERCENTAGE
+        self._attr_native_unit_of_measurement = UnitOfRatio.PERCENTAGE
         self._attr_native_value = random.randint(10, 70)
 
         super().__init__(hass, config, plantdevice)
@@ -1938,7 +1937,7 @@ class PlantDummyHumidity(PlantDummyStatus):
         )
         self._attr_unique_id = f"{config.entry_id}-dummy-humidity"
         self._attr_icon = ICON_HUMIDITY
-        self._attr_native_unit_of_measurement = PERCENTAGE
+        self._attr_native_unit_of_measurement = UnitOfRatio.PERCENTAGE
         super().__init__(hass, config, plantdevice)
         self._attr_native_value = random.randint(25, 90)
 

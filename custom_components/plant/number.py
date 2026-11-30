@@ -16,9 +16,9 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_UNIT_OF_MEASUREMENT,
     LIGHT_LUX,
-    PERCENTAGE,
     STATE_UNKNOWN,
     UnitOfConductivity,
+    UnitOfRatio,
     UnitOfTemperature,
 )
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
@@ -559,7 +559,7 @@ class PlantMaxMoisture(PlantMinMax):
 
     _attr_device_class = f"{ATTR_MOISTURE} threshold"
     _attr_icon = ICON_MOISTURE
-    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_unit_of_measurement = UnitOfRatio.PERCENTAGE
     _attr_native_max_value = 100
     _attr_native_min_value = 0
     _attr_native_step = 1
@@ -582,7 +582,7 @@ class PlantMinMoisture(PlantMinMax):
 
     _attr_device_class = f"{ATTR_MOISTURE} threshold"
     _attr_icon = ICON_MOISTURE
-    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_unit_of_measurement = UnitOfRatio.PERCENTAGE
     _attr_native_max_value = 100
     _attr_native_min_value = 0
     _attr_native_step = 1
@@ -979,7 +979,7 @@ class PlantMaxHumidity(PlantMinMax):
 
     _attr_device_class = f"{SensorDeviceClass.HUMIDITY} threshold"
     _attr_icon = ICON_HUMIDITY
-    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_unit_of_measurement = UnitOfRatio.PERCENTAGE
     _attr_native_max_value = 100
     _attr_native_min_value = 0
     _attr_native_step = 1
@@ -1002,7 +1002,7 @@ class PlantMinHumidity(PlantMinMax):
 
     _attr_device_class = f"{SensorDeviceClass.HUMIDITY} threshold"
     _attr_icon = ICON_HUMIDITY
-    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_unit_of_measurement = UnitOfRatio.PERCENTAGE
     _attr_native_max_value = 100
     _attr_native_min_value = 0
     _attr_native_step = 1
@@ -1025,7 +1025,7 @@ class PlantMaxCo2(PlantMinMax):
 
     _attr_device_class = f"{SensorDeviceClass.CO2} threshold"
     _attr_icon = ICON_CO2
-    _attr_native_unit_of_measurement = "ppm"
+    _attr_native_unit_of_measurement = UnitOfRatio.PARTS_PER_MILLION
     _attr_native_max_value = 5000
     _attr_native_min_value = 0
     _attr_native_step = 50
@@ -1048,7 +1048,7 @@ class PlantMinCo2(PlantMinMax):
 
     _attr_device_class = f"{SensorDeviceClass.CO2} threshold"
     _attr_icon = ICON_CO2
-    _attr_native_unit_of_measurement = "ppm"
+    _attr_native_unit_of_measurement = UnitOfRatio.PARTS_PER_MILLION
     _attr_native_max_value = 5000
     _attr_native_min_value = 0
     _attr_native_step = 50
