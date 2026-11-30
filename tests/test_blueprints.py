@@ -1,27 +1,31 @@
-"""Tests for the shipped automation blueprints (HA 2026.7+)."""
+"""Tests for the shipped automation blueprints."""
 
 from __future__ import annotations
 
 import shutil
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
-
-from custom_components.plant.trigger import _has_purpose_trigger_api
-
-if not _has_purpose_trigger_api():
-    pytest.skip(
-        "plant purpose-trigger API not available on this HA",
-        allow_module_level=True,
-    )
-
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.components.todo import TodoItem, TodoItemStatus
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    label_registry as lr,
+)
 from homeassistant.setup import async_setup_component
-
-from custom_components.plant.const import ATTR_PLANT, DOMAIN as PLANT_DOMAIN
+from homeassistant.util import dt as dt_util
 
 from .common import set_external_sensor_states, update_plant_sensors
-from .ha_common import async_capture_events
+from .ha_common import (
+    MockConfigEntry,
+    async_capture_events,
+    async_fire_time_changed,
+    async_mock_service,
+)
+from .test_care import FakeTodoList, _setup_todo_list, test_domain_flow  # noqa: F401
 
 BLUEPRINTS = Path(__file__).parent.parent / "blueprints" / "automation" / "plant"
 
@@ -52,7 +56,7 @@ async def _set_moisture(hass: HomeAssistant, entry, moisture: float) -> None:
     """Feed a moisture reading through the plant and publish the plant's state."""
     await set_external_sensor_states(hass, moisture=moisture)
     await update_plant_sensors(hass, entry.entry_id)
-    hass.data[PLANT_DOMAIN][entry.entry_id][ATTR_PLANT].async_write_ha_state()
+    entry.runtime_data.plant.async_write_ha_state()
     await hass.async_block_till_done()
 
 
@@ -65,7 +69,7 @@ async def _turn_off_automations(hass: HomeAssistant) -> None:
 
 
 def _plant_entity_id(hass: HomeAssistant, entry) -> str:
-    return hass.data[PLANT_DOMAIN][entry.entry_id][ATTR_PLANT].entity_id
+    return entry.runtime_data.plant.entity_id
 
 
 async def test_plant_problem_names_the_problems(
@@ -170,3 +174,167 @@ async def test_plant_needs_water_reports_the_reading(
         events[0].data["name"] == hass.states.get(plant_id).attributes["friendly_name"]
     )
     assert float(events[0].data["moisture"]) == 5
+
+
+async def _digest_setup(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> tuple[FakeTodoList, dict]:
+    """A care list, two plants and a phone, just before the digest's time."""
+    freezer.move_to(dt_util.now().replace(hour=8, minute=59, second=0))
+    todo_list = await _setup_todo_list(hass)
+    hass.states.async_set("plant.aloe", "ok", {"friendly_name": "Aloe"})
+    hass.states.async_set("plant.monstera", "ok", {"friendly_name": "Monstera"})
+    phone_entry = MockConfigEntry(domain="mobile_app")
+    phone_entry.add_to_hass(hass)
+    phone = dr.async_get(hass).async_get_or_create(
+        config_entry_id=phone_entry.entry_id,
+        identifiers={("mobile_app", "pixel")},
+        name="Pixel 8",
+    )
+    inputs = {
+        "todo_list": "todo.plants",
+        "times": ["09:00"],
+        "phones": [phone.id],
+        "notify_entities": ["notify.chat"],
+    }
+    return todo_list, inputs
+
+
+def _add_open(todo_list: FakeTodoList, **fields) -> TodoItem:
+    return todo_list.add_existing(status=TodoItemStatus.NEEDS_ACTION, **fields)
+
+
+async def _run_digest(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    freezer.tick(timedelta(minutes=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
+async def test_care_digest_lists_due_items_once(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, installed_blueprints
+) -> None:
+    todo_list, inputs = await _digest_setup(hass, freezer)
+    today = dt_util.now().date()
+    water = _add_open(
+        todo_list, summary="Water Aloe", due=today, description="plant.aloe · water"
+    )
+    fertilize = _add_open(
+        todo_list,
+        summary="Fertilize Aloe",
+        due=today - timedelta(days=2),
+        description="plant.aloe · fertilize",
+    )
+    prune = _add_open(
+        todo_list,
+        summary="Prune Monstera",
+        due=today,
+        description="plant.monstera · prune",
+    )
+    _add_open(
+        todo_list,
+        summary="Repot Monstera",
+        due=today + timedelta(days=1),
+        description="plant.monstera · repot",
+    )
+    _add_open(
+        todo_list, summary="Water Fern", due=today, description="plant.fern · water"
+    )
+    er.async_get(hass).async_get_or_create(
+        "plant", "test", "fern", suggested_object_id="fern"
+    )
+    label = lr.async_get(hass).async_create("No digest")
+    er.async_get(hass).async_update_entity("plant.fern", labels={label.label_id})
+    reservoir = _add_open(
+        todo_list,
+        summary="Fill reservoir",
+        due=today,
+        description="plant.fern · task:fill-reservoir\nplant.aloe · task:fill-reservoir",
+    )
+    _add_open(
+        todo_list,
+        summary="Mist Fern",
+        due=today,
+        description="plant.fern · task:mist",
+    )
+    _add_open(todo_list, summary="Buy soil", due=today)
+    todo_list.add_existing(
+        summary="Water Aloe",
+        due=today,
+        description="plant.aloe · water",
+        status=TodoItemStatus.COMPLETED,
+    )
+    phone_calls = async_mock_service(hass, "notify", "mobile_app_pixel_8")
+    entity_calls = async_mock_service(hass, "notify", "send_message")
+    await _use_blueprint(
+        hass,
+        "plant_care_digest.yaml",
+        {**inputs, "exclude_label": label.label_id},
+    )
+
+    await _run_digest(hass, freezer)
+
+    message = "Water Aloe, Fertilize Aloe, Prune Monstera, Fill reservoir"
+    uids = f"{water.uid},{fertilize.uid},{prune.uid},{reservoir.uid}"
+    assert len(phone_calls) == 1
+    assert phone_calls[0].data["message"] == message
+    assert phone_calls[0].data["data"]["clickAction"] == "/todo"
+    assert [a["action"] for a in phone_calls[0].data["data"]["actions"]] == [
+        f"PLANT_CARE_DONE:{uids}",
+        f"PLANT_CARE_SNOOZE:{uids}",
+    ]
+    assert [c.data["message"] for c in entity_calls] == [message]
+    await _turn_off_automations(hass)
+
+
+async def test_care_digest_sends_nothing_when_nothing_is_due(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, installed_blueprints
+) -> None:
+    todo_list, inputs = await _digest_setup(hass, freezer)
+    _add_open(
+        todo_list,
+        summary="Water Aloe",
+        due=dt_util.now().date() + timedelta(days=1),
+        description="plant.aloe · water",
+    )
+    phone_calls = async_mock_service(hass, "notify", "mobile_app_pixel_8")
+    entity_calls = async_mock_service(hass, "notify", "send_message")
+    await _use_blueprint(hass, "plant_care_digest.yaml", inputs)
+
+    await _run_digest(hass, freezer)
+
+    assert phone_calls == []
+    assert entity_calls == []
+    await _turn_off_automations(hass)
+
+
+async def test_care_digest_buttons_tick_off_and_snooze_open_tasks(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, installed_blueprints
+) -> None:
+    todo_list, inputs = await _digest_setup(hass, freezer)
+    today = dt_util.now().date()
+    water = _add_open(
+        todo_list, summary="Water Aloe", due=today, description="plant.aloe · water"
+    )
+    prune = _add_open(
+        todo_list,
+        summary="Prune Monstera",
+        due=today,
+        description="plant.monstera · prune",
+    )
+    await _use_blueprint(hass, "plant_care_digest.yaml", inputs)
+
+    hass.bus.async_fire(
+        "mobile_app_notification_action",
+        {"action": f"PLANT_CARE_SNOOZE:{prune.uid},gone-uid"},
+    )
+    await hass.async_block_till_done()
+    hass.bus.async_fire(
+        "mobile_app_notification_action", {"action": f"PLANT_CARE_DONE:{water.uid}"}
+    )
+    await hass.async_block_till_done()
+
+    items = {item.uid: item for item in todo_list.todo_items}
+    assert items[water.uid].status == TodoItemStatus.COMPLETED
+    assert items[prune.uid].status == TodoItemStatus.NEEDS_ACTION
+    assert items[prune.uid].due == today + timedelta(days=1)
+    await _turn_off_automations(hass)

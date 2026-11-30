@@ -37,6 +37,26 @@
       },
       "vpd": {
         "name": "Déficit de presión de vapor"
+      },
+      "next_watering": {
+        "name": "Próximo riego"
+      },
+      "plants_needing_attention": {
+        "name": "Plantas que necesitan atención",
+        "state_attributes": {
+          "plants": {
+            "name": "Plantas"
+          }
+        }
+      },
+      "tasks_needing_attention": {
+        "name": "Tareas pendientes"
+      },
+      "overdue_tasks": {
+        "name": "Tareas vencidas"
+      },
+      "plants_with_problem": {
+        "name": "Plantas con un problema"
       }
     },
     "number": {
@@ -138,6 +158,9 @@
         "vpd_status": {
           "name": "Estado del VPD"
         },
+        "care_todo_list": {
+          "name": "Lista de tareas de cuidado"
+        },
         "care_watering": {
           "name": "Riego"
         },
@@ -220,6 +243,9 @@
           "entity_picture": "URL de la imagen"
         }
       }
+    },
+    "abort": {
+      "already_configured": "El resumen de plantas ya está configurado."
     }
   },
   "options": {
@@ -286,6 +312,11 @@
           "description": "ID de la entidad del nuevo sensor. Dejar en blanco para eliminar el sensor."
         }
       }
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "Resumen de plantas"
     }
   }
 }

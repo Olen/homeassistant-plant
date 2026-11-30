@@ -6,9 +6,8 @@ it through a real config-entry platform - rather than the shared component's
 default, config-entry-less platform - gives the entity's ``EntityPlatform`` a
 ``config_entry``. Home Assistant then attaches the entity's device and registers
 the entity registry entry to that config entry natively
-(``entity_platform.async_add_entities``), so the integration no longer needs to
-patch the device/entity registries by hand, and HA Core 2026.8 no longer warns
-that a device is attached to an entity without a config entry.
+(``entity_platform.async_add_entities``), so the integration does not patch the
+device/entity registries by hand.
 
 The ``PlantDevice`` instance is created in ``__init__.async_setup_entry`` (it is
 needed there for the utility sensor wiring) and stashed under the entry's data;
@@ -20,18 +19,17 @@ the entity still always has a valid, stable platform (issue #487).
 
 from __future__ import annotations
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import ATTR_PLANT, DOMAIN
+from .plant_data import PlantConfigEntry
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    entry: PlantConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the PlantDevice for this config entry to its bound platform."""
-    plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+    plant = entry.runtime_data.plant
     async_add_entities([plant])
