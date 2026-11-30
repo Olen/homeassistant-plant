@@ -100,7 +100,7 @@ The plant adds one task at a time. While "Water Aloe" is in the list and not tic
 **On a schedule.** The next task is due one interval after the care was last given. To find out when that was, the plant looks at two things and uses the later one:
 
 - the plant's care event (`event.aloe_watered` and so on). It fires for every watering or fertilizing the plant sees or that you tick off, so it also covers care you gave while the plant used another list, care from before you chose a list, and care you recorded for an earlier day with [`plant.mark_cared`](#recording-care-yourself-plantmark_cared);
-- the last time a task of that kind was ticked off in the list. That matters if the event has been reset, or if you ticked a task off while Home Assistant was not running.
+- the last time a task of that kind was ticked off in the list. Lists that keep a completion time (such as Local To-do and CalDAV) give the exact day it was done.
 
 If the care has never been recorded before, the first task is due one interval from today. The plant was most likely just set up and seen to.
 
