@@ -236,13 +236,13 @@ Four of the checkboxes also steer [care tasks](#-care-tasks) and the plant-care 
 
 | Checkbox | Checked | Unchecked |
 |----------|---------|-----------|
-| Use soil moisture as problem trigger | Moisture problems are raised. Water items are opened and closed by the moisture sensor (the sensor closing an item records `watered`). On the plant-care card, «Done» asks first, for the times the sensor missed a watering. | No moisture problems are raised. Watering follows the watering interval (if set). A watering is either detected by the moisture sensor (if there is one) or recorded when you press «Done» on the plant-care card. |
-| Use conductivity as problem trigger | Conductivity problems are raised. Fertilize items are opened and closed by the conductivity sensor (the sensor closing an item records `fertilized`). On the plant-care card, «Done» asks first, for the times the sensor missed a fertilizing. | No conductivity problems are raised. Fertilizing follows the fertilize interval (if set). A fertilizing is either detected by the conductivity sensor (if there is one) or recorded when you press «Done» on the plant-care card. |
-| Use illuminance as problem trigger | Light problems, which turn the card's Light & soil row red. No care items. | No light problem from illuminance, so the card shows no warning. |
-| Use daily light integral (DLI) as problem trigger | Light problems, which turn the card's Light & soil row red. No care items. | No light problem from DLI, so the card shows no warning. |
+| Use soil moisture as problem trigger | Moisture problems are raised. The plant adds "Water …" to the to-do list when the soil is too dry, and ticks it off when the moisture sensor shows a watering (and `watered` fires). On the plant-care card, «Done» asks first, for the times the sensor missed a watering. | No moisture problems are raised. Watering follows the watering interval (if set). A watering is either detected by the moisture sensor (if there is one) or recorded when you press «Done» on the plant-care card. |
+| Use conductivity as problem trigger | Conductivity problems are raised. The plant adds "Fertilize …" to the to-do list when the conductivity is too low, and ticks it off when the conductivity sensor shows a fertilizing (and `fertilized` fires). On the plant-care card, «Done» asks first, for the times the sensor missed a fertilizing. | No conductivity problems are raised. Fertilizing follows the fertilize interval (if set). A fertilizing is either detected by the conductivity sensor (if there is one) or recorded when you press «Done» on the plant-care card. |
+| Use illuminance as problem trigger | Light problems, which turn the card's Light & soil row red. No care tasks. | No light problem from illuminance, so the card shows no warning. |
+| Use daily light integral (DLI) as problem trigger | Light problems, which turn the card's Light & soil row red. No care tasks. | No light problem from DLI, so the card shows no warning. |
 
 - A checked trigger wins over an interval for the same care type.
-- Changing a checkbox removes that care type's open items; the new mode plans its own.
+- Changing a checkbox removes the waiting task of that kind from the to-do list; the plant then adds one the new way.
 - Uncheck a trigger when you don't trust that sensor.
 
 > [!NOTE]
@@ -287,7 +287,7 @@ Core Home Assistant ships generic purpose triggers too, like `temperature.crosse
 
   "Stale" means the source sensor is `unavailable`/`unknown`, or simply hasn't reported within a window (`for`, default **24 hours**). A sensor that keeps reporting the same value counts as reporting. A grace period means it does **not** false-alarm at restart, when a sensor briefly reads `unknown` before its own integration populates it — staleness only fires once the source is genuinely still dead after the full window elapses.
 
-- **Care:** `plant.watered` / `plant.fertilized` / `plant.repotted` / `plant.pruned`. `watered` fires when soil moisture rises at least 10 points within 6 hours, or when soil that was too dry is moist enough again, with or without a to-do list. `fertilized` works much the same way for conductivity: it fires when conductivity rises at least 200 µS/cm from one reading to the next, or when it is no longer low. Conductivity often rises together with moisture when you water, so a watering can also fire `fertilized`. All four also fire when the matching [care task](#-care-tasks) is ticked off, and when care is recorded with [`plant.mark_cared`](#recording-care-with-plantmark_cared). `trigger.entity_id` is the plant. See [How the plant notices care](#how-the-plant-notices-care).
+- **Care:** `plant.watered` / `plant.fertilized` / `plant.repotted` / `plant.pruned`. `watered` fires when soil moisture rises at least 10 points within 6 hours, or when soil that was too dry is moist enough again, with or without a to-do list. `fertilized` works much the same way for conductivity: it fires when conductivity rises at least 200 µS/cm from one reading to the next, or when it is no longer low. Conductivity often rises together with moisture when you water, so a watering can also fire `fertilized`. All four also fire when the matching [care task](#-care-tasks) is ticked off, and when care is recorded with [`plant.mark_cared`](docs/care-tasks.md#recording-care-yourself-plantmark_cared). `trigger.entity_id` is the plant. See [How the plant notices care](docs/care-tasks.md#how-the-plant-sees-that-you-watered-or-fertilized).
 
 ### Targeting
 
@@ -421,134 +421,26 @@ If you set up a plant without a particular sensor (e.g. you didn't have a CO2 or
 
 ## ✅ Care Tasks
 
-A plant can keep its care tasks in a Home Assistant to-do list: "Water Monstera", "Fertilize Aloe", "Repot Ficus". The plant adds a task when it is time, and ticks it off when it sees that the job is done. You can tick tasks off yourself too, on the [flower care card](https://github.com/Olen/lovelace-flower-card#-flower-care-card) or in the **To-do lists** panel.
+Plant Monitor can remind you to water, fertilize, repot and prune your plants. Choose a to-do list for a plant, and it adds tasks such as "Water Aloe" to that list when care is due. A task comes either from a sensor (the soil is too dry) or from a schedule (every 7 days). When the moisture or conductivity sensor shows that you watered or fertilized, the plant ticks the task off by itself. Otherwise you tick it off on the [flower care card](https://github.com/Olen/lovelace-flower-card#-flower-care-card) or in the **To-do lists** panel.
 
-The plant stores nothing itself: open items are your reminders, and completed items are the history.
+A plant with a moisture sensor also gets a **Next watering** sensor that tells when the soil will be dry. And every plant has care events (`event.<plant>_watered` and so on) and triggers (`plant.watered` and so on) that fire when it gets care, with or without a to-do list.
+
+**To turn it on:** go to **Settings** → **Devices & Services** → **Plant Monitor** → *Your Plant* → **Configure** → **Care tasks**, pick a to-do list (or type a name to create one), and set how often to water, fertilize, repot and prune.
+
+**Example:** a plant with a moisture sensor. Set "Fertilize every 28 days" and leave **Use soil moisture as problem trigger** checked. The plant adds "Water Aloe" when the soil gets too dry and ticks it off when you have watered. "Fertilize Aloe" is due 28 days after you last fertilized; press **Done** when you have done it, and the next one is added.
+
+**Everything else** — the three ways each task can work, how the plant sees that you watered, the forecast, recording care for an earlier day with `plant.mark_cared`, and which to-do lists work — is in **[docs/care-tasks.md](docs/care-tasks.md)**.
 
 > [!NOTE]
-> Feedback is welcome in [#581](https://github.com/Olen/homeassistant-plant/issues/581). All options, rules and attributes are described in **[docs/care-tasks.md](docs/care-tasks.md)**.
-
-### Turning it on
-
-1. Go to **Settings** → **Devices & Services** → **Plant Monitor** → *Your Plant* → **Configure** → **Care tasks**
-2. Pick an existing to-do list, or type a name to create a new Local To-do list ("Plants" is suggested). Plants that use the same list share it.
-3. Optionally set how often to water, fertilize, repot and prune, in days (0 = off).
-4. Optionally change how many days ahead of the [predicted dry day](#-next-watering-forecast) a watering is added (default 1, 0 = off).
-
-To switch care tasks off, clear the list. The plant's open items are removed; completed ones stay as history.
-
-### Sensor, schedule or nothing
-
-There are four care tasks: watering, fertilizing, repotting and pruning. Each one works in one of three ways. You choose by checking or unchecking "Use … as problem trigger" for the sensor (see [Problem Reports](#️-problem-reports)), and by setting an interval under **Care tasks**. You need a to-do list for any tasks to appear.
-
-**The sensor decides** (checkbox checked, and the plant has that sensor). When the soil gets too dry, or the conductivity too low, the plant shows a problem and adds a task to your to-do list, due today. With a moisture sensor, the watering task can also come a day or so early, from the [forecast](#-next-watering-forecast). The task goes away by itself when the sensor sees that the plant was watered or fertilized. If you tick it off yourself instead, a new task appears the next time the reading drops too low, or when Home Assistant restarts.
-
-**A fixed schedule** (checkbox unchecked, interval set). The sensor never raises a problem or adds a task. Instead there is always one task waiting, due the set number of days after the last time it was done. The very first one is due one interval from today. Tick it off, and the next one is planned straight away. Repotting and pruning always work this way, because no sensor can tell.
-
-**Nothing** (checkbox unchecked, interval 0). No problems and no tasks. The card still shows the care advice from OpenPlantbook.
-
-If both apply (checkbox checked *and* an interval set), the sensor wins.
-
-### Ticking tasks off
-
-- **On the flower care card:** press **Done**. A task that is not due yet, or one the sensor closes by itself, asks first. The question has a **Done on** date, so you can record a job you did yesterday.
-- **In the To-do lists panel:** tick the item off like any other. When the list keeps a completion time, the next task counts from that.
-- **By itself:** a watering or fertilizing the plant notices ticks the task off, whichever way you set it up.
-- **From an automation or script:** use the [`plant.mark_cared`](#recording-care-with-plantmark_cared) action.
-
-### How the plant notices care
-
-Whatever you choose, the plant watches for signs that you have done the job, also without a to-do list.
-
-- **Watering:** soil moisture rises at least 10 points within 6 hours, or soil that was too dry is moist enough again. A slow fill (a wick, bottom watering) counts too, and two pours within a few hours count as one watering.
-- **Fertilizing:** conductivity rises at least 200 µS/cm from one reading to the next, or conductivity that was too low is high enough again. Conductivity often rises together with moisture when you water, so a watering can also be recorded as a fertilizing.
-
-When the plant sees either, it records it ("watered", "fertilized"), ticks off the open task, and on a schedule plans the next one. The exact rules are in [docs/care-tasks.md](docs/care-tasks.md#noticing-care).
-
-### 🔮 Next watering forecast
-
-A plant with a moisture sensor gets a **Next watering** sensor (for example `sensor.monstera_next_watering`): the time the soil is expected to reach the plant's minimum moisture. After each watering, the plant draws a straight line through the moisture readings as the soil dries, and sees where it crosses the minimum. It works with or without a to-do list, and needs the recorder.
-
-The sensor stays empty until there is something to go on: at least 12 hours of readings since the last watering. Its attributes say how good the forecast is:
-
-| Attribute | Meaning |
-|-----------|---------|
-| `readings` | How many points the line was drawn through |
-| `fit_error` | How far the readings scatter around the line, in moisture points |
-| `margin_hours` | The dry time is the forecast ± this many hours |
-| `confident` | `true` when the forecast is reliable enough to plan by |
-
-When the forecast is confident and the soil will be dry within the **lead days** (default 1), the plant adds the watering task ahead of time, due on the predicted day. This only happens when the moisture sensor decides watering (see above). Dry soil still adds the task right away.
-
-### Fertilizing on a watering day
-
-Fertilizer usually goes in the watering can. With fertilizing on a schedule, the fertilize task moves onto the watering day when the next watering is within 3 days of it. It never comes before half the interval has passed since the last fertilizing, and a task you moved yourself stays where you put it.
-
-The watering day comes from the open watering task, or from the next-watering forecast once it is confident.
-
-### Recording care with `plant.mark_cared`
-
-Records that a plant was watered, fertilized, repotted or pruned, today or on an earlier day. It ticks off the open task, and on a schedule plans the next one from that day.
-
-```yaml
-action: plant.mark_cared
-target:
-  entity_id: plant.monstera
-data:
-  care: water          # water, fertilize, repot or prune
-  date: "2026-11-29"   # optional, today if left out; not in the future
-```
-
-You can also target a device, an area, a floor or a label. It works without a to-do list too: then it only records the care.
-
-### Care events
-
-Each plant has one event entity per care type: `event.<plant>_watered`, `_fertilized`, `_repotted` and `_pruned`. Each one reports when that care was given, for the **Event received** trigger and the logbook. The `done` attribute is the day the care was given. The [`plant.watered`, `plant.fertilized`, `plant.repotted` and `plant.pruned` triggers](#the-trigger--condition-families) fire on the same events.
-
-### The to-do list
-
-Each item has a line such as `plant.aloe_vera · fertilize` in its description. The plant uses it to find its own items, so leave that line in place when you edit an item. Everything else in the list is left alone, so the plants can share a list with your own items. The item names ("Water Aloe vera") are in your Home Assistant language.
-
-You can add your own tasks for a plant, such as "Fill reservoir", with a line like `plant.aloe_vera · task:fill_reservoir`. The plant does not touch these, but the [flower care card](https://github.com/Olen/lovelace-flower-card#extra-tasks), the [plant summary](#-plant-summary) and the [care digest blueprint](#blueprints) show them.
-
-To know *when* an item was completed, the list has to report it. Local To-do, CalDAV, Google Tasks and iCloud do. With other lists, the next item is counted from when the plant saw the item ticked off.
-
-Good to know:
-
-- **Moving to another list** removes the open items from the old list. The plant remembers when each care was last done, so the new tasks are not reset to today.
-- **Changing an interval** moves the open task by the difference.
-- **Checking or unchecking a problem trigger** removes that care type's open tasks; the new mode plans its own.
-- **Renaming a plant** renames its open tasks too.
-- **A list that is gone, or cannot hold care items,** shows up under **Settings** → **System** → **Repairs**. Pick another list under **Care tasks**. A list that is only unavailable for a while (a cloud list that does not answer) is not a repair: the plant keeps going and catches up when it is back.
-
-### On a dashboard
-
-The [flower care card](https://github.com/Olen/lovelace-flower-card#-flower-care-card) shows one plant's tasks with **Done** and snooze buttons, and the [flower care agenda](https://github.com/Olen/lovelace-flower-card#️-flower-care-agenda) lists the tasks of all your plants in one card. Both come with the flower card.
+> Feedback is welcome in [#581](https://github.com/Olen/homeassistant-plant/issues/581).
 
 ---
 
 ## 📋 Plant Summary
 
-When you set up your first plant, Plant Monitor also adds a **Plant summary** device. It counts, for the whole home:
+When you set up your first plant, Plant Monitor also adds a **Plant summary** device. Its four sensors count, for the whole home, the plants needing attention, the tasks needing attention, the overdue tasks, and the plants with a problem. Use them on a dashboard, or in an automation that tells you when something is overdue.
 
-| Sensor | Counts |
-|--------|--------|
-| **Plants needing attention** (`sensor.plant_summary_plants_needing_attention`) | Plants with a task due today or earlier, or an active problem |
-| **Tasks needing attention** (`sensor.plant_summary_tasks_needing_attention`) | Tasks due today or earlier |
-| **Overdue tasks** (`sensor.plant_summary_overdue_tasks`) | Tasks due before today |
-| **Plants with a problem** (`sensor.plant_summary_plants_with_a_problem`) | Plants with an active problem |
-
-Tasks are the care tasks and your own `task:` items in the plants' to-do lists. A task without a due date counts as due now, and a task shared by several plants is counted once.
-
-**Plants needing attention** has a `plants` attribute with the details: each plant's name, its due tasks and its problems. Use it for a dashboard or a notification:
-
-```jinja
-{% for plant in state_attr('sensor.plant_summary_plants_needing_attention', 'plants') %}
-  {{ plant.name }}: {{ plant.tasks | map(attribute='summary') | join(', ') }}
-{% endfor %}
-```
-
-The summary is created without asking. If you don't want it, disable the **Plant summary** entry under **Settings** → **Devices & Services** → **Plant Monitor**. Deleting it is not enough: it comes back the next time a plant is set up, for example at the next restart.
+To turn it off, disable the **Plant summary** entry under **Settings** → **Devices & Services** → **Plant Monitor**. Details: [docs/care-tasks.md](docs/care-tasks.md#plant-summary).
 
 ---
 
@@ -601,7 +493,7 @@ The card supports both °C and °F:
 
 ![Temperature units](https://user-images.githubusercontent.com/203184/181259071-58622446-3e24-4f93-8334-293748958bd2.png)
 
-The flower card also comes with a **flower care card** and a **flower care agenda** for [care tasks](#-care-tasks). See [On a dashboard](#on-a-dashboard).
+The flower card also comes with a **flower care card** and a **flower care agenda** for [care tasks](#-care-tasks). See the [flower card documentation](https://github.com/Olen/lovelace-flower-card#-flower-care-card).
 
 > [!TIP]
 > Writing your own card? The cards read a plant through the `plant/get_info` websocket command, described in **[docs/get_info.md](docs/get_info.md)**.
