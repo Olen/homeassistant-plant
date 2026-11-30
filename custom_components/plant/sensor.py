@@ -477,6 +477,21 @@ class PlantCurrentStatus(RestoreSensor):
             unsub()
         self._tracker.clear()
 
+    def _restore_external_sensor(self, state: State) -> None:
+        """Take the source from the saved state, for meters without a config key."""
+        if ATTR_EXTERNAL_SENSOR in state.attributes:
+            _LOGGER.debug(
+                "Restoring %s external sensor from state: %s",
+                self.entity_id,
+                state.attributes[ATTR_EXTERNAL_SENSOR],
+            )
+            self.replace_external_sensor(state.attributes[ATTR_EXTERNAL_SENSOR])
+        else:
+            _LOGGER.debug(
+                "No external_sensor in restored state for %s",
+                self.entity_id,
+            )
+
     async def async_added_to_hass(self) -> None:
         """Handle entity which will be added."""
         await super().async_added_to_hass()
@@ -504,18 +519,10 @@ class PlantCurrentStatus(RestoreSensor):
                     ATTR_UNIT_OF_MEASUREMENT
                 ]
 
-            if ATTR_EXTERNAL_SENSOR in state.attributes:
-                _LOGGER.debug(
-                    "Restoring %s external sensor from state: %s",
-                    self.entity_id,
-                    state.attributes[ATTR_EXTERNAL_SENSOR],
-                )
-                self.replace_external_sensor(state.attributes[ATTR_EXTERNAL_SENSOR])
-            else:
-                _LOGGER.debug(
-                    "No external_sensor in restored state for %s",
-                    self.entity_id,
-                )
+            # A meter with a config key takes its source from the config entry;
+            # a state saved before a replacement would bring the old one back
+            if self._config_key is None:
+                self._restore_external_sensor(state)
         else:
             _LOGGER.debug("No restore data for %s", self.entity_id)
         _LOGGER.debug(
