@@ -65,7 +65,6 @@ from .config_flow import update_plant_options
 from .const import (
     ATTR_BRIGHTNESS,
     ATTR_CARE,
-    ATTR_CARE_EVENTS,
     ATTR_CARE_PREFIX,
     ATTR_CARE_TODO_LIST,
     ATTR_CO2,
@@ -81,7 +80,6 @@ from .const import (
     ATTR_MIN,
     ATTR_MOISTURE,
     ATTR_NEW_SENSOR,
-    ATTR_PLANT,
     ATTR_PROBLEMS,
     ATTR_SENSOR,
     ATTR_SENSORS,
@@ -134,6 +132,7 @@ from .const import (
 from .detection import RiseDetector
 from .event import PlantCareEvent
 from .frontend import async_setup_card
+from .plant_data import PlantConfigEntry, PlantData, has_plant_data, loaded_plants
 from .plant_helpers import PlantHelper, display_name
 from .services import async_setup_services
 from .summary import (
@@ -147,8 +146,7 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.EVENT, Platform.NUMBER, Platform.SENSOR]
 
 # Key under hass.data[DOMAIN] holding the single shared EntityComponent that
-# owns the plant.<name> entities. The leading underscore keeps it out of the
-# per-entry bookkeeping in async_unload_entry (which skips "_"-prefixed keys).
+# owns the plant.<name> entities
 DATA_COMPONENT = "_component"
 
 # Schema for native HA plant YAML configuration import
@@ -280,21 +278,19 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: PlantConfigEntry) -> bool:
     """Set up Plant from a config entry."""
     if is_summary_entry(entry):
         return await async_setup_summary_entry(hass, entry)
-    hass.data.setdefault(DOMAIN, {})
     if FLOW_PLANT_INFO not in entry.data:
         return True
     async_ensure_summary_entry(hass)
 
-    hass.data[DOMAIN].setdefault(entry.entry_id, {})
     _LOGGER.debug("Setting up config entry %s: %s", entry.entry_id, entry)
 
     plant = PlantDevice(hass, entry)
     plant.care_settings = care_settings(entry.options)
-    hass.data[DOMAIN][entry.entry_id][ATTR_PLANT] = plant
+    entry.runtime_data = PlantData(plant=plant)
 
     # Register update listener for options flow
     entry.async_on_unload(entry.add_update_listener(update_plant_options))
@@ -354,15 +350,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         # Find the meter entity across all plant config entries
         matched_meter = None
-        for entry_id in hass.data[DOMAIN]:
-            # Skip internal settings keys
-            if entry_id.startswith("_") or entry_id.endswith("_store"):
-                continue
-            if ATTR_SENSORS in hass.data[DOMAIN][entry_id]:
-                for sensor in hass.data[DOMAIN][entry_id][ATTR_SENSORS]:
-                    if sensor.entity_id == meter_entity:
-                        matched_meter = sensor
-                        break
+        for plant_data in loaded_plants(hass):
+            for sensor in plant_data.sensors:
+                if sensor.entity_id == meter_entity:
+                    matched_meter = sensor
+                    break
             if matched_meter:
                 break
         if matched_meter is None:
@@ -494,7 +486,7 @@ async def _async_start_care_tasks(
         todo_entity_id=settings.todo,
         intervals=settings.intervals,
         modes=plant.care_modes,
-        care_events=hass.data[DOMAIN][entry.entry_id][ATTR_CARE_EVENTS],
+        care_events=plant.care_events,
         moisture_status=lambda: plant.live_moisture_status,
         conductivity_status=lambda: plant.live_conductivity_status,
         predicted_watering=plant.predicted_watering_day,
@@ -555,14 +547,13 @@ def _update_care_list_issue(
     )
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: PlantConfigEntry) -> bool:
     """Unload a config entry."""
     if is_summary_entry(entry):
         return await async_unload_summary_entry(hass, entry)
     # Prevent auto-disable from firing during unload teardown
-    plant_data = hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
-    if ATTR_PLANT in plant_data:
-        plant = plant_data[ATTR_PLANT]
+    if has_plant_data(entry):
+        plant = entry.runtime_data.plant
         plant.plant_complete = False
         if plant.care_tasks is not None:
             # A removal that follows must not miss an item still being added
@@ -584,27 +575,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
     if unload_ok:
-        hass.data[DOMAIN].pop(entry.entry_id, None)
         hass.data[DATA_UTILITY].pop(entry.entry_id, None)
-        _LOGGER.debug("Remaining domain data: %s", list(hass.data[DOMAIN].keys()))
-
-        # Check for empty plant entries (skip settings keys)
-        for entry_id in list(hass.data[DOMAIN].keys()):
-            # Skip internal settings keys
-            if entry_id.startswith("_") or entry_id.endswith("_store"):
-                continue
-            if (
-                isinstance(hass.data[DOMAIN][entry_id], dict)
-                and len(hass.data[DOMAIN][entry_id]) == 0
-            ):
-                _LOGGER.debug("Removing empty entry %s", entry_id)
-                del hass.data[DOMAIN][entry_id]
-
-        # Check if only settings keys remain (no actual plant entries)
         remaining_plant_entries = [
-            k
-            for k in hass.data[DOMAIN]
-            if not k.startswith("_") and not k.endswith("_store")
+            other
+            for other in hass.config_entries.async_entries(DOMAIN)
+            if other.entry_id != entry.entry_id and has_plant_data(other)
         ]
         if len(remaining_plant_entries) == 0:
             _LOGGER.debug("Removing domain %s (no more plants)", DOMAIN)
@@ -660,13 +635,8 @@ async def ws_get_info(
         )
         return
 
-    for key in hass.data[DOMAIN]:
-        # Skip internal settings keys
-        if key.startswith("_") or key.endswith("_store"):
-            continue
-        if ATTR_PLANT not in hass.data[DOMAIN][key]:
-            continue
-        plant_entity = hass.data[DOMAIN][key][ATTR_PLANT]
+    for plant_data in loaded_plants(hass):
+        plant_entity = plant_data.plant
         if plant_entity.entity_id == msg["entity_id"]:
             try:
                 info = plant_entity.websocket_info

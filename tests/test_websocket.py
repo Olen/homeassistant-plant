@@ -13,7 +13,6 @@ from custom_components.plant.const import (
     ATTR_MAX,
     ATTR_MIN,
     ATTR_MOISTURE,
-    ATTR_PLANT,
     ATTR_SENSOR,
     ATTR_TEMPERATURE,
     DOMAIN,
@@ -32,7 +31,7 @@ class TestWebsocketGetInfo:
         hass_ws_client,
     ) -> None:
         """Test successful websocket get_info request."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Ensure plant is complete
         plant.plant_complete = True
@@ -67,7 +66,7 @@ class TestWebsocketGetInfo:
         hass_ws_client,
     ) -> None:
         """Test websocket response structure for each measurement type."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         plant.plant_complete = True
 
         client = await hass_ws_client(hass)
@@ -145,7 +144,7 @@ class TestWebsocketGetInfo:
         hass_ws_client,
     ) -> None:
         """Test websocket returns empty result when plant not complete."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Set plant as not complete
         plant.plant_complete = False
@@ -173,7 +172,7 @@ class TestWebsocketGetInfo:
         hass_ws_client,
     ) -> None:
         """Test websocket returns partial result when sensors are disabled."""
-        plant = hass.data[DOMAIN][init_integration_no_sensors.entry_id][ATTR_PLANT]
+        plant = init_integration_no_sensors.runtime_data.plant
 
         # Plant is complete but sensors have no external source and are disabled
         plant.plant_complete = True

@@ -76,8 +76,6 @@ from .const import (
     ATTR_DLI,
     ATTR_EXTERNAL_SENSOR,
     ATTR_MOISTURE,
-    ATTR_PLANT,
-    ATTR_SENSORS,
     ATTR_VPD,
     CARE_WATER,
     DATA_UPDATED,
@@ -173,7 +171,7 @@ async def async_setup_entry(
         async_add_summary_sensors(entry, async_add_entities)
         return True
     _LOGGER.debug(entry.data)
-    plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+    plant = entry.runtime_data.plant
 
     if SETUP_DUMMY_SENSORS:
         sensor_entities = [
@@ -202,7 +200,7 @@ async def async_setup_entry(
         pcurst,
     ]
     async_add_entities(plant_sensors)
-    hass.data[DOMAIN][entry.entry_id][ATTR_SENSORS] = plant_sensors
+    entry.runtime_data.sensors = plant_sensors
     plant.add_sensors(
         temperature=pcurt,
         moisture=pcurm,

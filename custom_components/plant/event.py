@@ -14,24 +14,22 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     ATTR_CARE_DONE,
-    ATTR_CARE_EVENTS,
-    ATTR_PLANT,
     CARE_EVENT_TYPES,
     DOMAIN,
 )
+from .plant_data import PlantConfigEntry
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: PlantConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add one care event entity per care type for this plant."""
-    plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+    plant = entry.runtime_data.plant
     care_events = {
         care: PlantCareEvent(entry, plant, care) for care in CARE_EVENT_TYPES
     }
-    hass.data[DOMAIN][entry.entry_id][ATTR_CARE_EVENTS] = care_events
     plant.care_events = care_events
     async_add_entities(list(care_events.values()))
 

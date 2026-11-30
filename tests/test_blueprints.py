@@ -28,8 +28,6 @@ from homeassistant.helpers import (
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
-from custom_components.plant.const import ATTR_PLANT, DOMAIN as PLANT_DOMAIN
-
 from .common import set_external_sensor_states, update_plant_sensors
 from .ha_common import (
     MockConfigEntry,
@@ -68,7 +66,7 @@ async def _set_moisture(hass: HomeAssistant, entry, moisture: float) -> None:
     """Feed a moisture reading through the plant and publish the plant's state."""
     await set_external_sensor_states(hass, moisture=moisture)
     await update_plant_sensors(hass, entry.entry_id)
-    hass.data[PLANT_DOMAIN][entry.entry_id][ATTR_PLANT].async_write_ha_state()
+    entry.runtime_data.plant.async_write_ha_state()
     await hass.async_block_till_done()
 
 
@@ -81,7 +79,7 @@ async def _turn_off_automations(hass: HomeAssistant) -> None:
 
 
 def _plant_entity_id(hass: HomeAssistant, entry) -> str:
-    return hass.data[PLANT_DOMAIN][entry.entry_id][ATTR_PLANT].entity_id
+    return entry.runtime_data.plant.entity_id
 
 
 async def test_plant_problem_names_the_problems(

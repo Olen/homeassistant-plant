@@ -22,7 +22,6 @@ from homeassistant.setup import async_setup_component
 
 from custom_components.plant import DATA_COMPONENT, async_setup
 from custom_components.plant.const import (
-    ATTR_PLANT,
     CARE_DETECTION_WINDOW,
     CARE_FIELDS,
     DOMAIN,
@@ -31,6 +30,8 @@ from custom_components.plant.const import (
     STATE_HIGH,
     STATE_LOW,
 )
+from custom_components.plant.plant_data import has_plant_data, loaded_plants
+from custom_components.plant.summary import is_summary_entry
 
 from .common import set_external_sensor_states, update_plant_sensors
 from .conftest import TEST_PLANT_NAME, TEST_PLANT_SPECIES, device_info_field
@@ -46,9 +47,7 @@ class TestIntegrationSetup:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test successful setup of a config entry."""
-        assert DOMAIN in hass.data
-        assert init_integration.entry_id in hass.data[DOMAIN]
-        assert ATTR_PLANT in hass.data[DOMAIN][init_integration.entry_id]
+        assert init_integration.runtime_data.plant is not None
 
     async def test_setup_entry_restores_missing_image(
         self,
@@ -136,14 +135,12 @@ class TestIntegrationSetup:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test unloading a config entry."""
-        assert DOMAIN in hass.data
-        assert init_integration.entry_id in hass.data[DOMAIN]
+        assert has_plant_data(init_integration)
 
         await hass.config_entries.async_unload(init_integration.entry_id)
         await hass.async_block_till_done()
 
-        # Entry should be removed from domain data
-        assert init_integration.entry_id not in hass.data.get(DOMAIN, {})
+        assert not has_plant_data(init_integration)
 
     async def test_plant_entity_added_via_shared_component(
         self,
@@ -160,7 +157,7 @@ class TestIntegrationSetup:
         domain-level component must own the entity so ``entity.platform`` is set.
         """
         entry_id = init_integration.entry_id
-        plant = hass.data[DOMAIN][entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # The entity carries a valid platform reference...
         assert plant.platform is not None
@@ -176,7 +173,6 @@ class TestIntegrationSetup:
         assert plant.platform is component._platforms[entry_id]
         assert plant.platform.config_entry is not None
         assert plant.platform.config_entry.entry_id == entry_id
-        assert "component" not in hass.data[DOMAIN][entry_id]
 
     async def test_shared_component_survives_unload(
         self,
@@ -193,7 +189,7 @@ class TestIntegrationSetup:
         await hass.async_block_till_done()
 
         # Entry data is gone, but the shared component is retained.
-        assert init_integration.entry_id not in hass.data.get(DOMAIN, {})
+        assert not has_plant_data(init_integration)
         assert DATA_COMPONENT in hass.data.get(DOMAIN, {})
 
     async def test_reload_entry(
@@ -221,7 +217,7 @@ class TestIntegrationSetup:
         assert entry.state is ConfigEntryState.LOADED
         # The plant entity is live again (not a stale/unknown orphan)
         assert hass.states.get(plant_entity_id) is not None
-        assert ATTR_PLANT in hass.data[DOMAIN][init_integration.entry_id]
+        assert entry.runtime_data.plant is not None
 
     async def test_reload_no_platform_warning(
         self,
@@ -290,7 +286,7 @@ class TestIntegrationSetup:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test update_registry pushes a new species to the existing device."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         device_registry = dr.async_get(hass)
 
         plant.display_species = "Ficus lyrata"
@@ -345,8 +341,29 @@ class TestIntegrationSetup:
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-        # Should still be in hass.data[DOMAIN] but not fully set up
-        assert DOMAIN in hass.data
+        assert entry.state is ConfigEntryState.LOADED
+        assert not has_plant_data(entry)
+
+    async def test_loaded_plants_skips_summary_and_unloaded(
+        self,
+        hass: HomeAssistant,
+        init_integration: MockConfigEntry,
+    ) -> None:
+        """Only plant entries that are set up are listed, never the summary."""
+        await hass.async_block_till_done()
+        summary_entries = [
+            entry
+            for entry in hass.config_entries.async_entries(DOMAIN)
+            if is_summary_entry(entry)
+        ]
+        assert summary_entries[0].state is ConfigEntryState.LOADED
+
+        assert loaded_plants(hass) == [init_integration.runtime_data]
+
+        await hass.config_entries.async_unload(init_integration.entry_id)
+        await hass.async_block_till_done()
+
+        assert loaded_plants(hass) == []
 
 
 class TestPlantDevice:
@@ -358,7 +375,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test plant device state is OK when all readings are within thresholds."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Set values within thresholds
         await set_external_sensor_states(
@@ -380,7 +397,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test plant device shows problem when moisture is too low."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -401,7 +418,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test plant device shows problem when moisture is too high."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -422,7 +439,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test plant device shows problem when temperature is too low."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -443,7 +460,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test plant device shows problem when temperature is too high."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -464,7 +481,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test plant device shows problem when illuminance is too high."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -485,7 +502,7 @@ class TestPlantDevice:
         init_integration_no_sensors: MockConfigEntry,
     ) -> None:
         """Test plant device state is unknown when no sensor data available."""
-        plant = hass.data[DOMAIN][init_integration_no_sensors.entry_id][ATTR_PLANT]
+        plant = init_integration_no_sensors.runtime_data.plant
         plant.update()
         assert plant.state == STATE_UNKNOWN
 
@@ -495,7 +512,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test plant device extra state attributes."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         plant.plant_complete = True
 
         await set_external_sensor_states(
@@ -532,7 +549,7 @@ class TestPlantDevice:
         The genus (first word) should be capitalized, rest should be preserved.
         E.g., "monstera deliciosa" -> "Monstera deliciosa"
         """
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         plant.plant_complete = True
         plant.update()
 
@@ -565,7 +582,7 @@ class TestPlantDevice:
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         plant.plant_complete = True
         plant.update()
 
@@ -593,7 +610,7 @@ class TestPlantDevice:
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         plant.plant_complete = True
 
         attrs = plant.extra_state_attributes
@@ -626,7 +643,7 @@ class TestPlantDevice:
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         entry_care = entry.data[FLOW_PLANT_INFO]["care"]
 
         # The live attribute must be a DISTINCT object from the entry's dict.
@@ -648,7 +665,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test plant device info."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         device_info = plant.device_info
         assert (DOMAIN, plant.unique_id) in device_info_field(
@@ -727,7 +744,7 @@ class TestPlantDevice:
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
 
         # Set all sensors - moisture below threshold, others normal
         await set_external_sensor_states(
@@ -752,7 +769,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test adding an image to the plant device."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         new_image = "https://example.com/new_plant.jpg"
         plant.add_image(new_image)
@@ -765,7 +782,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test adding a media-source image passes through as-is."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         media_source_url = "media-source://media_source/local/plants/test.jpg"
         plant.add_image(media_source_url)
@@ -782,7 +799,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test websocket info property."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Before complete, should return empty dict
         plant.plant_complete = False
@@ -812,7 +829,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test plant device shows problem when conductivity is too low."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -833,7 +850,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test plant device shows problem when conductivity is too high."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -854,7 +871,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test plant device shows problem when humidity is too low."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -875,7 +892,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test plant device shows problem when humidity is too high."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -896,7 +913,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test plant device shows problem when CO2 is too low."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -918,7 +935,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test plant device shows problem when CO2 is too high."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -940,7 +957,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test plant device shows problem when soil temperature is too low."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -962,7 +979,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test plant device shows problem when soil temperature is too high."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -1048,7 +1065,7 @@ class TestPlantDevice:
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -1134,7 +1151,7 @@ class TestPlantDevice:
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -1230,7 +1247,7 @@ class TestPlantDevice:
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -1327,7 +1344,7 @@ class TestPlantDevice:
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -1352,7 +1369,7 @@ class TestPlantDevice:
         """Test plant device shows problem when DLI is too low."""
         from unittest.mock import PropertyMock, patch
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Set all normal values first
         await set_external_sensor_states(
@@ -1401,7 +1418,7 @@ class TestPlantDevice:
         """Test plant device shows problem when DLI is too high."""
         from unittest.mock import PropertyMock, patch
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Set all normal values first
         await set_external_sensor_states(
@@ -1450,7 +1467,7 @@ class TestPlantDevice:
         """Test plant device shows OK when DLI is within thresholds."""
         from unittest.mock import PropertyMock, patch
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Set all normal values first
         await set_external_sensor_states(
@@ -1497,7 +1514,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that sensor status is reset when sensor becomes unavailable."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # First set moisture to trigger problem state
         await set_external_sensor_states(
@@ -1530,7 +1547,7 @@ class TestPlantDevice:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that sensor status is reset when external sensor is removed."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # First set temperature to trigger problem state
         await set_external_sensor_states(
@@ -1565,7 +1582,7 @@ class TestPlantDevice:
         """Test plant recovers from problem state when DLI sensor becomes unavailable."""
         from unittest.mock import PropertyMock, patch
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Set normal sensor values
         await set_external_sensor_states(
@@ -1634,7 +1651,7 @@ class TestHysteresis:
         Default moisture: min=20, max=60; the band is the 2-point moisture minimum
         (5% of 20 would be 1). Enters PROBLEM at <20, stays PROBLEM until >22.
         """
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Step 1: Drop below min → PROBLEM
         await set_external_sensor_states(
@@ -1686,7 +1703,7 @@ class TestHysteresis:
         being crossed: band_high = 60 * 5% = 3.0.
         Enters PROBLEM at >60, should stay PROBLEM until <57.
         """
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Step 1: Rise above max → PROBLEM
         await set_external_sensor_states(
@@ -1737,7 +1754,7 @@ class TestHysteresis:
         min=20: a 5% band (1 point) would clear at 22 and flap on an 18/22
         flicker; the 2-point moisture minimum holds LOW until >22.
         """
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         statuses = []
         for moisture in (18.0, 22.0, 18.0, 22.0, 18.0, 22.0, 23.0):
             await set_external_sensor_states(
@@ -1761,7 +1778,7 @@ class TestHysteresis:
         """A 2-point minimum band in a 2-point range must still let LOW clear."""
         from types import SimpleNamespace
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         min_entity = SimpleNamespace(state="40", entity_id="number.min")
         max_entity = SimpleNamespace(state="42", entity_id="number.max")
 
@@ -1790,7 +1807,7 @@ class TestHysteresis:
         being crossed: band_low = 10 * 5% = 0.5.
         Enters at <10, clears at >10.5.
         """
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Drop below min
         await set_external_sensor_states(
@@ -1839,7 +1856,7 @@ class TestHysteresis:
         above the min threshold should read OK, not be held as LOW. (The plant
         may already read OK at startup from the live external sensor.)
         """
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Ensure no LOW state before reading (live refresh may have set ok already)
         assert plant.moisture_status != STATE_LOW
@@ -1868,7 +1885,7 @@ class TestHysteresis:
 
         After reset, returning within band should be OK (fresh state).
         """
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Enter PROBLEM
         await set_external_sensor_states(
@@ -1910,7 +1927,7 @@ class TestHysteresis:
         Default illuminance: min=0, max=100000, range=100000, band=5000.
         Enters at >100000, clears at <95000.
         """
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Rise above max
         await set_external_sensor_states(
@@ -1964,7 +1981,7 @@ class TestHysteresis:
         """
         from unittest.mock import PropertyMock, patch
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Set normal sensor values first
         await set_external_sensor_states(
@@ -2033,7 +2050,7 @@ class TestHysteresis:
         threshold being crossed: band_low = 500 * 5% = 25.
         Enters LOW at <500, clears at >525.
         """
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Drop below min
         await set_external_sensor_states(
@@ -2088,7 +2105,7 @@ class TestHysteresis:
         above the min, but trapped in the old span-based band). With a
         threshold-relative band (min * 5%), conductivity clears at >525.
         """
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Drop below min → PROBLEM
         await set_external_sensor_states(
@@ -2133,7 +2150,7 @@ class TestHysteresis:
         """
         from types import SimpleNamespace
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         min_entity = SimpleNamespace(state="-10", entity_id="number.min")
         max_entity = SimpleNamespace(state="40", entity_id="number.max")
 
@@ -2163,7 +2180,7 @@ class TestHysteresis:
         """
         from types import SimpleNamespace
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         min_entity = SimpleNamespace(state="98", entity_id="number.min")
         max_entity = SimpleNamespace(state="100", entity_id="number.max")
 
@@ -2191,7 +2208,7 @@ class TestHysteresis:
         When a threshold number entity has state 'unavailable', the plant
         should keep its current status rather than raising ValueError.
         """
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # First establish a known state
         await set_external_sensor_states(
@@ -2220,7 +2237,7 @@ class TestHysteresis:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that unknown threshold entities don't crash _check_threshold."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Establish a LOW moisture state
         await set_external_sensor_states(
@@ -2256,7 +2273,7 @@ class TestHysteresis:
         _check_threshold must treat this the same as an unavailable/unknown
         threshold and preserve the current status instead of crashing.
         """
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         await set_external_sensor_states(
             hass,
@@ -2441,7 +2458,7 @@ class TestMoistureGracePeriod:
         )
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Step 1: Start with normal moisture
         await set_external_sensor_states(
@@ -2518,7 +2535,7 @@ class TestMoistureGracePeriod:
         )
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Start with normal moisture
         await set_external_sensor_states(
@@ -2590,7 +2607,7 @@ class TestMoistureGracePeriod:
         )
         await hass.async_block_till_done()  # 10 minutes
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Freeze time BEFORE any reading so grace-period timing is fully
         # deterministic (no real-clock leak into utility-meter timers).
@@ -2668,7 +2685,7 @@ class TestMoistureGracePeriod:
         )
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Start normal
         await set_external_sensor_states(
@@ -2725,7 +2742,7 @@ class TestMoistureGracePeriod:
         )
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Start with moisture data and active grace period
         from homeassistant.util import dt as dt_util
@@ -2769,7 +2786,7 @@ class TestMoistureGracePeriod:
         )
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Setup active grace period
         from homeassistant.util import dt as dt_util
@@ -2810,7 +2827,7 @@ class TestMoistureGracePeriod:
         )
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Setup active grace period
         from homeassistant.util import dt as dt_util
@@ -2847,7 +2864,7 @@ class TestMoistureGracePeriod:
             init_integration, options={FLOW_MOISTURE_GRACE_PERIOD: 3600}
         )
         await hass.async_block_till_done()
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         for moisture in (40.0, 47.0, 54.0, 61.0):
             freezer.tick(CARE_DETECTION_WINDOW + timedelta(hours=1))
@@ -2866,7 +2883,7 @@ class TestMoistureGracePeriod:
         """Test that default grace period value is 0 (disabled)."""
         from custom_components.plant.const import DEFAULT_MOISTURE_GRACE_PERIOD
 
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Default should be 0
         assert DEFAULT_MOISTURE_GRACE_PERIOD == 0
@@ -2882,7 +2899,7 @@ class TestMoistureGracePeriod:
             init_integration, options={FLOW_MOISTURE_GRACE_PERIOD: 3600}
         )
         await hass.async_block_till_done()
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         for moisture in (40.0, 55.0, 50.0):
             await set_external_sensor_states(hass, moisture=moisture)
             await update_plant_sensors(hass, init_integration.entry_id)
@@ -2931,7 +2948,7 @@ class TestSetupEntryErrors:
         """The plant entity's add aborted, as on a duplicate unique_id."""
 
         async def abort_add(entry):
-            hass.data[DOMAIN][entry.entry_id][ATTR_PLANT].add_to_platform_abort()
+            entry.runtime_data.plant.add_to_platform_abort()
             return True
 
         await self._setup(hass, mock_config_entry, abort_add)

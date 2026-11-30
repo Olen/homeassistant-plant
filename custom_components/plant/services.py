@@ -15,7 +15,8 @@ from homeassistant.helpers.target import (
 )
 from homeassistant.util import dt as dt_util
 
-from .const import ATTR_PLANT, CARE_TYPES, DOMAIN, SERVICE_MARK_CARED
+from .const import CARE_TYPES, DOMAIN, SERVICE_MARK_CARED
+from .plant_data import loaded_plants
 
 if TYPE_CHECKING:
     from . import PlantDevice
@@ -81,12 +82,8 @@ def _targeted_plants(hass: HomeAssistant, call: ServiceCall) -> list[PlantDevice
 def _loaded_plants(hass: HomeAssistant) -> dict[str, PlantDevice]:
     """The plants that are set up, by entity_id."""
     plants = {}
-    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
-        entry_data = hass.data[DOMAIN].get(entry.entry_id, {})
-        if ATTR_PLANT not in entry_data:
-            # The plant summary, or an entry that holds only settings
-            continue
-        plant = entry_data[ATTR_PLANT]
+    for plant_data in loaded_plants(hass):
+        plant = plant_data.plant
         if plant.care_events is None:
             # Not fully set up yet
             continue

@@ -19,8 +19,6 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.util import dt as dt_util
 
 from custom_components.plant.const import (
-    ATTR_PLANT,
-    ATTR_THRESHOLDS,
     CONF_MIN_TEMPERATURE,
     DOMAIN,
     FLOW_LIMITS_TEMPERATURE_UNIT,
@@ -50,8 +48,7 @@ class TestThresholdEntitiesCreation:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that all 19 number entities are created (18 thresholds + lux_to_ppfd)."""
-        assert ATTR_THRESHOLDS in hass.data[DOMAIN][init_integration.entry_id]
-        thresholds = hass.data[DOMAIN][init_integration.entry_id][ATTR_THRESHOLDS]
+        thresholds = init_integration.runtime_data.thresholds
 
         # Should have 19 number entities: 18 thresholds + 1 lux_to_ppfd
         assert len(thresholds) == 19
@@ -81,7 +78,7 @@ class TestMoistureThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test max moisture threshold entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.max_moisture
 
         assert threshold is not None
@@ -98,7 +95,7 @@ class TestMoistureThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test min moisture threshold entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.min_moisture
 
         assert threshold is not None
@@ -112,7 +109,7 @@ class TestMoistureThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test moisture threshold default values from config."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Default values from conftest: max=60, min=20
         assert plant.max_moisture.native_value == 60
@@ -128,7 +125,7 @@ class TestTemperatureThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test max temperature threshold entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.max_temperature
 
         assert threshold is not None
@@ -143,7 +140,7 @@ class TestTemperatureThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test min temperature threshold entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.min_temperature
 
         assert threshold is not None
@@ -156,7 +153,7 @@ class TestTemperatureThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test temperature threshold default values from config."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Default values from conftest: max=40, min=10
         assert plant.max_temperature.native_value == 40
@@ -168,7 +165,7 @@ class TestTemperatureThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that temperature thresholds allow negative values."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.min_temperature
 
         # Verify min_value allows negative temperatures
@@ -192,7 +189,7 @@ class TestConductivityThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test max conductivity threshold entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.max_conductivity
 
         assert threshold is not None
@@ -210,7 +207,7 @@ class TestConductivityThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test min conductivity threshold entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.min_conductivity
 
         assert threshold is not None
@@ -223,7 +220,7 @@ class TestConductivityThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test conductivity threshold default values from config."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Default values from conftest: max=3000, min=500
         assert plant.max_conductivity.native_value == 3000
@@ -239,7 +236,7 @@ class TestIlluminanceThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test max illuminance threshold entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.max_illuminance
 
         assert threshold is not None
@@ -255,7 +252,7 @@ class TestIlluminanceThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test min illuminance threshold entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.min_illuminance
 
         assert threshold is not None
@@ -272,7 +269,7 @@ class TestHumidityThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test max humidity threshold entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.max_humidity
 
         assert threshold is not None
@@ -286,7 +283,7 @@ class TestHumidityThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test min humidity threshold entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.min_humidity
 
         assert threshold is not None
@@ -303,7 +300,7 @@ class TestDliThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test max DLI threshold entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.max_dli
 
         assert threshold is not None
@@ -317,7 +314,7 @@ class TestDliThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test min DLI threshold entity."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.min_dli
 
         assert threshold is not None
@@ -330,7 +327,7 @@ class TestDliThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test DLI threshold default values from config."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Default values from conftest: max=30, min=2
         assert plant.max_dli.native_value == 30
@@ -342,7 +339,7 @@ class TestDliThresholds:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test DLI thresholds expose 0.1 step precision."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         assert plant.max_dli.native_step == 0.1
         assert plant.min_dli.native_step == 0.1
@@ -365,7 +362,7 @@ class TestThresholdEntityProperties:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that threshold entities have CONFIG category."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         for threshold in plant.threshold_entities:
             assert threshold.entity_category == EntityCategory.CONFIG
@@ -376,7 +373,7 @@ class TestThresholdEntityProperties:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that threshold entities use BOX mode."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         for threshold in plant.threshold_entities:
             assert threshold.mode == NumberMode.BOX
@@ -387,7 +384,7 @@ class TestThresholdEntityProperties:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test that threshold entities have correct device info."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         for threshold in plant.threshold_entities:
             device_info = threshold.device_info
@@ -405,7 +402,7 @@ class TestThresholdStateChanges:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test setting threshold value programmatically."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.max_moisture
 
         await threshold.async_set_native_value(75)
@@ -417,7 +414,7 @@ class TestThresholdStateChanges:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test threshold responds to state changes."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.max_moisture
 
         # Simulate state change
@@ -434,7 +431,7 @@ class TestTemperatureUnitConversion:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test max temperature converts from °F to °C."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.max_temperature
 
         # Set initial value to 68°F using the entity's method
@@ -458,7 +455,7 @@ class TestTemperatureUnitConversion:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test max temperature converts from °C to °F."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.max_temperature
 
         # Set initial value to 20°C using the entity's method
@@ -482,7 +479,7 @@ class TestTemperatureUnitConversion:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test min temperature converts from °F to °C."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.min_temperature
 
         # Set initial value to 50°F using the entity's method
@@ -506,7 +503,7 @@ class TestTemperatureUnitConversion:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test min temperature converts from °C to °F."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.min_temperature
 
         # Set initial value to 10°C using the entity's method
@@ -530,7 +527,7 @@ class TestTemperatureUnitConversion:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test no conversion happens when unit stays the same."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.max_temperature
 
         # Get initial state
@@ -553,7 +550,7 @@ class TestTemperatureUnitConversion:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test no conversion when old unit is None."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.max_temperature
 
         # Get initial state
@@ -576,7 +573,7 @@ class TestTemperatureUnitConversion:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test no conversion when new unit is None."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.max_temperature
 
         # Get initial state
@@ -603,7 +600,7 @@ class TestTemperatureUnitConversion:
         max_temperature behavior. Pre-fix the soil class only mutated
         _attr_native_value without writing state, so the published
         state stayed in the old unit."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.max_soil_temperature
 
         await threshold.async_set_native_value(68)
@@ -625,7 +622,7 @@ class TestTemperatureUnitConversion:
         init_integration: MockConfigEntry,
     ) -> None:
         """Soil max-temperature: °C → °F."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.max_soil_temperature
 
         await threshold.async_set_native_value(20)
@@ -647,7 +644,7 @@ class TestTemperatureUnitConversion:
         init_integration: MockConfigEntry,
     ) -> None:
         """Soil min-temperature: °F → °C."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.min_soil_temperature
 
         await threshold.async_set_native_value(50)
@@ -669,7 +666,7 @@ class TestTemperatureUnitConversion:
         init_integration: MockConfigEntry,
     ) -> None:
         """Soil min-temperature: °C → °F."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.min_soil_temperature
 
         await threshold.async_set_native_value(10)
@@ -699,7 +696,7 @@ class TestTemperatureUnitConversion:
         edit, polling, RestoreState restoration), it published from
         native_value and the conversion was silently reverted.
         """
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         threshold = plant.max_temperature
 
         await threshold.async_set_native_value(68)
@@ -734,7 +731,7 @@ class TestLuxToPpfdEntity:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test lux_to_ppfd entity is created and added to plant."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         assert plant.lux_to_ppfd is not None
         assert "lux" in plant.lux_to_ppfd.name.lower()
@@ -746,7 +743,7 @@ class TestLuxToPpfdEntity:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test lux_to_ppfd has correct default value for sunlight."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Default value is 0.0185 for sunlight
         assert plant.lux_to_ppfd.native_value == 0.0185
@@ -757,7 +754,7 @@ class TestLuxToPpfdEntity:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test lux_to_ppfd entity has correct properties."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         lux_to_ppfd = plant.lux_to_ppfd
 
         # Check min/max range is reasonable for different light sources
@@ -777,7 +774,7 @@ class TestLuxToPpfdEntity:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test lux_to_ppfd value can be changed for grow lights."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         lux_to_ppfd = plant.lux_to_ppfd
 
         # Simulate changing to LED grow light value
@@ -848,7 +845,7 @@ class TestThresholdRestoreState:
         await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
         # plant_config_data sets max_moisture=60. Without the skip-restore
         # guard, the stale 99 from RestoreState would win.
         assert plant.max_moisture.native_value == 60
@@ -893,7 +890,7 @@ class TestThresholdRestoreState:
         await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
         # The user previously edited max_moisture to 85; that must win
         # over the config default of 60.
         assert plant.max_moisture.native_value == 85
@@ -930,7 +927,7 @@ class TestThresholdImperialDefaults:
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][mock_config_entry.entry_id][ATTR_PLANT]
+        plant = mock_config_entry.runtime_data.plant
 
         # Defaults in conftest: max=40°C, min=10°C, max_soil=40°C, min_soil=10°C
         # Converted: 40°C → 104°F, 10°C → 50°F
@@ -957,7 +954,7 @@ class TestThresholdImperialDefaults:
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][mock_config_entry.entry_id][ATTR_PLANT]
+        plant = mock_config_entry.runtime_data.plant
 
         assert plant.max_temperature.native_value == 40
         assert plant.min_temperature.native_value == 10
@@ -977,7 +974,7 @@ class TestThresholdImperialDefaults:
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][mock_config_entry.entry_id][ATTR_PLANT]
+        plant = mock_config_entry.runtime_data.plant
 
         for threshold in (
             plant.max_temperature,
@@ -1001,7 +998,7 @@ class TestThresholdImperialDefaults:
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][mock_config_entry.entry_id][ATTR_PLANT]
+        plant = mock_config_entry.runtime_data.plant
 
         for threshold in (
             plant.max_temperature,
@@ -1085,7 +1082,7 @@ class TestTemperatureLimitsUnitHandling:
         await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
 
         # The values should be used AS-IS since stored unit matches system unit
         assert plant.max_temperature.native_value == 90
@@ -1142,7 +1139,7 @@ class TestTemperatureLimitsUnitHandling:
         await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
 
         # Fallback defaults are in Celsius (from const.py) and SHOULD be converted
         # DEFAULT_MAX_TEMPERATURE = 40°C → 104°F
@@ -1215,7 +1212,7 @@ class TestTemperatureLimitsUnitHandling:
         await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
 
         # Celsius values converted to Fahrenheit since system is imperial
         # 32°C → 90°F, 7°C → 45°F, 30°C → 86°F, 10°C → 50°F
@@ -1287,7 +1284,7 @@ class TestTemperatureLimitsUnitHandling:
         await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
 
         # Legacy DOMAIN_PLANTBOOK values are used as-is (pre-converted)
         assert plant.max_temperature.native_value == 90
@@ -1351,7 +1348,7 @@ class TestTemperatureLimitsUnitHandling:
         await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
 
         # Celsius values unchanged on metric system
         assert plant.max_temperature.native_value == 32
@@ -1419,7 +1416,7 @@ class TestTemperatureLimitsUnitHandling:
         await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
 
         # Legacy manual values used as-is (assumed to be in user's system unit)
         assert plant.max_temperature.native_value == 90
@@ -1603,7 +1600,7 @@ class TestThresholdRestoreUnit:
         await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
 
-        plant = hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+        plant = config_entry.runtime_data.plant
         assert plant.max_dli.native_unit_of_measurement == UNIT_DLI
         assert plant.max_dli.native_value == 22.5
 
@@ -1680,7 +1677,7 @@ async def _setup_with_restored_max_temperature(
     config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
-    return hass.data[DOMAIN][config_entry.entry_id][ATTR_PLANT]
+    return config_entry.runtime_data.plant
 
 
 async def _poll(hass: HomeAssistant, times: int) -> None:
@@ -1724,7 +1721,7 @@ class TestTemperatureThresholdDrift:
         init_integration: MockConfigEntry,
     ) -> None:
         """A °F display unit chosen in the entity settings on a °C system."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         entity_id = plant.max_temperature.entity_id
         er.async_get(hass).async_update_entity_options(
             entity_id, "number", {"unit_of_measurement": _F}
@@ -1747,7 +1744,7 @@ class TestTemperatureThresholdDrift:
         init_integration: MockConfigEntry,
     ) -> None:
         """A state written in °F to a °C threshold is stored as °C."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         plant.max_temperature.state_changed(old_state="40", new_state="86", unit=_F)
 

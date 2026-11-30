@@ -58,12 +58,10 @@ ATTR_SENSOR = "sensor"
 # Which source entity a plant meter currently reads
 ATTR_EXTERNAL_SENSOR = "external_sensor"
 ATTR_METERS = "meters"
-ATTR_THRESHOLDS = "thresholds"
 ATTR_ENTITY = "entity"
 ATTR_DEVICE = "device"
 ATTR_SELECT = "select"
 ATTR_OPTIONS = "options"
-ATTR_PLANT = "plant"
 ATTR_PROBLEMS = "problems"
 ATTR_SPECIES = "species"
 ATTR_IMAGE = "image"
@@ -401,5 +399,3 @@ CARE_EVENT_TYPES = {
 # Care event attribute: the local date the care was given (ISO), which can be
 # earlier than the event when a list reports a completion late
 ATTR_CARE_DONE = "done"
-# Plant attribute and hass.data key: the care event entities by care type
-ATTR_CARE_EVENTS = "care_events"

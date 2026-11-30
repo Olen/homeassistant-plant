@@ -40,8 +40,6 @@ from .const import (
     ATTR_MAX,
     ATTR_MIN,
     ATTR_MOISTURE,
-    ATTR_PLANT,
-    ATTR_THRESHOLDS,
     ATTR_VPD,
     CONF_LUX_TO_PPFD,
     CONF_MAX_CO2,
@@ -137,18 +135,19 @@ from .const import (
     UNIT_DLI,
     UNIT_VPD,
 )
+from .plant_data import PlantConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: PlantConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> bool:
     """Set up Threshold from a config entry."""
     _LOGGER.debug(entry.data)
-    plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+    plant = entry.runtime_data.plant
     pmaxm = PlantMaxMoisture(hass, entry, plant)
     pminm = PlantMinMoisture(hass, entry, plant)
     pmaxt = PlantMaxTemperature(hass, entry, plant)
@@ -219,7 +218,7 @@ async def async_setup_entry(
 
     async_add_entities(number_entities)
 
-    hass.data[DOMAIN][entry.entry_id][ATTR_THRESHOLDS] = number_entities
+    entry.runtime_data.thresholds = number_entities
     plant.add_lux_to_ppfd(plux_ppfd)
     plant.add_thresholds(
         max_moisture=pmaxm,
