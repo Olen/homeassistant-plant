@@ -23,6 +23,7 @@
     "http"
   ],
   "documentation": "https://github.com/Olen/homeassistant-plant/",
+  "integration_type": "device",
   "issue_tracker": "https://github.com/Olen/homeassistant-plant/issues",
   "requirements": [
     "async-timeout>=4.0.2"
