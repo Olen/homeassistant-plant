@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+import pytest
 from homeassistant import config_entries
 from homeassistant.const import ATTR_ENTITY_PICTURE, ATTR_NAME
 from homeassistant.core import HomeAssistant
@@ -2262,6 +2263,55 @@ class TestOptionsFlow:
             plant.max_moisture.native_value
             == GET_RESULT_MONSTERA_DELICIOSA["max_soil_moist"]
         )
+
+        await hass.config_entries.async_unload(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    async def test_force_refresh_skips_a_threshold_disabled_while_running(
+        self,
+        hass: HomeAssistant,
+        mock_openplantbook_services,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """A threshold disabled after setup gets no new value and no state write."""
+        config_entry = MockConfigEntry(
+            domain=DOMAIN,
+            data=create_plant_config_data(),
+            entry_id="test_runtime_disabled_threshold",
+        )
+        config_entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+        plant = hass.data[DOMAIN][config_entry.entry_id]["plant"]
+        max_moisture_before = plant.max_moisture.native_value
+        er.async_get(hass).async_update_entity(
+            plant.max_moisture.entity_id,
+            disabled_by=er.RegistryEntryDisabler.USER,
+        )
+        await hass.async_block_till_done()
+
+        result = await hass.config_entries.options.async_init(config_entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": "plant_properties"}
+        )
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            {
+                ATTR_SPECIES: "monstera deliciosa",
+                FLOW_FORCE_SPECIES_UPDATE: True,
+                OPB_DISPLAY_PID: "Monstera deliciosa",
+                ATTR_ENTITY_PICTURE: "https://example.com/test.jpg",
+            },
+        )
+        await hass.async_block_till_done()
+
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        assert plant.max_moisture.native_value == max_moisture_before
+        assert (
+            plant.min_moisture.native_value
+            == GET_RESULT_MONSTERA_DELICIOSA["min_soil_moist"]
+        )
+        assert "while it is disabled" not in caplog.text
 
         await hass.config_entries.async_unload(config_entry.entry_id)
         await hass.async_block_till_done()

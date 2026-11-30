@@ -1538,9 +1538,8 @@ class TestDliSensorsWhenIlluminanceRemoved:
         # Verify illuminance external sensor was cleared
         assert illuminance_sensor.external_sensor is None
 
-        # Update PPFD to reflect the change
-        ppfd_sensor.async_schedule_update_ha_state(True)
-        await hass.async_block_till_done()
+        # The PPFD sensor is disabled now, so read it without writing state
+        await ppfd_sensor.async_update()
 
         # PPFD should become None
         assert ppfd_sensor.native_value is None
