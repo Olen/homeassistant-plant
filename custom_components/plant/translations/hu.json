@@ -39,7 +39,21 @@
         "name": "Gőznyomáshiány"
       },
       "next_watering": {
-        "name": "Következő öntözés"
+        "name": "Következő öntözés",
+        "state_attributes": {
+          "readings": {
+            "name": "Felhasznált mérések"
+          },
+          "fit_error": {
+            "name": "Szórás a száradási egyenes körül"
+          },
+          "margin_hours": {
+            "name": "Bizonytalanság (± óra)"
+          },
+          "confident": {
+            "name": "Elég megbízható az öntözés korábbi felvételéhez"
+          }
+        }
       },
       "plants_needing_attention": {
         "name": "Figyelmet igénylő növények",
@@ -116,6 +130,20 @@
       },
       "lux_to_ppfd": {
         "name": "Lux-PPFD átalakítási tényező"
+      }
+    },
+    "event": {
+      "watered": {
+        "name": "Megöntözve"
+      },
+      "fertilized": {
+        "name": "Tápoldatozva"
+      },
+      "repotted": {
+        "name": "Átültetve"
+      },
+      "pruned": {
+        "name": "Megmetszve"
       }
     }
   },
@@ -252,10 +280,11 @@
     "step": {
       "init": {
         "title": "Beállítások",
-        "description": "**{plant_name}**",
+        "description": "**{plant_name}**\n\nGondozási feladatok: {care_todo_list}",
         "menu_options": {
           "plant_properties": "Növény tulajdonságai",
-          "replace_sensor": "Érzékelők cseréje"
+          "replace_sensor": "Érzékelők cseréje",
+          "care_tasks": "Gondozási feladatok"
         }
       },
       "plant_properties": {
@@ -277,6 +306,12 @@
           "co2_trigger": "CO2 használata problémajelzőként",
           "soil_temperature_trigger": "Talajhőmérséklet használata problémajelzőként",
           "vpd_trigger": "VPD használata problémajelzőként"
+        },
+        "data_description": {
+          "moisture_trigger": "Az öntözési feladatokról is ez dönt: bejelölve a nedvességérzékelő nyitja és zárja le őket; jelöletlenül az öntözés az öntözési időközt követi.",
+          "conductivity_trigger": "A tápoldatozási feladatokról is ez dönt: bejelölve a vezetőképesség-érzékelő nyitja és zárja le őket; jelöletlenül a tápoldatozás a tápoldatozási időközt követi.",
+          "illuminance_trigger": "A fényproblémák a növénygondozási kártya Fény és talaj sorát is megjelölik.",
+          "dli_trigger": "A fényproblémák a növénygondozási kártya Fény és talaj sorát is megjelölik."
         }
       },
       "replace_sensor": {
@@ -295,7 +330,31 @@
         "data_description": {
           "source_device": "Válasszon egy eszközt, például egy talajérzékelőt, és küldje el az űrlapot, hogy az alábbi mezőket annak entitásaiból töltse ki. Az űrlap újra megnyílik, így folytatás előtt ellenőrizheti őket; a már kitöltött mezők megmaradnak."
         }
+      },
+      "care_tasks": {
+        "title": "Gondozási feladatok",
+        "description": "A(z) **{plant_name}** gondozási feladatai egy teendőlistában tárolhatók. Válasszon egy meglévő listát, vagy írjon be egy nevet egy új létrehozásához. Az azonos listát használó növények osztoznak rajta.",
+        "data": {
+          "care_todo": "Ennek a teendőlistának a használata",
+          "care_todo_new": "Vagy új lista létrehozása ezzel a névvel",
+          "water_interval": "Öntözés gyakorisága (nap, 0 = ki)",
+          "fertilize_interval": "Tápoldatozás gyakorisága (nap, 0 = ki)",
+          "repot_interval": "Átültetés gyakorisága (nap, 0 = ki)",
+          "prune_interval": "Metszés gyakorisága (nap, 0 = ki)",
+          "water_lead_days": "Öntözés felvétele a várható kiszáradás napja előtt (nap, 0 = ki)"
+        },
+        "data_description": {
+          "care_todo": "Ha van nedvességérzékelő, és be van kapcsolva a hozzá tartozó problémajelző, az öntözés akkor kerül a listára, amikor a talaj kiszárad, és akkor pipálódik ki, amikor öntözést érzékel. Ugyanez érvényes a tápoldatozásra és a vezetőképesség-érzékelőre. Egyébként egy időköz szerint működik.",
+          "care_todo_new": "Egy új Local To-do lista. Ha már létezik ilyen nevű lista, azt használja. Hagyja üresen, ha a fent kiválasztott listát szeretné használni.",
+          "water_lead_days": "Nedvességérzékelővel a növény előre jelzi, mikor szárad ki a talaj. Ha egy megbízható előrejelzés ennyire közel van, az öntözés a várható dátummal kerül a listára. Száraz talaj esetén továbbra is azonnal felkerül."
+        }
       }
+    },
+    "error": {
+      "todo_list_not_created": "A teendőlistát nem sikerült létrehozni.",
+      "todo_list_pick_or_create": "Válasszon egy meglévő listát, vagy adjon meg egy nevet egy újnak, de ne mindkettőt.",
+      "todo_list_missing": "Ez a teendőlista nem létezik.",
+      "todo_list_unsupported": "Ez a teendőlista nem tud gondozási tételeket tárolni; hiányzik belőle: {missing}."
     }
   },
   "services": {
@@ -310,6 +369,20 @@
         "new_sensor": {
           "name": "Érzékelő entitás",
           "description": "Az új érzékelő entitás azonosítója. Hagyja üresen az érzékelő eltávolításához."
+        }
+      }
+    },
+    "mark_cared": {
+      "name": "Gondozás rögzítése",
+      "description": "Rögzíti, hogy egy növényt megöntöztek, tápoldatoztak, átültettek vagy megmetszettek, ma vagy egy korábbi napon. Kipipálja a nyitott gondozási tételt, és attól a naptól tervezi meg a következőt.",
+      "fields": {
+        "care": {
+          "name": "Gondozás",
+          "description": "Mi történt."
+        },
+        "date": {
+          "name": "Dátum",
+          "description": "A nap, amikor történt. Hagyja üresen a mai naphoz; nem lehet a jövőben."
         }
       }
     }
@@ -744,6 +817,22 @@
           "description": "Az érzékelőnek legalább ennyi ideig ebben az állapotban kell maradnia, mielőtt az eseményindító aktiválódik."
         }
       }
+    },
+    "watered": {
+      "name": "Növény megöntözve",
+      "description": "Akkor aktiválódik, amikor a növényt megöntözik: ezt a talajnedvesség gyors emelkedéséből, vagy a teendőlistájában kipipált öntözési tételből ismeri fel."
+    },
+    "fertilized": {
+      "name": "Növény tápoldatozva",
+      "description": "Akkor aktiválódik, amikor a növény teendőlistájában kipipálnak egy tápoldatozási tételt."
+    },
+    "repotted": {
+      "name": "Növény átültetve",
+      "description": "Akkor aktiválódik, amikor a növény teendőlistájában kipipálnak egy átültetési tételt."
+    },
+    "pruned": {
+      "name": "Növény megmetszve",
+      "description": "Akkor aktiválódik, amikor a növény teendőlistájában kipipálnak egy metszési tételt."
     }
   },
   "conditions": {
@@ -936,6 +1025,18 @@
     },
     "plant_entity_not_added": {
       "message": "A(z) {entity_id} növényentitás nem került hozzáadásra a Home Assistanthoz, valószínűleg mert az egyedi azonosítója már használatban van."
+    },
+    "care_date_in_future": {
+      "message": "A gondozás dátuma ({date}) a jövőben van."
+    },
+    "plant_not_found": {
+      "message": "A(z) {entity_id} nem beállított növény."
+    },
+    "no_plant_targeted": {
+      "message": "Nincs kiválasztva növény."
+    },
+    "care_tasks_starting": {
+      "message": "A(z) {entity_id} gondozási feladatai még indulnak; próbálja újra egy kis idő múlva."
     }
   },
   "issues": {
@@ -946,6 +1047,30 @@
     "missing_flower_card": {
       "title": "Egy vezérlőpult-erőforrás eltávolított Flower card-ra mutat",
       "description": "A vezérlőpult-erőforrások között még szerepel egy Flower card, amelynek a fájlja már nem létezik: {urls}\n\nEz a bejegyzés már nem számít telepített kártyának, ezért nem akadályozza, hogy a Plant Monitor betöltse a sajátját. Törölje a megmaradt erőforrást a Beállítások → Vezérlőpultok → Erőforrások alatt, vagy a YAML-konfiguráció `lovelace` erőforrásai közül, hogy a böngésző ne kérje tovább a hiányzó fájlt."
+    },
+    "care_todo_list_missing": {
+      "title": "A(z) {plant_name} teendőlistája eltűnt",
+      "description": "A(z) **{plant_name}** gondozási feladatai a(z) `{todo_list}` listában vannak, amely már nem létezik. Válasszon másik listát, vagy kapcsolja ki a gondozási feladatokat itt: Beállítások → Eszközök és szolgáltatások → Plant Monitor → {plant_name} → Konfigurálás → Gondozási feladatok."
+    },
+    "care_todo_list_unsupported": {
+      "title": "A(z) {plant_name} teendőlistája nem tud gondozási tételeket tárolni",
+      "description": "A(z) **{plant_name}** gondozási feladatai a(z) `{todo_list}` listában vannak, amelyből hiányzik: {missing}. Válasszon másik listát, vagy kapcsolja ki a gondozási feladatokat itt: Beállítások → Eszközök és szolgáltatások → Plant Monitor → {plant_name} → Konfigurálás → Gondozási feladatok."
+    }
+  },
+  "common": {
+    "care_item_water": "{name} öntözése",
+    "care_item_fertilize": "{name} tápoldatozása",
+    "care_item_repot": "{name} átültetése",
+    "care_item_prune": "{name} metszése"
+  },
+  "selector": {
+    "care_type": {
+      "options": {
+        "water": "Öntözés",
+        "fertilize": "Tápoldatozás",
+        "repot": "Átültetés",
+        "prune": "Metszés"
+      }
     }
   },
   "device": {
