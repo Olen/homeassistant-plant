@@ -718,6 +718,21 @@ class TestWateredRule:
 
         assert _care_events(hass, "watered") == ["watered", "watered"]
 
+    async def test_a_sensor_that_drops_out_starts_a_new_low_spell(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """Watered while still low, then unavailable: the next soak counts."""
+        await _setup_plant(hass, plant_config_data, {})
+        await _set_moisture(hass, 10)
+        await _set_moisture(hass, 22)
+        await set_sensor_state(hass, MOISTURE, "unavailable")
+        await update_plant_sensors(hass, TEST_ENTRY_ID)
+
+        for value in (15, 21, 23):
+            await _set_moisture(hass, value)
+
+        assert _care_events(hass, "watered") == ["watered", "watered"]
+
     async def test_a_lowered_minimum_restarts_the_soak(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
     ) -> None:

@@ -1734,12 +1734,14 @@ class PlantDevice(RestoreEntity):
                 self.moisture_status = None
                 self._last_moisture_value = None
                 self._moisture_low_floor = None
+                self._moisture_cared_for_while_low = False
                 self._moisture_grace_end_time = None
         else:
             # Reset status and tracking when sensor is removed
             self.moisture_status = None
             self._last_moisture_value = None
             self._moisture_low_floor = None
+            self._moisture_cared_for_while_low = False
             self._moisture_grace_end_time = None
 
         if self.sensor_conductivity is not None:
@@ -1840,11 +1842,13 @@ class PlantDevice(RestoreEntity):
                 self.conductivity_status = None
                 self._last_conductivity_value = None
                 self._conductivity_low_floor = None
+                self._conductivity_cared_for_while_low = False
         else:
             # Reset status and tracking when sensor is removed
             self.conductivity_status = None
             self._last_conductivity_value = None
             self._conductivity_low_floor = None
+            self._conductivity_cared_for_while_low = False
 
         if self.sensor_temperature is not None:
             temperature = getattr(
