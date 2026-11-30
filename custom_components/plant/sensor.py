@@ -79,6 +79,7 @@ from .const import (
     ATTR_PLANT,
     ATTR_SENSORS,
     ATTR_VPD,
+    CARE_WATER,
     DATA_UPDATED,
     DEFAULT_LUX_TO_PPFD,
     DOMAIN,
@@ -981,7 +982,7 @@ class PlantNextWatering(SensorEntity):
         self._attr_unique_id = f"{config.entry_id}-next-watering"
         self._prediction: Prediction | None = None
         self._last_computed: datetime | None = None
-        # Readings from before the last detected watering are not this dry-down
+        # A watering detected but not yet reported on the event entity
         self._watered_at: datetime | None = None
         self._computing = False
         self._generation = 0
@@ -1078,7 +1079,7 @@ class PlantNextWatering(SensorEntity):
             return
         await care_tasks.async_water_predicted(
             due=dt_util.as_local(prediction.dry_time).date(),
-            since=dt_util.as_local(prediction.since).date(),
+            since=prediction.since,
         )
 
     async def async_care_tasks_started(self) -> None:
@@ -1099,8 +1100,11 @@ class PlantNextWatering(SensorEntity):
             return None
         now = dt_util.utcnow()
         start = now - PREDICTION_WINDOW
-        if self._watered_at is not None:
-            start = max(start, self._watered_at)
+        # Readings from before the last watering are not this dry-down
+        last_watered = self._plant.care_events[CARE_WATER].last_reported
+        for watered_at in (self._watered_at, last_watered):
+            if watered_at is not None:
+                start = max(start, watered_at)
         readings = await get_instance(self.hass).async_add_executor_job(
             _moisture_history,
             self.hass,

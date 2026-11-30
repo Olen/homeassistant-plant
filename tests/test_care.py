@@ -78,6 +78,7 @@ from .ha_common import (
     mock_config_flow,
     mock_integration,
     mock_platform,
+    mock_restore_cache_with_extra_data,
 )
 
 # HA 2026.11 wants None from async_setup_entry; older versions want True
@@ -2075,6 +2076,7 @@ async def test_next_watering_entity_with_moisture_sensor(
 
 
 NEXT_WATERING_ID = "sensor.test_plant_next_watering"
+WATERED_EVENT_ID = "event.test_plant_watered"
 
 
 def _next_watering_entity(hass: HomeAssistant):
@@ -2149,6 +2151,33 @@ async def test_history_before_a_detected_soak_is_left_out(
 
     history_start = recorder.async_add_executor_job.await_args.args[3]
     assert history_start >= before
+
+
+@pytest.mark.usefixtures("mock_external_sensors")
+async def test_history_before_the_watering_restored_at_start_is_left_out(
+    hass: HomeAssistant, plant_config_data: dict[str, Any]
+) -> None:
+    """After a restart the last watering comes from the restored event entity."""
+    watered = (dt_util.utcnow() - timedelta(hours=30)).replace(microsecond=0)
+    mock_restore_cache_with_extra_data(
+        hass,
+        [
+            (
+                State(WATERED_EVENT_ID, watered.isoformat()),
+                {"last_event_type": "watered", "last_event_attributes": None},
+            )
+        ],
+    )
+    await _setup_plant(hass, plant_config_data, {})
+    hass.config.components.add("recorder")
+    recorder = AsyncMock()
+    recorder.async_add_executor_job.return_value = []
+
+    with patch("custom_components.plant.sensor.get_instance", return_value=recorder):
+        await _next_watering_entity(hass)._async_predict()
+
+    history_start = recorder.async_add_executor_job.await_args.args[3]
+    assert history_start == watered
 
 
 @pytest.mark.usefixtures("mock_external_sensors")
@@ -2376,6 +2405,44 @@ class TestLeadDays:
         await _recompute_with(hass, forecast)
 
         assert [i.status for i in _own(todo_list)] == [TodoItemStatus.COMPLETED]
+
+    async def test_a_list_without_completion_times_does_not_reopen_either(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """The watered event stands in for the missing completion time."""
+        todo_list = await _setup_todo_list(hass, records_completed_time=False)
+        await _setup_plant(hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID})
+        forecast = _forecast(hours_ahead=12)
+        await _recompute_with(hass, forecast)
+        await _tick_off(hass, _own(todo_list)[0])
+
+        await _recompute_with(hass, forecast)
+
+        assert [i.status for i in _own(todo_list)] == [TodoItemStatus.COMPLETED]
+
+    async def test_a_watering_earlier_the_same_day_does_not_block_the_next_cycle(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """Watered at 08:00, forecast from readings since 09:00: a new dry-down."""
+        todo_list = await _setup_todo_list(hass)
+        await _setup_plant(hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID})
+        await _recompute_with(hass, _forecast(hours_ahead=12))
+        await _tick_off(hass, _own(todo_list)[0])
+        watered = dt_util.utcnow()
+        next_cycle = Prediction(
+            dry_time=watered + timedelta(hours=12),
+            since=watered + timedelta(hours=1),
+            readings=12,
+            fit_error=0.2,
+            confidence=0.95,
+        )
+
+        await _recompute_with(hass, next_cycle)
+
+        assert [i.status for i in _own(todo_list)] == [
+            TodoItemStatus.COMPLETED,
+            TodoItemStatus.NEEDS_ACTION,
+        ]
 
     async def test_a_forecast_from_before_the_list_was_up_is_offered_when_it_is(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]

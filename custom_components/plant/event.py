@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from homeassistant.components.event import EventEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from .const import ATTR_CARE_EVENTS, ATTR_PLANT, CARE_EVENT_TYPES, DOMAIN
 
@@ -47,6 +50,13 @@ class PlantCareEvent(EventEntity):
             identifiers={(DOMAIN, self._plant.unique_id)},
             name=self._plant.name,
         )
+
+    @property
+    def last_reported(self) -> datetime | None:
+        """When this care was last reported; kept over a restart."""
+        if self.state is None:
+            return None
+        return dt_util.parse_datetime(self.state)
 
     @callback
     def report(self) -> None:

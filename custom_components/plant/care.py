@@ -291,12 +291,12 @@ class CareTasks:
         """Add a watering item unless one is already open; only in sensor mode."""
         await self._async_add_unless_open(CARE_WATER, dt_util.now().date())
 
-    async def async_water_predicted(self, due: date, since: date) -> None:
+    async def async_water_predicted(self, due: date, since: datetime) -> None:
         """Add a watering item due on the predicted day unless one is already open.
 
         Only in sensor mode. An open item keeps its date, whatever a later
-        prediction says, and one ticked off by hand on or after `since` (the
-        day the forecast's readings start) is not opened again.
+        prediction says, and a watering at or after `since` (the forecast's
+        first reading) means this dry-down was already taken care of.
         """
         if self._modes[CARE_WATER] != CARE_MODE_SENSOR:
             return
@@ -306,10 +306,26 @@ class CareTasks:
             items = await self._async_own_items()
             if self._open_of(items, CARE_WATER):
                 return
-            last_done = self._last_completed(items, CARE_WATER)
-            if last_done is not None and last_done >= since:
+            last_watered = self._last_watered(items)
+            if last_watered is not None and last_watered >= since:
                 return
             await self._async_add(CARE_WATER, due)
+
+    def _last_watered(self, items: list[dict[str, Any]]) -> datetime | None:
+        """The newest watering: a ticked-off item, or the reported event.
+
+        The event also covers lists that keep no completion time.
+        """
+        times = []
+        for item in items:
+            if item["care"] != CARE_WATER or item["status"] != STATUS_COMPLETED:
+                continue
+            if "completed" in item:
+                times.append(datetime.fromisoformat(item["completed"]))
+        reported = self._care_events[CARE_WATER].last_reported
+        if reported is not None:
+            times.append(reported)
+        return max(times) if times else None
 
     async def async_conductivity_low(self) -> None:
         """Add a fertilize item unless one is already open; only in sensor mode."""
