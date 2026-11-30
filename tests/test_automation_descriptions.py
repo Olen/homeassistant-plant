@@ -7,15 +7,6 @@ from pathlib import Path
 
 import pytest
 import yaml
-
-from custom_components.plant.trigger import _has_purpose_trigger_api
-
-if not _has_purpose_trigger_api():
-    pytest.skip(
-        "plant purpose-trigger API not available on this HA",
-        allow_module_level=True,
-    )
-
 from homeassistant.core import HomeAssistant
 
 from custom_components.plant.condition import async_get_conditions

@@ -3,8 +3,7 @@
 A stale trigger targets the *plant* entity; it resolves that measurement's
 external source sensor from the PlantDevice and watches that sensor. "Stale" =
 unavailable/unknown, or no report within `for` (default 24h); a sensor that
-reports the same value again counts as reporting. Imported lazily
-by trigger_impl.py — only on HA with the 2026.7 API.
+reports the same value again counts as reporting.
 """
 
 from __future__ import annotations

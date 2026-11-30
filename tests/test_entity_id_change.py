@@ -29,11 +29,7 @@ def _plant_entity_classes() -> set[type[Entity]]:
     for info in pkgutil.iter_modules(
         plant_package.__path__, plant_package.__name__ + "."
     ):
-        try:
-            modules.append(importlib.import_module(info.name))
-        except ImportError:
-            # trigger_impl / condition_impl need HA 2026.7+ and hold no entities
-            continue
+        modules.append(importlib.import_module(info.name))
     return {
         cls
         for module in modules

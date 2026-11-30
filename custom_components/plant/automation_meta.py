@@ -1,9 +1,4 @@
-"""Shared metadata for the plant.* trigger/condition surface.
-
-Pure data — safe to import on any Home Assistant version. The 2026.7-only
-trigger/condition helper APIs are imported lazily inside trigger.py /
-condition.py, never here.
-"""
+"""Shared metadata for the plant.* trigger/condition surface."""
 
 from __future__ import annotations
 
