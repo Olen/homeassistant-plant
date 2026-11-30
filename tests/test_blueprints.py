@@ -20,7 +20,11 @@ if not _has_purpose_trigger_api():
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.todo import TodoItem, TodoItemStatus
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    label_registry as lr,
+)
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
@@ -250,7 +254,8 @@ async def test_care_digest_lists_due_tasks_per_plant(
     er.async_get(hass).async_get_or_create(
         "plant", "test", "fern", suggested_object_id="fern"
     )
-    er.async_get(hass).async_update_entity("plant.fern", labels={"no_digest"})
+    label = lr.async_get(hass).async_create("No digest")
+    er.async_get(hass).async_update_entity("plant.fern", labels={label.label_id})
     _add_open(todo_list, summary="Buy soil", due=today)
     todo_list.add_existing(
         summary="Water Aloe",
@@ -263,7 +268,7 @@ async def test_care_digest_lists_due_tasks_per_plant(
     await _use_blueprint(
         hass,
         "plant_care_digest.yaml",
-        {**inputs, "exclude_label": "no_digest"},
+        {**inputs, "exclude_label": label.label_id},
     )
 
     await _run_digest(hass, freezer)
