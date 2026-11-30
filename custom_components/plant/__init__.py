@@ -744,6 +744,9 @@ class PlantDevice(RestoreEntity):
         # The lowest reading since the status went low; None once care was seen
         self._moisture_low_floor: float | None = None
         self._conductivity_low_floor: float | None = None
+        # Care seen while the status stayed low: that low spell is taken care of
+        self._moisture_cared_for_while_low = False
+        self._conductivity_cared_for_while_low = False
         # The minimum the floor was collected under; a new minimum restarts it
         self._moisture_floor_minimum: float | None = None
         self._conductivity_floor_minimum: float | None = None
@@ -1647,7 +1650,12 @@ class PlantDevice(RestoreEntity):
                     self._moisture_floor_minimum = minimum
                     if self._moisture_low_floor is not None:
                         self._moisture_low_floor = moisture_val
-                if self.moisture_status == STATE_LOW:
+                if self.moisture_status != STATE_LOW:
+                    self._moisture_cared_for_while_low = False
+                if (
+                    self.moisture_status == STATE_LOW
+                    and not self._moisture_cared_for_while_low
+                ):
                     self._moisture_low_floor = _lowest(
                         self._moisture_low_floor, moisture_val
                     )
@@ -1667,6 +1675,9 @@ class PlantDevice(RestoreEntity):
                 )
                 if moisture_jumped or soaked or restored_dry_but_not_now:
                     self._moisture_low_floor = None
+                    self._moisture_cared_for_while_low = (
+                        self.moisture_status == STATE_LOW
+                    )
                     self._watered()
                 # The restored status may already be Low: the first live reading counts
                 if self.moisture_status == STATE_LOW and (
@@ -1780,7 +1791,12 @@ class PlantDevice(RestoreEntity):
                     self._conductivity_floor_minimum = minimum
                     if self._conductivity_low_floor is not None:
                         self._conductivity_low_floor = conductivity_val
-                if self.conductivity_status == STATE_LOW:
+                if self.conductivity_status != STATE_LOW:
+                    self._conductivity_cared_for_while_low = False
+                if (
+                    self.conductivity_status == STATE_LOW
+                    and not self._conductivity_cared_for_while_low
+                ):
                     self._conductivity_low_floor = _lowest(
                         self._conductivity_low_floor, conductivity_val
                     )
@@ -1801,6 +1817,9 @@ class PlantDevice(RestoreEntity):
                 )
                 if conductivity_jumped or rose_clear_of_low or restored_low_but_not_now:
                     self._conductivity_low_floor = None
+                    self._conductivity_cared_for_while_low = (
+                        self.conductivity_status == STATE_LOW
+                    )
                     self._fertilized()
                 if (
                     self.conductivity_status in (STATE_LOW, STATE_HIGH)

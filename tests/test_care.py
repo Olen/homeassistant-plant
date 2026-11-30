@@ -674,6 +674,30 @@ class TestWateredRule:
         assert plant.moisture_status != STATE_LOW
         assert _care_events(hass, "watered") == []
 
+    async def test_a_jump_still_inside_the_band_then_a_soak_counts_once(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """Min 20: 10 → 22 is a jump but still low; 27 leaves low on the same water."""
+        await _setup_plant(hass, plant_config_data, {})
+        await _set_moisture(hass, 10)
+
+        for value in (22, 22, 27):
+            await _set_moisture(hass, value)
+
+        assert _care_events(hass, "watered") == ["watered"]
+
+    async def test_a_new_dry_spell_after_a_watering_counts_again(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        await _setup_plant(hass, plant_config_data, {})
+        for value in (10, 22, 22, 27):
+            await _set_moisture(hass, value)
+
+        for value in (15, 21, 23):
+            await _set_moisture(hass, value)
+
+        assert _care_events(hass, "watered") == ["watered", "watered"]
+
     async def test_a_lowered_minimum_restarts_the_soak(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
     ) -> None:
@@ -1727,6 +1751,18 @@ class TestFertilizeSensor:
 
         assert [i.status for i in _own(todo_list)] == [TodoItemStatus.NEEDS_ACTION]
         assert _care_events(hass, "fertilized") == []
+
+    async def test_a_jump_still_inside_the_band_then_a_rise_counts_once(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """Min 500 (band 25): 200 → 510 is a jump but still low; 620 leaves low."""
+        await _setup_plant(hass, plant_config_data, {})
+        await _set_conductivity(hass, 200)
+
+        for value in (510, 515, 620):
+            await _set_conductivity(hass, value)
+
+        assert _care_events(hass, "fertilized") == ["fertilized"]
 
     async def test_lowering_the_minimum_is_not_a_fertilizing(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
