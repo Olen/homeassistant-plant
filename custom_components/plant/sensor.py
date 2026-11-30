@@ -6,7 +6,9 @@ import inspect
 import logging
 import math
 import random
+from collections.abc import Mapping
 from datetime import datetime, timedelta
+from typing import Any
 
 from homeassistant.components.integration.const import METHOD_TRAPEZOIDAL
 from homeassistant.components.integration.sensor import IntegrationSensor
@@ -98,7 +100,6 @@ from .const import (
     ICON_SOIL_TEMPERATURE,
     ICON_TEMPERATURE,
     ICON_VPD,
-    MOISTURE_INCREASE_THRESHOLD,
     PREDICTION_WINDOW,
     READING_CO2,
     READING_CONDUCTIVITY,
@@ -299,6 +300,8 @@ class PlantCurrentStatus(RestoreSensor):
         self.hass = hass
         self._config = config
         self._default_state = None
+        # The unit a source without one is read in
+        self._default_unit = self._attr_native_unit_of_measurement
         self._plant = plantdevice
         # entity_id -> unsubscribe for the state listeners this sensor holds
         self._tracker: dict[str, CALLBACK_TYPE] = {}
@@ -412,10 +415,13 @@ class PlantCurrentStatus(RestoreSensor):
             self._attr_native_value = self._default_state
             return
         self._attr_native_value = value
-        if ATTR_UNIT_OF_MEASUREMENT in source_state.attributes:
-            self._attr_native_unit_of_measurement = source_state.attributes[
-                ATTR_UNIT_OF_MEASUREMENT
-            ]
+        self._take_source_unit(source_state.attributes)
+
+    def _take_source_unit(self, attributes: Mapping[str, Any]) -> None:
+        """Use the source's unit; a source without one reads in the meter's own unit."""
+        self._attr_native_unit_of_measurement = attributes.get(
+            ATTR_UNIT_OF_MEASUREMENT, self._default_unit
+        )
 
     def _update_config_entry(
         self, new_sensor: str | None, hass: HomeAssistant | None = None
@@ -696,10 +702,7 @@ class PlantCurrentStatus(RestoreSensor):
 
             self._restored_value_active = False
 
-            if ATTR_UNIT_OF_MEASUREMENT in external_state.attributes:
-                self._attr_native_unit_of_measurement = external_state.attributes[
-                    ATTR_UNIT_OF_MEASUREMENT
-                ]
+            self._take_source_unit(external_state.attributes)
             return
 
         if self._restored_value_active:
@@ -777,10 +780,7 @@ class PlantCurrentStatus(RestoreSensor):
                 return
             self._restored_value_active = False
 
-            if ATTR_UNIT_OF_MEASUREMENT in new_state.attributes:
-                self._attr_native_unit_of_measurement = new_state.attributes[
-                    ATTR_UNIT_OF_MEASUREMENT
-                ]
+            self._take_source_unit(new_state.attributes)
 
             self.async_write_ha_state()
             return
@@ -987,6 +987,8 @@ class PlantNextWatering(SensorEntity):
         self._plant = plantdevice
         self._attr_unique_id = f"{config.entry_id}-next-watering"
         self._last_computed: datetime | None = None
+        # Readings from before the last detected watering are not this dry-down
+        self._watered_at: datetime | None = None
         self._computing = False
         self._generation = 0
 
@@ -1016,30 +1018,20 @@ class PlantNextWatering(SensorEntity):
 
     @callback
     def _moisture_changed(self, event: Event) -> None:
-        if self._watering_detected(event):
-            self._dried_out_state_cleared()
-        elif self._recompute_is_due():
+        if self._recompute_is_due():
             self.hass.async_create_task(self._async_recompute())
 
-    def _dried_out_state_cleared(self) -> None:
-        # Right after a watering there is no dry-down to predict from yet
+    @callback
+    def async_watered(self) -> None:
+        """Drop the prediction; right after a watering there is no dry-down yet."""
+        if not self.enabled:
+            # Disabled in the registry: there is no state to write
+            return
         self._generation += 1
         self._attr_native_value = None
         self._last_computed = dt_util.utcnow()
+        self._watered_at = self._last_computed
         self.async_write_ha_state()
-
-    @staticmethod
-    def _watering_detected(event: Event) -> bool:
-        old_state = event.data["old_state"]
-        new_state = event.data["new_state"]
-        if old_state is None or new_state is None:
-            return False
-        try:
-            rise = float(new_state.state) - float(old_state.state)
-        except ValueError:
-            # unknown/unavailable are not readings
-            return False
-        return rise >= MOISTURE_INCREASE_THRESHOLD
 
     def _recompute_is_due(self) -> bool:
         if self._last_computed is None:
@@ -1074,11 +1066,14 @@ class PlantNextWatering(SensorEntity):
         if source is None:
             return None
         now = dt_util.utcnow()
+        start = now - PREDICTION_WINDOW
+        if self._watered_at is not None:
+            start = max(start, self._watered_at)
         readings = await get_instance(self.hass).async_add_executor_job(
             _moisture_history,
             self.hass,
             source,
-            now - PREDICTION_WINDOW,
+            start,
             now,
         )
         return predict_dry_time(readings, minimum, now)

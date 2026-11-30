@@ -23,6 +23,7 @@ from homeassistant.const import (
     ATTR_NAME,
     STATE_UNKNOWN,
     Platform,
+    UnitOfConductivity,
     __version__ as HA_VERSION,
 )
 from homeassistant.core import HomeAssistant, State
@@ -36,7 +37,7 @@ from homeassistant.helpers.entity_platform import (
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util, slugify
 
-from custom_components.plant import care as care_module
+from custom_components.plant import _async_start_care_tasks, care as care_module
 from custom_components.plant.care import (
     CareSettings,
     CareTasks,
@@ -209,6 +210,43 @@ async def _setup_plant(
     return entry
 
 
+async def _start_care_tasks_late(
+    hass: HomeAssistant, plant, sensor_cares: set[str]
+) -> None:
+    """Start care tasks for a plant that was set up without them, then stop them."""
+    modes = {}
+    for care in (CARE_WATER, CARE_FERTILIZE, CARE_REPOT, CARE_PRUNE):
+        modes[care] = CARE_MODE_SENSOR if care in sensor_cares else CARE_MODE_NONE
+    care_tasks = CareTasks(
+        hass,
+        plant_entity_id=PLANT_ENTITY_ID,
+        plant_name=lambda: plant.name,
+        todo_entity_id=TODO_ENTITY_ID,
+        intervals={},
+        modes=modes,
+        care_events=plant.care_events,
+        moisture_status=lambda: plant.moisture_status,
+        conductivity_status=lambda: plant.conductivity_status,
+    )
+    await care_tasks.async_start()
+    await hass.async_block_till_done()
+    care_tasks.async_stop()
+
+
+def _as_while_care_tasks_start(plant) -> None:
+    """Put the plant back in the window between setup and the care tasks being up."""
+    plant.care_tasks.async_stop()
+    plant.care_tasks = None
+    plant.care_tasks_starting = True
+
+
+def _as_right_after_a_restart(plant) -> None:
+    """Make the plant's statuses the restored ones, with no reading seen yet."""
+    plant._restored_state_active = True
+    plant._last_moisture_value = None
+    plant._last_conductivity_value = None
+
+
 def _care_events(hass: HomeAssistant, event_type: str) -> list[str]:
     """Event types recorded on the plant's entity for `event_type`, oldest first."""
     entity_id = er.async_get(hass).async_get_entity_id(
@@ -258,6 +296,13 @@ async def _set_moisture(hass: HomeAssistant, value: float) -> None:
 
 async def _set_conductivity(hass: HomeAssistant, value: float) -> None:
     await set_sensor_state(hass, CONDUCTIVITY, value)
+    await update_plant_sensors(hass, TEST_ENTRY_ID)
+    await asyncio.sleep(0)
+    await hass.async_block_till_done()
+
+
+async def _set_conductivity_in(hass: HomeAssistant, value: float, unit: str) -> None:
+    await set_sensor_state(hass, CONDUCTIVITY, value, {"unit_of_measurement": unit})
     await update_plant_sensors(hass, TEST_ENTRY_ID)
     await asyncio.sleep(0)
     await hass.async_block_till_done()
@@ -322,27 +367,98 @@ class TestWatering:
         plant = hass.data[DOMAIN][entry.entry_id]["plant"]
         assert plant.moisture_status == STATE_LOW
 
-        care_tasks = CareTasks(
-            hass,
-            plant_entity_id=PLANT_ENTITY_ID,
-            plant_name=lambda: plant.name,
-            todo_entity_id=TODO_ENTITY_ID,
-            intervals={},
-            modes={
-                CARE_WATER: CARE_MODE_SENSOR,
-                CARE_FERTILIZE: CARE_MODE_NONE,
-                CARE_REPOT: CARE_MODE_NONE,
-                CARE_PRUNE: CARE_MODE_NONE,
-            },
-            care_events=plant.care_events,
-            moisture_status=lambda: plant.moisture_status,
-            conductivity_status=lambda: plant.conductivity_status,
-        )
-        await care_tasks.async_start()
-        await hass.async_block_till_done()
-        care_tasks.async_stop()
+        await _start_care_tasks_late(hass, plant, {CARE_WATER})
 
         assert [i.summary for i in _own(todo_list)] == [f"Water {TEST_PLANT_NAME}"]
+
+    async def test_watering_seen_before_care_tasks_start_is_reported_once(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """Dry at a restart with an item open; the soil reads OK before the list is up."""
+        todo_list = await _setup_todo_list(hass)
+        left_open = todo_list.add_existing(
+            summary=f"Water {TEST_PLANT_NAME}",
+            status=TodoItemStatus.NEEDS_ACTION,
+            description=f"{PLANT_ENTITY_ID} · water",
+        )
+        entry = await _setup_plant(
+            hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
+        )
+        await _set_moisture(hass, 10)
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        _as_while_care_tasks_start(plant)
+        _as_right_after_a_restart(plant)
+        await _set_moisture(hass, 45)
+        assert _care_events(hass, "watered") == []
+
+        await _async_start_care_tasks(hass, entry, plant)
+        await hass.async_block_till_done()
+
+        assert _current(todo_list, left_open).status == TodoItemStatus.COMPLETED
+        assert _care_events(hass, "watered") == ["watered"]
+
+    async def test_watering_seen_while_the_list_fails_to_start_is_still_reported(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        entry = await _setup_plant(
+            hass, plant_config_data, {FLOW_CARE_TODO: "todo.gone"}
+        )
+        await _set_moisture(hass, 10)
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        _as_while_care_tasks_start(plant)
+        _as_right_after_a_restart(plant)
+        await _set_moisture(hass, 45)
+
+        await _async_start_care_tasks(hass, entry, plant)
+        await hass.async_block_till_done()
+
+        assert _care_events(hass, "watered") == ["watered"]
+
+    async def test_fertilizing_seen_before_care_tasks_start_is_reported_once(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        todo_list = await _setup_todo_list(hass)
+        left_open = todo_list.add_existing(
+            summary=f"Fertilize {TEST_PLANT_NAME}",
+            status=TodoItemStatus.NEEDS_ACTION,
+            description=f"{PLANT_ENTITY_ID} · fertilize",
+        )
+        entry = await _setup_plant(
+            hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
+        )
+        await _set_conductivity(hass, 300)
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        _as_while_care_tasks_start(plant)
+        _as_right_after_a_restart(plant)
+        await _set_conductivity(hass, 900)
+        assert _care_events(hass, "fertilized") == []
+
+        await _async_start_care_tasks(hass, entry, plant)
+        await hass.async_block_till_done()
+
+        assert _current(todo_list, left_open).status == TodoItemStatus.COMPLETED
+        assert _care_events(hass, "fertilized") == ["fertilized"]
+
+    async def test_an_item_open_in_moist_soil_survives_a_restart(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """Moist soil with no restored dry status is not evidence of a watering."""
+        todo_list = await _setup_todo_list(hass)
+        left_open = todo_list.add_existing(
+            summary=f"Water {TEST_PLANT_NAME}",
+            status=TodoItemStatus.NEEDS_ACTION,
+            description=f"{PLANT_ENTITY_ID} · water",
+        )
+        entry = await _setup_plant(hass, plant_config_data, {})
+        await _set_moisture(hass, 45)
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        _as_right_after_a_restart(plant)
+        await _set_moisture(hass, 44)
+
+        await _start_care_tasks_late(hass, plant, {CARE_WATER})
+
+        assert _current(todo_list, left_open).status == TodoItemStatus.NEEDS_ACTION
+        assert _care_events(hass, "watered") == []
 
     async def test_detected_watering_ticks_the_item_off(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
@@ -567,6 +683,111 @@ class TestWateredRule:
 
         await _set_moisture(hass, 45)
 
+        assert _care_events(hass, "watered") == ["watered"]
+
+    async def test_noise_after_lowering_the_minimum_is_not_watered(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """A minimum of 10 makes 15 "ok"; a one-point flicker after that is not water."""
+        entry = await _setup_plant(hass, plant_config_data, {})
+        await _set_moisture(hass, 15)
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+
+        await plant.min_moisture.async_set_native_value(10)
+        await _set_moisture(hass, 16)
+
+        assert plant.moisture_status != STATE_LOW
+        assert _care_events(hass, "watered") == []
+
+    async def test_a_jump_still_inside_the_band_then_a_soak_counts_once(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """Min 20: 10 → 22 is a jump but still low; 27 leaves low on the same water."""
+        await _setup_plant(hass, plant_config_data, {})
+        await _set_moisture(hass, 10)
+
+        for value in (22, 22, 27):
+            await _set_moisture(hass, value)
+
+        assert _care_events(hass, "watered") == ["watered"]
+
+    async def test_a_new_dry_spell_after_a_watering_counts_again(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        await _setup_plant(hass, plant_config_data, {})
+        for value in (10, 22, 22, 27):
+            await _set_moisture(hass, value)
+
+        for value in (15, 21, 23):
+            await _set_moisture(hass, value)
+
+        assert _care_events(hass, "watered") == ["watered", "watered"]
+
+    async def test_a_new_sensor_starts_its_own_low_spell(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """Watered while still low, then a new sensor: its slow soak counts."""
+        entry = await _setup_plant(hass, plant_config_data, {})
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        await _set_moisture(hass, 10)
+        await _set_moisture(hass, 22)
+        await _replace_source(
+            hass, plant.sensor_moisture.entity_id, "sensor.new_moisture", 15
+        )
+
+        for value in (21, 23):
+            await set_sensor_state(hass, "sensor.new_moisture", value)
+            await update_plant_sensors(hass, TEST_ENTRY_ID)
+            await asyncio.sleep(0)
+            await hass.async_block_till_done()
+
+        assert _care_events(hass, "watered") == ["watered", "watered"]
+
+    async def test_a_sensor_that_drops_out_starts_a_new_low_spell(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """Watered while still low, then unavailable: the next soak counts."""
+        await _setup_plant(hass, plant_config_data, {})
+        await _set_moisture(hass, 10)
+        await _set_moisture(hass, 22)
+        await set_sensor_state(hass, MOISTURE, "unavailable")
+        await update_plant_sensors(hass, TEST_ENTRY_ID)
+
+        for value in (15, 21, 23):
+            await _set_moisture(hass, value)
+
+        assert _care_events(hass, "watered") == ["watered", "watered"]
+
+    async def test_a_lowered_minimum_restarts_the_soak(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """Dry readings 10 and 19 under min 20; min 10 makes 19 "ok" but not watered."""
+        entry = await _setup_plant(hass, plant_config_data, {})
+        await _set_moisture(hass, 10)
+        await _set_moisture(hass, 19)
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+
+        await plant.min_moisture.async_set_native_value(10)
+        await _set_moisture(hass, 19)
+        assert plant.moisture_status != STATE_LOW
+        assert _care_events(hass, "watered") == []
+
+        await _set_moisture(hass, 25)
+        assert _care_events(hass, "watered") == ["watered"]
+
+    async def test_slow_soak_counts_once_the_rise_is_clearly_water(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """Min 20, one point per reading from 19: "ok" at 23, watered at +5, once."""
+        await _setup_plant(hass, plant_config_data, {})
+        for value in (19, 21, 23):
+            await _set_moisture(hass, value)
+        assert _care_events(hass, "watered") == []
+
+        await _set_moisture(hass, 24)
+        assert _care_events(hass, "watered") == ["watered"]
+
+        await _set_moisture(hass, 25)
         assert _care_events(hass, "watered") == ["watered"]
 
 
@@ -1618,6 +1839,18 @@ class TestFertilizeSensor:
         assert [i.status for i in _own(todo_list)] == [TodoItemStatus.NEEDS_ACTION]
         assert _care_events(hass, "fertilized") == []
 
+    async def test_a_jump_still_inside_the_band_then_a_rise_counts_once(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """Min 500 (band 25): 200 → 510 is a jump but still low; 620 leaves low."""
+        await _setup_plant(hass, plant_config_data, {})
+        await _set_conductivity(hass, 200)
+
+        for value in (510, 515, 620):
+            await _set_conductivity(hass, value)
+
+        assert _care_events(hass, "fertilized") == ["fertilized"]
+
     async def test_lowering_the_minimum_is_not_a_fertilizing(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
     ) -> None:
@@ -1752,6 +1985,131 @@ class TestFertilizeSensor:
 
         assert _care_events(hass, "fertilized") == ["fertilized"]
 
+    async def test_a_meter_in_millisiemens_scales_the_fertilized_jump(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """200 µS/cm is 0.2 mS/cm: +0.1 is not fertilizing, +0.3 is."""
+        await _setup_plant(hass, plant_config_data, {})
+        await _set_conductivity_in(hass, 0.9, "mS/cm")
+
+        await _set_conductivity_in(hass, 1.0, "mS/cm")
+        assert _care_events(hass, "fertilized") == []
+
+        await _set_conductivity_in(hass, 1.3, "mS/cm")
+        assert _care_events(hass, "fertilized") == ["fertilized"]
+
+    @pytest.mark.parametrize(
+        ("unit", "scale"), [("µS/cm", 1.0), ("mS/cm", 0.001), ("S/cm", 0.000001)]
+    )
+    async def test_a_slow_rise_out_of_low_counts_in_any_unit(
+        self,
+        hass: HomeAssistant,
+        plant_config_data: dict[str, Any],
+        unit: str,
+        scale: float,
+    ) -> None:
+        """Min 500 µS/cm: 490 is low, 550 is ok but only +60, 600 is +110."""
+        entry = await _setup_plant(hass, plant_config_data, {})
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        await _set_conductivity_in(hass, 490 * scale, unit)
+        assert plant.conductivity_status == STATE_LOW
+
+        await _set_conductivity_in(hass, 550 * scale, unit)
+        assert plant.conductivity_status == "ok"
+        assert _care_events(hass, "fertilized") == []
+
+        await _set_conductivity_in(hass, 600 * scale, unit)
+        assert _care_events(hass, "fertilized") == ["fertilized"]
+
+    async def test_a_meter_in_millisiemens_is_judged_against_the_limits(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """1.2 mS/cm is 1200 µS/cm: well inside 500-3000."""
+        entry = await _setup_plant(hass, plant_config_data, {})
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+
+        await _set_conductivity_in(hass, 1.2, "mS/cm")
+
+        assert plant.conductivity_status == "ok"
+
+    async def test_a_unit_change_with_the_same_reading_is_not_a_fertilizing(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        await _setup_plant(hass, plant_config_data, {})
+        await _set_conductivity_in(hass, 0.0009, "S/cm")
+
+        await _set_conductivity_in(hass, 0.9, "mS/cm")
+        await _set_conductivity_in(hass, 900, "µS/cm")
+
+        assert _care_events(hass, "fertilized") == []
+
+    async def test_a_restored_low_status_does_not_bypass_the_unit_check(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        entry = await _setup_plant(hass, plant_config_data, {})
+        await _set_conductivity(hass, 300)
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        _as_right_after_a_restart(plant)
+
+        await _set_conductivity_in(hass, 900, "ppm")
+
+        assert _care_events(hass, "fertilized") == []
+
+    async def test_a_replacement_without_a_unit_reads_in_microsiemens(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """900 from a unitless sensor is 900 µS/cm, not 900 in the old sensor's mS/cm."""
+        entry = await _setup_plant(hass, plant_config_data, {})
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        await _set_conductivity_in(hass, 1.2, "mS/cm")
+
+        await _replace_source(
+            hass, plant.sensor_conductivity.entity_id, "sensor.new_conductivity", 900
+        )
+
+        meter = hass.states.get(plant.sensor_conductivity.entity_id)
+        assert (
+            meter.attributes["unit_of_measurement"]
+            == UnitOfConductivity.MICROSIEMENS_PER_CM
+        )
+        assert plant.conductivity_status == "ok"
+
+    async def test_correcting_a_wrong_unit_is_not_a_fertilizing(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """An unchanged 0.9 first labelled ppm, then mS/cm: no reading rose."""
+        await _setup_plant(hass, plant_config_data, {})
+        await _set_conductivity_in(hass, 0.9, "ppm")
+
+        await _set_conductivity_in(hass, 0.9, "mS/cm")
+
+        assert _care_events(hass, "fertilized") == []
+
+    async def test_a_unit_that_is_not_a_conductivity_is_not_judged(
+        self,
+        hass: HomeAssistant,
+        plant_config_data: dict[str, Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        entry = await _setup_plant(hass, plant_config_data, {})
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+
+        await _set_conductivity_in(hass, 300, "ppm")
+        await _set_conductivity_in(hass, 900, "ppm")
+
+        assert plant.conductivity_status is None
+        assert _care_events(hass, "fertilized") == []
+        errors = [
+            r
+            for r in caplog.records
+            if r.levelname == "ERROR" and r.name == "custom_components.plant"
+        ]
+        assert [r.getMessage() for r in errors] == [
+            f"{plant.sensor_conductivity.entity_id} reads conductivity from "
+            f"{CONDUCTIVITY} in 'ppm', which is not a conductivity unit; "
+            "conductivity is not judged until the sensor is replaced"
+        ]
+
 
 @pytest.mark.usefixtures("mock_external_sensors")
 async def test_next_watering_entity_with_moisture_sensor(
@@ -1794,6 +2152,62 @@ async def test_detected_watering_clears_next_watering_without_a_history_fetch(
 
         assert hass.states.get(NEXT_WATERING_ID).state == STATE_UNKNOWN
         assert predict.await_count == calls
+
+
+@pytest.mark.usefixtures("mock_external_sensors")
+async def test_a_replaced_moisture_sensor_keeps_the_prediction(
+    hass: HomeAssistant, plant_config_data: dict[str, Any]
+) -> None:
+    with patch(
+        "custom_components.plant.sensor.PlantNextWatering._async_predict",
+        new=AsyncMock(return_value=PREDICTED),
+    ):
+        entry = await _setup_plant(hass, plant_config_data, {})
+        await _set_moisture(hass, 40)
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+
+        await _replace_source(
+            hass, plant.sensor_moisture.entity_id, "sensor.new_moisture", 55
+        )
+
+    assert hass.states.get(NEXT_WATERING_ID).state != STATE_UNKNOWN
+
+
+@pytest.mark.usefixtures("mock_external_sensors")
+async def test_history_before_a_detected_soak_is_left_out(
+    hass: HomeAssistant, plant_config_data: dict[str, Any]
+) -> None:
+    """A slow soak leaves no 10-point jump in the history to split it at."""
+    await _setup_plant(hass, plant_config_data, {})
+    await _set_moisture(hass, 15)
+    before = dt_util.utcnow()
+    await _set_moisture(hass, 23)
+    hass.config.components.add("recorder")
+    recorder = AsyncMock()
+    recorder.async_add_executor_job.return_value = []
+
+    with patch("custom_components.plant.sensor.get_instance", return_value=recorder):
+        await _next_watering_entity(hass)._async_predict()
+
+    history_start = recorder.async_add_executor_job.await_args.args[3]
+    assert history_start >= before
+
+
+@pytest.mark.usefixtures("mock_external_sensors")
+async def test_a_slow_soak_out_of_dry_clears_next_watering(
+    hass: HomeAssistant, plant_config_data: dict[str, Any]
+) -> None:
+    with patch(
+        "custom_components.plant.sensor.PlantNextWatering._async_predict",
+        new=AsyncMock(return_value=PREDICTED),
+    ):
+        await _setup_plant(hass, plant_config_data, {})
+        await _set_moisture(hass, 15)
+        assert hass.states.get(NEXT_WATERING_ID).state != STATE_UNKNOWN
+
+        await _set_moisture(hass, 23)
+
+    assert hass.states.get(NEXT_WATERING_ID).state == STATE_UNKNOWN
 
 
 @pytest.mark.usefixtures("mock_external_sensors")

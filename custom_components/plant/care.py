@@ -18,7 +18,6 @@ from homeassistant.components.todo.const import TodoListEntityFeature
 from homeassistant.const import (
     ATTR_ENTITY_ID,
     ATTR_SUPPORTED_FEATURES,
-    STATE_OK,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
 )
@@ -51,7 +50,6 @@ from .const import (
     FLOW_PRUNE_INTERVAL,
     FLOW_REPOT_INTERVAL,
     FLOW_WATER_INTERVAL,
-    STATE_HIGH,
     STATE_LOW,
 )
 
@@ -305,25 +303,26 @@ class CareTasks:
         await self._async_sync_once()
 
     async def _async_match_sensors(self) -> None:
-        """Match sensor-tracked items to what the sensors say now.
+        """Bring the list up to date with what happened while we were not reading it.
 
-        The sensors may have changed while we were not listening or the list
-        was failing. A status still restored from before a restart reads as
-        None; the plant then catches up on its first live reading.
+        That is before the first read, or while the list was failing. Sensors
+        that went low get an item. An item is ticked off only for care that was
+        detected and reported meanwhile, never for an OK status alone: an item
+        can be open while the soil is still fine. A status still restored from
+        before a restart reads as None; the plant then catches up on its first
+        live reading.
         """
-        if self._modes[CARE_WATER] == CARE_MODE_SENSOR:
-            moisture_status = self._moisture_status()
-            if moisture_status == STATE_LOW:
-                await self.async_moisture_low()
-            elif moisture_status in (STATE_OK, STATE_HIGH):
-                # Watered while we were not listening: the item is done
-                await self._async_complete_open(CARE_WATER)
-        if self._modes[CARE_FERTILIZE] == CARE_MODE_SENSOR:
-            conductivity_status = self._conductivity_status()
-            if conductivity_status == STATE_LOW:
-                await self.async_conductivity_low()
-            elif conductivity_status in (STATE_OK, STATE_HIGH):
-                await self._async_complete_open(CARE_FERTILIZE)
+        for care in (CARE_WATER, CARE_FERTILIZE):
+            if self._care_reported_for_an_open_item(care):
+                await self._async_complete_open(care)
+        if self._moisture_status() == STATE_LOW:
+            await self.async_moisture_low()
+        if self._conductivity_status() == STATE_LOW:
+            await self.async_conductivity_low()
+
+    def _care_reported_for_an_open_item(self, care: str) -> bool:
+        """True when care was reported for an item the list could not tick off then."""
+        return any(self._open_items.get(uid) == care for uid in self._reported_uids)
 
     @property
     def todo_entity_id(self) -> str:
