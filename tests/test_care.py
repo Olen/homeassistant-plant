@@ -59,14 +59,16 @@ from custom_components.plant.const import (
     FLOW_PRUNE_INTERVAL,
     FLOW_REPOT_INTERVAL,
     FLOW_WATER_INTERVAL,
+    FLOW_WATER_LEAD_DAYS,
     SERVICE_REPLACE_SENSOR,
     STATE_LOW,
 )
+from custom_components.plant.prediction import Prediction
 from custom_components.plant.sensor import _moisture_history
 from custom_components.plant.trigger import _has_purpose_trigger_api
 
 from .common import set_sensor_state, update_plant_sensors
-from .conftest import TEST_ENTRY_ID, TEST_PLANT_NAME
+from .conftest import TEST_ENTRY_ID, TEST_PLANT_NAME, create_plant_config_data
 from .ha_common import (
     MockConfigEntry,
     MockModule,
@@ -1029,12 +1031,14 @@ async def test_options_step_saves_the_chosen_list(
             FLOW_CARE_TODO: TODO_ENTITY_ID,
             FLOW_FERTILIZE_INTERVAL: 30,
             FLOW_REPOT_INTERVAL: 0,
+            FLOW_WATER_LEAD_DAYS: 2,
         },
     )
     await hass.async_block_till_done()
 
     assert entry.options[FLOW_CARE_TODO] == TODO_ENTITY_ID
     assert entry.options[FLOW_FERTILIZE_INTERVAL] == 30
+    assert entry.options[FLOW_WATER_LEAD_DAYS] == 2
     # The reload started care tasks, which planned the first fertilizing
     assert [i.summary for i in _own(todo_list)] == [f"Fertilize {TEST_PLANT_NAME}"]
 
@@ -2080,7 +2084,12 @@ def _next_watering_entity(hass: HomeAssistant):
     raise AssertionError("next watering entity not found")
 
 
-PREDICTED = dt_util.utcnow() + timedelta(days=2)
+PREDICTED = Prediction(
+    dry_time=dt_util.utcnow() + timedelta(days=2),
+    readings=49,
+    fit_error=0.3,
+    confidence=0.95,
+)
 
 
 @pytest.mark.usefixtures("mock_external_sensors")
@@ -2222,6 +2231,217 @@ def test_moisture_history_skips_readings_that_are_not_numbers(
         readings = _moisture_history(hass, MOISTURE, start, last)
 
     assert readings == [(first, 40.0), (last, 38.5)]
+
+
+def _forecast(hours_ahead: float, confidence: float = 0.95) -> Prediction:
+    return Prediction(
+        dry_time=dt_util.utcnow() + timedelta(hours=hours_ahead),
+        readings=40,
+        fit_error=0.4,
+        confidence=confidence,
+    )
+
+
+async def _recompute_with(hass: HomeAssistant, forecast: Prediction | None) -> None:
+    with patch(
+        "custom_components.plant.sensor.PlantNextWatering._async_predict",
+        new=AsyncMock(return_value=forecast),
+    ):
+        await _next_watering_entity(hass)._async_recompute()
+    await hass.async_block_till_done()
+
+
+@pytest.mark.usefixtures("mock_external_sensors", "record_care_events")
+class TestLeadDays:
+    """A confident forecast within the lead days puts the watering on the list early."""
+
+    async def test_a_forecast_within_a_day_opens_the_item_for_that_day(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        todo_list = await _setup_todo_list(hass)
+        await _setup_plant(hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID})
+        forecast = _forecast(hours_ahead=12)
+
+        await _recompute_with(hass, forecast)
+
+        items = _own(todo_list)
+        assert [(i.summary, i.status, i.due) for i in items] == [
+            (
+                f"Water {TEST_PLANT_NAME}",
+                TodoItemStatus.NEEDS_ACTION,
+                dt_util.as_local(forecast.dry_time).date(),
+            )
+        ]
+        assert _care_events(hass, "watered") == []
+
+    async def test_a_forecast_beyond_the_lead_days_opens_nothing(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        todo_list = await _setup_todo_list(hass)
+        await _setup_plant(hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID})
+
+        await _recompute_with(hass, _forecast(hours_ahead=3 * 24))
+
+        assert _own(todo_list) == []
+
+    async def test_more_lead_days_reach_further_ahead(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        todo_list = await _setup_todo_list(hass)
+        await _setup_plant(
+            hass,
+            plant_config_data,
+            {FLOW_CARE_TODO: TODO_ENTITY_ID, FLOW_WATER_LEAD_DAYS: 3},
+        )
+
+        await _recompute_with(hass, _forecast(hours_ahead=60))
+
+        assert [i.summary for i in _own(todo_list)] == [f"Water {TEST_PLANT_NAME}"]
+
+    async def test_an_unconfident_forecast_opens_nothing(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        todo_list = await _setup_todo_list(hass)
+        await _setup_plant(hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID})
+
+        await _recompute_with(hass, _forecast(hours_ahead=12, confidence=0.5))
+
+        assert _own(todo_list) == []
+        assert hass.states.get(NEXT_WATERING_ID).state != STATE_UNKNOWN
+
+    async def test_zero_lead_days_switches_it_off(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        todo_list = await _setup_todo_list(hass)
+        await _setup_plant(
+            hass,
+            plant_config_data,
+            {FLOW_CARE_TODO: TODO_ENTITY_ID, FLOW_WATER_LEAD_DAYS: 0},
+        )
+
+        await _recompute_with(hass, _forecast(hours_ahead=12))
+
+        assert _own(todo_list) == []
+
+    async def test_the_due_date_never_moves_once_the_item_is_open(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        todo_list = await _setup_todo_list(hass)
+        await _setup_plant(
+            hass,
+            plant_config_data,
+            {FLOW_CARE_TODO: TODO_ENTITY_ID, FLOW_WATER_LEAD_DAYS: 3},
+        )
+        first = _forecast(hours_ahead=60)
+        await _recompute_with(hass, first)
+        due = dt_util.as_local(first.dry_time).date()
+
+        await _recompute_with(hass, _forecast(hours_ahead=6))
+        assert [i.due for i in _own(todo_list)] == [due]
+
+        await _set_moisture(hass, 10)
+        assert [i.due for i in _own(todo_list)] == [due]
+
+    async def test_interval_mode_ignores_the_forecast(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        todo_list = await _setup_todo_list(hass)
+        await _setup_plant(
+            hass,
+            plant_config_data,
+            {
+                FLOW_CARE_TODO: TODO_ENTITY_ID,
+                FLOW_MOISTURE_TRIGGER: False,
+                FLOW_WATER_INTERVAL: 7,
+            },
+        )
+        interval_item = _open(todo_list, CARE_WATER)[0]
+
+        await _recompute_with(hass, _forecast(hours_ahead=12))
+
+        assert [i.uid for i in _open(todo_list, CARE_WATER)] == [interval_item.uid]
+
+    async def test_next_watering_shows_how_well_the_line_fitted(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        await _setup_plant(hass, plant_config_data, {})
+
+        await _recompute_with(hass, _forecast(hours_ahead=12, confidence=0.874))
+
+        attributes = hass.states.get(NEXT_WATERING_ID).attributes
+        assert attributes["readings"] == 40
+        assert attributes["fit_error"] == 0.4
+        assert attributes["confidence"] == 0.87
+
+        await _recompute_with(hass, None)
+
+        assert hass.states.get(NEXT_WATERING_ID).state == STATE_UNKNOWN
+        assert "confidence" not in hass.states.get(NEXT_WATERING_ID).attributes
+
+
+@pytest.mark.usefixtures("mock_external_sensors", "record_care_events")
+class TestConductivityInDrySoil:
+    """Conductivity is only judged while the soil is moist (min 20 + 10 here)."""
+
+    async def test_a_low_reading_in_drying_soil_keeps_the_last_status(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        todo_list = await _setup_todo_list(hass)
+        entry = await _setup_plant(
+            hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
+        )
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        await _set_moisture(hass, 45)
+        await _set_conductivity(hass, 900)
+
+        await _set_moisture(hass, 25)
+        await _set_conductivity(hass, 300)
+
+        assert plant.conductivity_status == "ok"
+        assert _own(todo_list) == []
+
+    async def test_a_low_status_stays_until_moist_soil_says_otherwise(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        todo_list = await _setup_todo_list(hass)
+        entry = await _setup_plant(
+            hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
+        )
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        await _set_moisture(hass, 45)
+        await _set_conductivity(hass, 300)
+        assert plant.conductivity_status == STATE_LOW
+
+        await _set_moisture(hass, 25)
+        await _set_conductivity(hass, 450)
+        assert plant.conductivity_status == STATE_LOW
+        assert [i.status for i in _own(todo_list)] == [TodoItemStatus.NEEDS_ACTION]
+        assert _care_events(hass, "fertilized") == []
+
+        await _set_moisture(hass, 45)
+        await _set_conductivity(hass, 450)
+        assert plant.conductivity_status == STATE_LOW
+
+        await _set_conductivity(hass, 700)
+        assert plant.conductivity_status == "ok"
+        assert [i.status for i in _own(todo_list)] == [TodoItemStatus.COMPLETED]
+        assert _care_events(hass, "fertilized") == ["fertilized"]
+
+    async def test_without_a_moisture_sensor_every_reading_is_judged(
+        self, hass: HomeAssistant
+    ) -> None:
+        todo_list = await _setup_todo_list(hass)
+        entry = await _setup_plant(
+            hass,
+            create_plant_config_data(moisture_sensor=None),
+            {FLOW_CARE_TODO: TODO_ENTITY_ID},
+        )
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+
+        await _set_conductivity(hass, 300)
+
+        assert plant.conductivity_status == STATE_LOW
+        assert [i.summary for i in _own(todo_list)] == [f"Fertilize {TEST_PLANT_NAME}"]
 
 
 @pytest.mark.usefixtures("mock_external_sensors")

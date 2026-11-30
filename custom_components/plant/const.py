@@ -270,6 +270,13 @@ SOAK_RISE_FRACTION = 0.5
 PREDICTION_WINDOW = timedelta(hours=96)
 PREDICTION_MIN_SPAN = timedelta(hours=12)
 PREDICTION_MIN_READINGS = 6
+# R² of the fitted line from which the forecast is trusted (see Prediction.confident)
+PREDICTION_MIN_CONFIDENCE = 0.8
+
+# Conductivity falls as the soil dries, so it is only judged while the moisture
+# is at least this many points above the plant's minimum; drier soil keeps the
+# last status.
+CONDUCTIVITY_JUDGE_MOISTURE_MARGIN = 10.0
 
 # PPFD to DLI: /1000000 * 3600 to get from microseconds to hours
 PPFD_DLI_FACTOR = 0.0036
@@ -353,6 +360,9 @@ FLOW_FERTILIZE_INTERVAL = "fertilize_interval"
 FLOW_REPOT_INTERVAL = "repot_interval"
 FLOW_WATER_INTERVAL = "water_interval"
 FLOW_PRUNE_INTERVAL = "prune_interval"
+# Days ahead of the predicted dry day the watering item is added; 0 = off
+FLOW_WATER_LEAD_DAYS = "water_lead_days"
+DEFAULT_WATER_LEAD_DAYS = 1
 DEFAULT_CARE_TODO_NAME = "Plants"
 
 CARE_WATER = "water"

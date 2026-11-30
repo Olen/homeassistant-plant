@@ -34,11 +34,13 @@ from .const import (
     CARE_PRUNE,
     CARE_REPOT,
     CARE_WATER,
+    DEFAULT_WATER_LEAD_DAYS,
     FLOW_CARE_TODO,
     FLOW_FERTILIZE_INTERVAL,
     FLOW_PRUNE_INTERVAL,
     FLOW_REPOT_INTERVAL,
     FLOW_WATER_INTERVAL,
+    FLOW_WATER_LEAD_DAYS,
     STATE_LOW,
 )
 
@@ -79,6 +81,8 @@ class CareSettings:
 
     todo: str | None
     intervals: dict[str, int]
+    # Days ahead of the predicted dry day the watering item is added; 0 = off
+    water_lead_days: int = DEFAULT_WATER_LEAD_DAYS
 
 
 def care_settings(options: Mapping[str, Any]) -> CareSettings:
@@ -86,7 +90,11 @@ def care_settings(options: Mapping[str, Any]) -> CareSettings:
     intervals = {}
     for care, option in INTERVAL_OPTIONS.items():
         intervals[care] = int(options.get(option, 0))
-    return CareSettings(todo=options.get(FLOW_CARE_TODO), intervals=intervals)
+    return CareSettings(
+        todo=options.get(FLOW_CARE_TODO),
+        intervals=intervals,
+        water_lead_days=int(options.get(FLOW_WATER_LEAD_DAYS, DEFAULT_WATER_LEAD_DAYS)),
+    )
 
 
 def _care_mode(interval: int, has_sensor: bool, trigger: bool) -> str:
@@ -281,27 +289,30 @@ class CareTasks:
 
     async def async_moisture_low(self) -> None:
         """Add a watering item unless one is already open; only in sensor mode."""
-        if self._modes[CARE_WATER] != CARE_MODE_SENSOR:
-            return
-        async with self._lock:
-            if self._stopped:
-                return
-            items = await self._async_own_items()
-            if self._open_of(items, CARE_WATER):
-                return
-            await self._async_add(CARE_WATER, dt_util.now().date())
+        await self._async_add_unless_open(CARE_WATER, dt_util.now().date())
+
+    async def async_water_predicted(self, due: date) -> None:
+        """Add a watering item due on the predicted day unless one is already open.
+
+        Only in sensor mode. An open item keeps its date, whatever a later
+        prediction says.
+        """
+        await self._async_add_unless_open(CARE_WATER, due)
 
     async def async_conductivity_low(self) -> None:
         """Add a fertilize item unless one is already open; only in sensor mode."""
-        if self._modes[CARE_FERTILIZE] != CARE_MODE_SENSOR:
+        await self._async_add_unless_open(CARE_FERTILIZE, dt_util.now().date())
+
+    async def _async_add_unless_open(self, care: str, due: date) -> None:
+        if self._modes[care] != CARE_MODE_SENSOR:
             return
         async with self._lock:
             if self._stopped:
                 return
             items = await self._async_own_items()
-            if self._open_of(items, CARE_FERTILIZE):
+            if self._open_of(items, care):
                 return
-            await self._async_add(CARE_FERTILIZE, dt_util.now().date())
+            await self._async_add(care, due)
 
     async def async_fertilized(self) -> None:
         """Tick off the open fertilize item, or report the fertilizing directly."""
