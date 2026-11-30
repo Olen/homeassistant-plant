@@ -101,6 +101,7 @@ from .const import (
     ICON_SOIL_TEMPERATURE,
     ICON_TEMPERATURE,
     ICON_VPD,
+    PPFD_SOURCE_UNIT_FACTORS,
     PREDICTION_WINDOW,
     READING_CO2,
     READING_CONDUCTIVITY,
@@ -1350,7 +1351,7 @@ class PlantCurrentVpd(RestoreSensor):
 
 
 class PlantCurrentPpfd(PlantCurrentStatus):
-    """Entity reporting current PPFD calculated from LX or passed through from PPFD source."""
+    """Entity reporting current PPFD, converted from lux or from a PPFD source."""
 
     _attr_device_class = None
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -1369,6 +1370,7 @@ class PlantCurrentPpfd(PlantCurrentStatus):
         self._plant = plantdevice
         self._external_sensor = self._plant.sensor_illuminance.entity_id
         self._source_is_ppfd = False  # Track if source already provides PPFD
+        self._unknown_unit_logged: str | None = None
         super().__init__(hass, config, plantdevice)
         self._follow_unit = False
         ent_reg = er_async_get(hass)
@@ -1383,8 +1385,7 @@ class PlantCurrentPpfd(PlantCurrentStatus):
         """Check if the external sensor provides PPFD directly (not lux).
 
         FYTA sensors and similar devices report light in PPFD (μmol/s⋅m²)
-        instead of lux. When the source already provides PPFD, we should
-        pass through the value unchanged instead of converting from lux.
+        instead of lux; such a reading is converted by its unit, not from lux.
         """
         if not self.external_sensor:
             return False
@@ -1399,7 +1400,7 @@ class PlantCurrentPpfd(PlantCurrentStatus):
 
     def ppfd(self, value: float | int | str | None) -> float | None:
         """
-        Returns PPFD value - either passed through or converted from lux.
+        Returns PPFD in mol/s⋅m², converted from lux or from the source's PPFD unit.
 
         See https://community.home-assistant.io/t/light-accumulation-for-xiaomi-flower-sensor/111180/3
         https://www.apogeeinstruments.com/conversion-ppfd-to-lux/
@@ -1421,10 +1422,8 @@ class PlantCurrentPpfd(PlantCurrentStatus):
             )
             return None
 
-        # Check if source already provides PPFD
         if self._source_is_ppfd:
-            # Pass through unchanged - source already provides PPFD
-            return numeric_value
+            return self._ppfd_from_source(numeric_value)
 
         # Convert from lux to PPFD (existing logic)
         # Use plant's configurable conversion factor, fallback to default
@@ -1442,6 +1441,24 @@ class PlantCurrentPpfd(PlantCurrentStatus):
                     DEFAULT_LUX_TO_PPFD,
                 )
         return numeric_value * lux_to_ppfd / 1000000
+
+    def _ppfd_from_source(self, value: float) -> float | None:
+        """Convert a PPFD source reading to mol/s⋅m² by the source's unit."""
+        source_state = self.hass.states.get(self.external_sensor)
+        unit = source_state.attributes[ATTR_UNIT_OF_MEASUREMENT]
+        # U+00B5 (micro sign) and U+03BC (Greek mu) look the same
+        factor = PPFD_SOURCE_UNIT_FACTORS.get(unit.replace("\u00b5", "\u03bc"))
+        if factor is None:
+            if self._unknown_unit_logged != unit:
+                self._unknown_unit_logged = unit
+                _LOGGER.error(
+                    "Unknown PPFD unit '%s' on %s; expected one of %s",
+                    unit,
+                    self.external_sensor,
+                    ", ".join(PPFD_SOURCE_UNIT_FACTORS),
+                )
+            return None
+        return value * factor
 
     async def async_update(self) -> None:
         """Run on every update to allow for changes from the GUI and service call"""
