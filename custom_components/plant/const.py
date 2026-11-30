@@ -257,14 +257,15 @@ MOISTURE_HYSTERESIS_MIN_BAND = 2.0
 # temporarily before stabilizing as water distributes through soil.
 DEFAULT_MOISTURE_GRACE_PERIOD = 0
 FLOW_MOISTURE_GRACE_PERIOD = "moisture_grace_period"
-# Threshold for detecting rapid moisture increase (watering event)
-# If moisture increases by this many percentage points (e.g. 40% → 50%),
-# trigger grace period. This is an absolute difference, not a relative percentage.
+# A moisture rise of at least this many percentage points (e.g. 40% → 50%)
+# counts as watered and starts the grace period.
 MOISTURE_INCREASE_THRESHOLD = 10.0
-# A conductivity rise of at least this much (µS/cm) between two readings counts
-# as fertilized; well above normal reading-to-reading noise. Readings in mS/cm
-# or S/cm are converted to µS/cm first.
+# A conductivity rise of at least this much (µS/cm) counts as fertilized; well
+# above normal sensor noise. Readings in mS/cm or S/cm are converted first.
 CONDUCTIVITY_INCREASE_THRESHOLD = 200.0
+# Watering and fertilizing are a rise from the lowest reading in this window,
+# so a slow fill spread over several readings still counts
+CARE_DETECTION_WINDOW = timedelta(hours=6)
 # A slow soak out of low counts as care once the reading is this fraction of
 # the jump threshold above the lowest reading seen while low; smaller rises are
 # sensor noise or a lowered minimum.

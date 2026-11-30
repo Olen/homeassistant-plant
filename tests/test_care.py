@@ -668,6 +668,21 @@ class TestWateredRule:
         await _set_moisture(hass, 23)
         assert _care_events(hass, "watered") == ["watered"]
 
+    async def test_slow_fill_in_moist_soil_counts_once(
+        self,
+        hass: HomeAssistant,
+        plant_config_data: dict[str, Any],
+        freezer: FrozenDateTimeFactory,
+    ) -> None:
+        """Bottom watering lifts 30 to 42, a point every quarter of an hour."""
+        await _setup_plant(hass, plant_config_data, {})
+
+        for value in range(30, 43):
+            freezer.tick(timedelta(minutes=15))
+            await _set_moisture(hass, value)
+
+        assert _care_events(hass, "watered") == ["watered"]
+
     async def test_small_rise_in_moist_soil_is_not_watered(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
     ) -> None:
@@ -1963,9 +1978,9 @@ class TestFertilizeSensor:
                 FLOW_FERTILIZE_INTERVAL: 15,
             },
         )
-        await _set_conductivity(hass, 900)
+        await _set_conductivity(hass, 750)
 
-        await _set_conductivity(hass, 1099)
+        await _set_conductivity(hass, 949)
 
         assert [i.status for i in _own(todo_list)] == [TodoItemStatus.NEEDS_ACTION]
         assert _care_events(hass, "fertilized") == []
@@ -1995,12 +2010,12 @@ class TestFertilizeSensor:
     ) -> None:
         """200 µS/cm is 0.2 mS/cm: +0.1 is not fertilizing, +0.3 is."""
         await _setup_plant(hass, plant_config_data, {})
-        await _set_conductivity_in(hass, 0.9, "mS/cm")
+        await _set_conductivity_in(hass, 0.8, "mS/cm")
 
-        await _set_conductivity_in(hass, 1.0, "mS/cm")
+        await _set_conductivity_in(hass, 0.9, "mS/cm")
         assert _care_events(hass, "fertilized") == []
 
-        await _set_conductivity_in(hass, 1.3, "mS/cm")
+        await _set_conductivity_in(hass, 1.1, "mS/cm")
         assert _care_events(hass, "fertilized") == ["fertilized"]
 
     @pytest.mark.parametrize(
