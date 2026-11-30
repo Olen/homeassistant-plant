@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.components.local_todo.const import CONF_STORAGE_KEY
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN, SensorDeviceClass
 from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.const import (
@@ -19,6 +20,7 @@ from homeassistant.const import (
     UnitOfTemperature,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.data_entry_flow import UnknownHandler
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
     config_validation as cv,
@@ -26,9 +28,10 @@ from homeassistant.helpers import (
 )
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.selector import selector
+from homeassistant.util import slugify
 from homeassistant.util.unit_conversion import TemperatureConverter
 
-from .care import CareSettings, care_settings
+from .care import CareSettings, care_settings, missing_todo_features
 from .const import (
     ATTR_CARE,
     ATTR_DEVICE,
@@ -58,7 +61,6 @@ from .const import (
     CONF_MIN_VPD,
     DATA_SOURCE,
     DATA_SOURCE_PLANTBOOK,
-    DEFAULT_CARE_TODO_NAME,
     DEFAULT_MAX_CONDUCTIVITY,
     DEFAULT_MAX_DLI,
     DEFAULT_MAX_HUMIDITY,
@@ -984,13 +986,23 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
     ) -> ConfigFlowResult:
         """Choose the to-do list for care tasks and the care intervals."""
         errors: dict[str, str] = {}
+        missing: list[str] = []
         if user_input is not None:
             todo_entity_id = user_input.get(FLOW_CARE_TODO)
             new_list_name = user_input.get(FLOW_CARE_TODO_NEW, "").strip()
-            if new_list_name:
+            if todo_entity_id and new_list_name:
+                errors[FLOW_CARE_TODO_NEW] = "todo_list_pick_or_create"
+            elif new_list_name:
                 todo_entity_id = await _async_create_todo_list(self.hass, new_list_name)
                 if todo_entity_id is None:
                     errors[FLOW_CARE_TODO_NEW] = "todo_list_not_created"
+                else:
+                    # The name may match an existing list that is disabled or broken
+                    missing = self._check_todo_list(
+                        todo_entity_id, FLOW_CARE_TODO_NEW, errors
+                    )
+            elif todo_entity_id:
+                missing = self._check_todo_list(todo_entity_id, FLOW_CARE_TODO, errors)
             if not errors:
                 options = dict(self.config_entry.options)
                 options[FLOW_CARE_TODO] = todo_entity_id
@@ -1006,66 +1018,82 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 )
                 return self.async_create_entry(title="", data=options)
 
-        options = self.config_entry.options
+        # After an error the form shows what the user typed, not the saved options
+        shown = self.config_entry.options if user_input is None else user_input
         days = {
             "number": {"min": 0, "max": 730, "mode": "box", "unit_of_measurement": "d"}
         }
         data_schema = {
             vol.Optional(
                 FLOW_CARE_TODO,
-                description={"suggested_value": options.get(FLOW_CARE_TODO)},
+                description={"suggested_value": shown.get(FLOW_CARE_TODO)},
             ): selector({"entity": {"domain": "todo"}}),
             vol.Optional(
                 FLOW_CARE_TODO_NEW,
-                description={
-                    "suggested_value": (
-                        "" if options.get(FLOW_CARE_TODO) else DEFAULT_CARE_TODO_NAME
-                    )
-                },
+                description={"suggested_value": shown.get(FLOW_CARE_TODO_NEW, "")},
             ): str,
             vol.Optional(
                 FLOW_WATER_INTERVAL,
-                default=options.get(FLOW_WATER_INTERVAL, 0),
+                default=shown.get(FLOW_WATER_INTERVAL, 0),
             ): selector(days),
             vol.Optional(
                 FLOW_FERTILIZE_INTERVAL,
-                default=options.get(FLOW_FERTILIZE_INTERVAL, 0),
+                default=shown.get(FLOW_FERTILIZE_INTERVAL, 0),
             ): selector(days),
             vol.Optional(
                 FLOW_REPOT_INTERVAL,
-                default=options.get(FLOW_REPOT_INTERVAL, 0),
+                default=shown.get(FLOW_REPOT_INTERVAL, 0),
             ): selector(days),
             vol.Optional(
                 FLOW_PRUNE_INTERVAL,
-                default=options.get(FLOW_PRUNE_INTERVAL, 0),
+                default=shown.get(FLOW_PRUNE_INTERVAL, 0),
             ): selector(days),
             vol.Optional(
                 FLOW_WATER_LEAD_DAYS,
-                default=options.get(FLOW_WATER_LEAD_DAYS, DEFAULT_WATER_LEAD_DAYS),
+                default=shown.get(FLOW_WATER_LEAD_DAYS, DEFAULT_WATER_LEAD_DAYS),
             ): selector(days),
         }
         return self.async_show_form(
             step_id="care_tasks",
             data_schema=vol.Schema(data_schema),
             errors=errors,
-            description_placeholders={"plant_name": self.config_entry.title},
+            description_placeholders={
+                "plant_name": self.config_entry.title,
+                "missing": ", ".join(missing),
+            },
         )
+
+    def _check_todo_list(
+        self, todo_entity_id: str, field: str, errors: dict[str, str]
+    ) -> list[str]:
+        """Put an error on `field` if the list is gone or lacks features; return those."""
+        state = self.hass.states.get(todo_entity_id)
+        if state is None:
+            errors[field] = "todo_list_missing"
+            return []
+        missing = missing_todo_features(state)
+        if missing:
+            errors[field] = "todo_list_unsupported"
+        return missing
 
 
 async def _async_create_todo_list(hass: HomeAssistant, name: str) -> str | None:
     """Create a Local To-do list (or find the one with this name); return its entity_id."""
-    result = await hass.config_entries.flow.async_init(
-        "local_todo",
-        context={"source": config_entries.SOURCE_USER},
-        data={"todo_list_name": name},
-    )
+    try:
+        result = await hass.config_entries.flow.async_init(
+            "local_todo",
+            context={"source": config_entries.SOURCE_USER},
+            data={"todo_list_name": name},
+        )
+    except UnknownHandler:
+        _LOGGER.warning(
+            "Could not create to-do list %s: Local To-do is not available", name
+        )
+        return None
     if result["type"] == "create_entry":
         entry_id = result["result"].entry_id
     elif result.get("reason") == "already_configured":
-        entry_id = None
-        for entry in hass.config_entries.async_entries("local_todo"):
-            if entry.title == name:
-                entry_id = entry.entry_id
+        entry_id = _local_todo_entry_id(hass, name)
     else:
         _LOGGER.warning("Could not create to-do list %s: %s", name, result)
         return None
@@ -1076,6 +1104,15 @@ async def _async_create_todo_list(hass: HomeAssistant, name: str) -> str | None:
     ):
         if registry_entry.domain == "todo":
             return registry_entry.entity_id
+    return None
+
+
+def _local_todo_entry_id(hass: HomeAssistant, name: str) -> str | None:
+    """The Local To-do entry for this name; Local To-do matches names by their slug."""
+    key = slugify(name)
+    for entry in hass.config_entries.async_entries("local_todo"):
+        if entry.data.get(CONF_STORAGE_KEY) == key:
+            return entry.entry_id
     return None
 
 

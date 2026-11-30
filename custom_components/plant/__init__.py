@@ -27,24 +27,39 @@ from homeassistant.const import (
     Platform,
     UnitOfConductivity,
 )
-from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
+from homeassistant.core import (
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    ServiceCall,
+    callback,
+)
 from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
 from homeassistant.helpers import (
     config_validation as cv,
     device_registry as dr,
     entity_registry as er,
+    issue_registry as ir,
 )
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity, async_generate_entity_id
 from homeassistant.helpers.entity_component import EntityComponent
-from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import ConductivityConverter
 
 from . import group as group
-from .care import MARKER_SEPARATOR, CareSettings, CareTasks, care_modes, care_settings
+from .care import (
+    MARKER_SEPARATOR,
+    CareSettings,
+    CareTasks,
+    async_remove_open_items,
+    care_modes,
+    care_settings,
+    missing_todo_features,
+)
 from .config_flow import update_plant_options
 from .const import (
     ATTR_BRIGHTNESS,
@@ -104,6 +119,8 @@ from .const import (
     FLOW_TEMPERATURE_TRIGGER,
     FLOW_VPD_TRIGGER,
     HYSTERESIS_FRACTION,
+    ISSUE_CARE_TODO_LIST_MISSING,
+    ISSUE_CARE_TODO_LIST_UNSUPPORTED,
     MOISTURE_HYSTERESIS_MIN_BAND,
     MOISTURE_INCREASE_THRESHOLD,
     OPB_DISPLAY_PID,
@@ -312,6 +329,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await _async_start_care_tasks(hass, entry, plant)
 
         entry.async_on_unload(async_at_started(hass, _start_care_tasks))
+    else:
+        ir.async_delete_issue(hass, DOMAIN, _care_list_issue_id(entry))
 
     #
     # Service call to replace sensors
@@ -466,19 +485,18 @@ async def _async_start_care_tasks(
         moisture_status=lambda: plant.live_moisture_status,
         conductivity_status=lambda: plant.live_conductivity_status,
     )
-    try:
-        await care_tasks.async_start()
-    except HomeAssistantError as err:
-        care_tasks.async_stop()
-        _LOGGER.warning(
-            "Care tasks for %s are off: cannot use to-do list %s: %s",
-            plant.entity_id,
-            settings.todo,
-            err,
-        )
-        await plant.async_care_tasks_started(None)
-        return
     entry.async_on_unload(care_tasks.async_stop)
+
+    @callback
+    def _list_changed(event: Event[EventStateChangedData]) -> None:
+        _update_care_list_issue(hass, entry, settings.todo)
+
+    entry.async_on_unload(
+        async_track_state_change_event(hass, [settings.todo], _list_changed)
+    )
+    _update_care_list_issue(hass, entry, settings.todo)
+    await care_tasks.async_start()
+    # Care seen while starting goes to the care tasks now that they have read the list
     await plant.async_care_tasks_started(care_tasks)
     plant.async_write_ha_state()
     if plant.next_watering is not None:
@@ -486,12 +504,54 @@ async def _async_start_care_tasks(
         await plant.next_watering.async_care_tasks_started()
 
 
+def _care_list_issue_id(entry: ConfigEntry) -> str:
+    return f"care_todo_list_{entry.entry_id}"
+
+
+@callback
+def _update_care_list_issue(
+    hass: HomeAssistant, entry: ConfigEntry, todo_entity_id: str
+) -> None:
+    """Raise a repair while the plant's to-do list is gone or cannot hold care items.
+
+    A list that is only unavailable is an outage, not something to repair.
+    """
+    state = hass.states.get(todo_entity_id)
+    if state is None:
+        translation_key = ISSUE_CARE_TODO_LIST_MISSING
+        missing = []
+    else:
+        translation_key = ISSUE_CARE_TODO_LIST_UNSUPPORTED
+        missing = missing_todo_features(state)
+        if not missing:
+            ir.async_delete_issue(hass, DOMAIN, _care_list_issue_id(entry))
+            return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        _care_list_issue_id(entry),
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=translation_key,
+        translation_placeholders={
+            "plant_name": entry.title,
+            "todo_list": todo_entity_id,
+            "missing": ", ".join(missing),
+        },
+    )
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     # Prevent auto-disable from firing during unload teardown
     plant_data = hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
     if ATTR_PLANT in plant_data:
-        plant_data[ATTR_PLANT].plant_complete = False
+        plant = plant_data[ATTR_PLANT]
+        plant.plant_complete = False
+        if plant.care_tasks is not None:
+            # A removal that follows must not miss an item still being added
+            plant.care_tasks.async_stop()
+            await plant.care_tasks.async_wait_idle()
 
     # Reset this entry's platform on the shared component so the plant.<name>
     # entity is removed cleanly (mirror of component.async_setup_entry in
@@ -552,9 +612,23 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     It ensures all entity and device registry entries are cleaned up properly.
     """
     _LOGGER.debug("Removing config entry %s permanently", entry.entry_id)
+    ent_reg = er.async_get(hass)
+    ir.async_delete_issue(hass, DOMAIN, _care_list_issue_id(entry))
+    todo_entity_id = entry.options.get(FLOW_CARE_TODO)
+    plant_entity_id = ent_reg.async_get_entity_id(DOMAIN, DOMAIN, entry.entry_id)
+    if todo_entity_id and plant_entity_id:
+        # Nobody would tick the plant's reminders off; its history stays
+        try:
+            await async_remove_open_items(hass, todo_entity_id, plant_entity_id)
+        except HomeAssistantError as err:
+            _LOGGER.warning(
+                "Could not remove the care items of %s from %s: %s",
+                plant_entity_id,
+                todo_entity_id,
+                err,
+            )
 
     # Remove all entity registry entries associated with this config entry
-    ent_reg = er.async_get(hass)
     entities_to_remove = er.async_entries_for_config_entry(ent_reg, entry.entry_id)
     for entity_entry in entities_to_remove:
         _LOGGER.debug("Removing entity registry entry: %s", entity_entry.entity_id)
@@ -1054,7 +1128,10 @@ class PlantDevice(RestoreEntity):
         events = {}
         for care, event in self.care_events.items():
             events[care] = event.entity_id
-        todo_list = None if self.care_tasks is None else self.care_tasks.todo_entity_id
+        # The card reads items from todo_list, so it is only set once the list answers
+        todo_list = None
+        if self.care_tasks is not None and self.care_tasks.working:
+            todo_list = self.care_tasks.todo_entity_id
         next_watering = None
         if self._config.data[FLOW_PLANT_INFO].get(FLOW_SENSOR_MOISTURE):
             next_watering = er.async_get(self.hass).async_get_entity_id(
@@ -1062,6 +1139,7 @@ class PlantDevice(RestoreEntity):
             )
         return {
             "todo_list": todo_list,
+            "todo_list_configured": self.care_settings.todo,
             "modes": self.care_modes,
             "intervals": self.care_settings.intervals,
             "events": events,
@@ -1517,16 +1595,14 @@ class PlantDevice(RestoreEntity):
         elif self.care_events is not None:
             self.care_events[care].report()
 
-    async def async_care_tasks_started(self, care_tasks: CareTasks | None) -> None:
-        """Take the care tasks (None when they failed) and hand over the care seen meanwhile."""
+    async def async_care_tasks_started(self, care_tasks: CareTasks) -> None:
+        """Take the care tasks and hand over the care seen meanwhile."""
         self.care_tasks = care_tasks
         self.care_tasks_starting = False
         seen = self._care_seen_while_starting
         self._care_seen_while_starting = set()
         for care in sorted(seen):
-            if care_tasks is None:
-                self.care_events[care].report()
-            elif care == CARE_WATER:
+            if care == CARE_WATER:
                 await care_tasks.async_watered()
             else:
                 await care_tasks.async_fertilized()
