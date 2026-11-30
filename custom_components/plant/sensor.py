@@ -56,7 +56,7 @@ from homeassistant.helpers.entity import (
     EntityCategory,
     async_generate_entity_id,
 )
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.entity_registry import (
     EVENT_ENTITY_REGISTRY_UPDATED,
     EventEntityRegistryUpdatedData,
@@ -162,7 +162,9 @@ _INTEGRATION_SENSOR_TAKES_DEVICE_CLASS = (
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> bool:
     """Set up Plant Sensors from a config entry."""
     _LOGGER.debug(entry.data)
