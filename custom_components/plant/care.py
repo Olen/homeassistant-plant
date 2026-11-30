@@ -237,6 +237,21 @@ def _completed_date(item: dict[str, Any]) -> date | None:
     return dt_util.as_local(datetime.fromisoformat(item["completed"])).date()
 
 
+def last_reported(
+    hass: HomeAssistant, event_entity_id: str
+) -> tuple[datetime, date] | None:
+    """When a care event entity last reported, and the day the care was done."""
+    state = hass.states.get(event_entity_id)
+    if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        return None
+    reported_at = datetime.fromisoformat(state.state)
+    done = state.attributes.get(ATTR_CARE_DONE)
+    if done is None:
+        # Reported before the event carried the date
+        return reported_at, dt_util.as_local(reported_at).date()
+    return reported_at, date.fromisoformat(done)
+
+
 def is_new_care_event(old: State | None, new: State | None, event_type: str) -> bool:
     """True when the care entity just reported `event_type`.
 
@@ -838,15 +853,21 @@ class CareTasks:
 
     def _last_reported(self, care: str) -> tuple[datetime, date] | None:
         """When the event entity last reported this care, and the day it was done."""
-        state = self._hass.states.get(self._care_events[care].entity_id)
-        if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
-            return None
-        reported_at = datetime.fromisoformat(state.state)
-        done = state.attributes.get(ATTR_CARE_DONE)
-        if done is None:
-            # Reported before the event carried the date
-            return reported_at, dt_util.as_local(reported_at).date()
-        return reported_at, date.fromisoformat(done)
+        return last_reported(self._hass, self._care_events[care].entity_id)
+
+    async def async_progress(self) -> dict[str, dict[str, Any]]:
+        """Per care type, the day it was last done and this plant's open items."""
+        items = await self._async_own_items()
+        last_done = {}
+        open_items = {}
+        for care in CARE_TYPES:
+            day = self._last_done(items, care, set())
+            last_done[care] = day.isoformat() if day is not None else None
+            open_items[care] = [
+                {"uid": item["uid"], "due": item.get("due")}
+                for item in self._open_of(items, care)
+            ]
+        return {"last_done": last_done, "open_items": open_items}
 
     def _summary(self, care: str) -> str:
         return self._summaries[care].format(name=self._plant_name())

@@ -2877,7 +2877,7 @@ class TestWebsocketCareBlock:
         hass_ws_client,
     ) -> None:
         """Modes, intervals, entity ids and separator come from the plant."""
-        await _setup_todo_list(hass)
+        todo_list = await _setup_todo_list(hass)
         entry = await _setup_plant(
             hass,
             plant_config_data,
@@ -2898,6 +2898,7 @@ class TestWebsocketCareBlock:
                 "event", DOMAIN, f"{entry.entry_id}-{event_type}"
             )
         assert all(events.values())
+        fertilize = _open(todo_list, CARE_FERTILIZE)[0]
         assert care == {
             "todo_list": TODO_ENTITY_ID,
             "todo_list_configured": TODO_ENTITY_ID,
@@ -2913,8 +2914,44 @@ class TestWebsocketCareBlock:
                 "sensor", DOMAIN, f"{entry.entry_id}-next-watering"
             ),
             "marker_separator": " · ",
+            "last_done": {
+                "water": None,
+                "fertilize": None,
+                "repot": None,
+                "prune": None,
+            },
+            "open_items": {
+                "water": [],
+                "fertilize": [{"uid": fertilize.uid, "due": fertilize.due.isoformat()}],
+                "repot": [],
+                "prune": [],
+            },
         }
         assert care["next_watering"] is not None
+
+    async def test_get_info_last_done_is_the_day_the_care_was_given(
+        self,
+        hass: HomeAssistant,
+        plant_config_data: dict,
+        hass_ws_client,
+    ) -> None:
+        """A backdated repotting shows its own day, not the day it was ticked off."""
+        await _setup_todo_list(hass)
+        entry = await _setup_plant(
+            hass,
+            plant_config_data,
+            {FLOW_CARE_TODO: TODO_ENTITY_ID, FLOW_REPOT_INTERVAL: 30},
+        )
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        three_days_ago = dt_util.now().date() - timedelta(days=3)
+        await _mark_cared(hass, CARE_REPOT, date=three_days_ago.isoformat())
+
+        care = await self._get_care(hass, hass_ws_client, plant)
+
+        assert care["last_done"]["repot"] == three_days_ago.isoformat()
+        assert [i["due"] for i in care["open_items"]["repot"]] == [
+            (three_days_ago + timedelta(days=30)).isoformat()
+        ]
 
     async def test_get_info_care_block_without_list(
         self,
@@ -2931,6 +2968,12 @@ class TestWebsocketCareBlock:
         assert care["todo_list"] is None
         assert care["todo_list_configured"] is None
         assert care["modes"]["water"] == "sensor"
+        assert care["open_items"]["water"] is None
+
+        await _mark_cared(hass, CARE_WATER)
+        care = await self._get_care(hass, hass_ws_client, plant)
+
+        assert care["last_done"]["water"] == dt_util.now().date().isoformat()
 
     async def test_get_info_tells_a_configured_list_from_a_working_one(
         self,
