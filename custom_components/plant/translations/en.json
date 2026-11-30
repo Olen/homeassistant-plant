@@ -39,7 +39,21 @@
         "name": "Vapour pressure deficit"
       },
       "next_watering": {
-        "name": "Next watering"
+        "name": "Next watering",
+        "state_attributes": {
+          "readings": {
+            "name": "Readings used"
+          },
+          "fit_error": {
+            "name": "Scatter around the dry-down line"
+          },
+          "margin_hours": {
+            "name": "Uncertainty (± hours)"
+          },
+          "confident": {
+            "name": "Reliable enough to add watering early"
+          }
+        }
       }
     },
     "number": {

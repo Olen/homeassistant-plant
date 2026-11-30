@@ -269,9 +269,13 @@ SOAK_RISE_FRACTION = 0.5
 # Watering prediction: linear dry-down over the last 96 h, after the last watering
 PREDICTION_WINDOW = timedelta(hours=96)
 PREDICTION_MIN_SPAN = timedelta(hours=12)
-PREDICTION_MIN_READINGS = 6
-# R² of the fitted line from which the forecast is trusted (see Prediction.confident)
-PREDICTION_MIN_CONFIDENCE = 0.8
+# A slope needs more than one step of a sensor that reports whole percent
+PREDICTION_MIN_DISTINCT_VALUES = 3
+# Trusted when the dry time is known to within what the soil dries in this many
+# points: about the reading-to-reading noise of a moisture sensor
+PREDICTION_MAX_MARGIN_POINTS = 2.0
+# Below this the window hardly moves the due date, however fast the soil dries
+PREDICTION_MARGIN_FLOOR = timedelta(hours=3)
 
 # Conductivity falls as the soil dries, so it is only judged while the moisture
 # is at least this many points above the plant's minimum; drier soil keeps the

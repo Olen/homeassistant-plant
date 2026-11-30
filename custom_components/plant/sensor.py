@@ -1001,14 +1001,15 @@ class PlantNextWatering(SensorEntity):
         return self._prediction.dry_time
 
     @property
-    def extra_state_attributes(self) -> dict[str, int | float]:
-        """How well the line fitted the readings, so a missing item can be explained."""
+    def extra_state_attributes(self) -> dict[str, int | float | bool]:
+        """How sure the forecast is, so a missing item can be explained."""
         if self._prediction is None:
             return {}
         return {
             "readings": self._prediction.readings,
             "fit_error": round(self._prediction.fit_error, 2),
-            "confidence": round(self._prediction.confidence, 2),
+            "margin_hours": round(self._prediction.margin_hours, 1),
+            "confident": self._prediction.confident,
         }
 
     @property

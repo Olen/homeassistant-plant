@@ -2091,7 +2091,8 @@ PREDICTED = Prediction(
     since=dt_util.utcnow() - timedelta(days=2),
     readings=49,
     fit_error=0.3,
-    confidence=0.95,
+    margin_hours=2.0,
+    confident=True,
 )
 
 
@@ -2286,13 +2287,16 @@ def test_moisture_history_skips_readings_that_are_not_numbers(
     assert readings == [(first, 40.0), (last, 38.5)]
 
 
-def _forecast(hours_ahead: float, confidence: float = 0.95) -> Prediction:
+def _forecast(
+    hours_ahead: float, margin_hours: float = 2.0, confident: bool = True
+) -> Prediction:
     return Prediction(
         dry_time=dt_util.utcnow() + timedelta(hours=hours_ahead),
         since=dt_util.utcnow() - timedelta(days=2),
         readings=40,
         fit_error=0.4,
-        confidence=confidence,
+        margin_hours=margin_hours,
+        confident=confident,
     )
 
 
@@ -2358,7 +2362,9 @@ class TestLeadDays:
         todo_list = await _setup_todo_list(hass)
         await _setup_plant(hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID})
 
-        await _recompute_with(hass, _forecast(hours_ahead=12, confidence=0.5))
+        await _recompute_with(
+            hass, _forecast(hours_ahead=12, margin_hours=30.0, confident=False)
+        )
 
         assert _own(todo_list) == []
         assert hass.states.get(NEXT_WATERING_ID).state != STATE_UNKNOWN
@@ -2457,7 +2463,8 @@ class TestLeadDays:
             since=watered + timedelta(hours=1),
             readings=12,
             fit_error=0.2,
-            confidence=0.95,
+            margin_hours=1.0,
+            confident=True,
         )
 
         await _recompute_with(hass, next_cycle)
@@ -2509,17 +2516,18 @@ class TestLeadDays:
     ) -> None:
         await _setup_plant(hass, plant_config_data, {})
 
-        await _recompute_with(hass, _forecast(hours_ahead=12, confidence=0.874))
+        await _recompute_with(hass, _forecast(hours_ahead=12, margin_hours=4.26))
 
         attributes = hass.states.get(NEXT_WATERING_ID).attributes
         assert attributes["readings"] == 40
         assert attributes["fit_error"] == 0.4
-        assert attributes["confidence"] == 0.87
+        assert attributes["margin_hours"] == 4.3
+        assert attributes["confident"] is True
 
         await _recompute_with(hass, None)
 
         assert hass.states.get(NEXT_WATERING_ID).state == STATE_UNKNOWN
-        assert "confidence" not in hass.states.get(NEXT_WATERING_ID).attributes
+        assert "margin_hours" not in hass.states.get(NEXT_WATERING_ID).attributes
 
 
 @pytest.mark.usefixtures("mock_external_sensors", "record_care_events")
