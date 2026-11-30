@@ -58,6 +58,7 @@ from .care import (
     async_remove_open_items,
     care_modes,
     care_settings,
+    last_reported,
     missing_todo_features,
 )
 from .config_flow import update_plant_options
@@ -486,6 +487,7 @@ async def _async_start_care_tasks(
         care_events=hass.data[DOMAIN][entry.entry_id][ATTR_CARE_EVENTS],
         moisture_status=lambda: plant.live_moisture_status,
         conductivity_status=lambda: plant.live_conductivity_status,
+        predicted_watering=plant.predicted_watering_day,
     )
     entry.async_on_unload(care_tasks.async_stop)
 
@@ -649,11 +651,11 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         vol.Required("entity_id"): str,
     }
 )
-@callback
-def ws_get_info(
+@websocket_api.async_response
+async def ws_get_info(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
 ) -> None:
-    """Handle the websocket command."""
+    """Send the plant's readings, thresholds and care; see docs/get_info.md."""
     if DOMAIN not in hass.data:
         connection.send_error(
             msg["id"], "domain_not_found", f"Domain {DOMAIN} not found"
@@ -669,9 +671,10 @@ def ws_get_info(
         plant_entity = hass.data[DOMAIN][key][ATTR_PLANT]
         if plant_entity.entity_id == msg["entity_id"]:
             try:
-                connection.send_result(
-                    msg["id"], {"result": plant_entity.websocket_info}
-                )
+                info = plant_entity.websocket_info
+                if "care" in info:
+                    info["care"].update(await plant_entity.async_care_progress())
+                connection.send_result(msg["id"], {"result": info})
             except Exception as e:
                 _LOGGER.warning(
                     "Error getting plant info for %s: %s",
@@ -1596,6 +1599,35 @@ class PlantDevice(RestoreEntity):
             self._care_seen_while_starting.add(care)
         elif self.care_events is not None:
             self.care_events[care].report()
+
+    def predicted_watering_day(self) -> date | None:
+        """The day the soil is confidently predicted to dry, if there is a forecast."""
+        if self.next_watering is None:
+            return None
+        return self.next_watering.confident_dry_day
+
+    async def async_care_progress(self) -> dict[str, dict]:
+        """Per care type, the day it was last done and the open items, if known.
+
+        Open items are None while there is no working list to read them from.
+        """
+        if self.care_tasks is not None and self.care_tasks.working:
+            try:
+                return await self.care_tasks.async_progress()
+            except HomeAssistantError as err:
+                _LOGGER.debug(
+                    "Could not read %s for %s: %s",
+                    self.care_tasks.todo_entity_id,
+                    self.entity_id,
+                    err,
+                )
+        last_done = {}
+        open_items = {}
+        for care, event in self.care_events.items():
+            reported = last_reported(self.hass, event.entity_id)
+            last_done[care] = reported[1].isoformat() if reported is not None else None
+            open_items[care] = None
+        return {"last_done": last_done, "open_items": open_items}
 
     async def async_mark_cared(self, care: str, done: date) -> None:
         """Record care given on `done`, as the plant.mark_cared action asks."""

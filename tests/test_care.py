@@ -231,6 +231,7 @@ async def _start_care_tasks_late(
         care_events=plant.care_events,
         moisture_status=lambda: plant.moisture_status,
         conductivity_status=lambda: plant.conductivity_status,
+        predicted_watering=lambda: None,
     )
     await care_tasks.async_start()
     await hass.async_block_till_done()
@@ -1018,6 +1019,70 @@ class TestIntervals:
         ]
 
 
+@pytest.mark.usefixtures("mock_external_sensors", "record_care_events")
+class TestFertilizeOnWateringDay:
+    """An interval fertilize item close to the next watering moves onto that day."""
+
+    async def _setup(
+        self,
+        hass: HomeAssistant,
+        plant_config_data: dict[str, Any],
+        fertilize_interval: int,
+        fertilized_days_ago: int,
+    ) -> FakeTodoList:
+        """Water every 7 days, last watered 6 days ago: the next watering is tomorrow."""
+        todo_list = await _setup_todo_list(hass)
+        now = dt_util.now()
+        todo_list.add_existing(
+            summary="Water",
+            status=TodoItemStatus.COMPLETED,
+            description=f"{PLANT_ENTITY_ID} · water",
+            completed=now - timedelta(days=6),
+        )
+        todo_list.add_existing(
+            summary="Fertilize",
+            status=TodoItemStatus.COMPLETED,
+            description=f"{PLANT_ENTITY_ID} · fertilize",
+            completed=now - timedelta(days=fertilized_days_ago),
+        )
+        await _setup_plant(
+            hass,
+            plant_config_data,
+            {
+                FLOW_CARE_TODO: TODO_ENTITY_ID,
+                FLOW_MOISTURE_TRIGGER: False,
+                FLOW_CONDUCTIVITY_TRIGGER: False,
+                FLOW_WATER_INTERVAL: 7,
+                FLOW_FERTILIZE_INTERVAL: fertilize_interval,
+            },
+        )
+        return todo_list
+
+    async def test_fertilizing_due_in_two_days_moves_to_tomorrows_watering(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        todo_list = await self._setup(
+            hass, plant_config_data, fertilize_interval=30, fertilized_days_ago=28
+        )
+
+        tomorrow = dt_util.now().date() + timedelta(days=1)
+        assert [i.due for i in _open(todo_list, CARE_WATER)] == [tomorrow]
+        assert [i.due for i in _open(todo_list, CARE_FERTILIZE)] == [tomorrow]
+
+    async def test_never_before_half_the_interval(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """Fertilized today every 4 days: tomorrow is too soon, so it stays."""
+        todo_list = await self._setup(
+            hass, plant_config_data, fertilize_interval=4, fertilized_days_ago=0
+        )
+
+        today = dt_util.now().date()
+        assert [i.due for i in _open(todo_list, CARE_FERTILIZE)] == [
+            today + timedelta(days=4)
+        ]
+
+
 async def _mark_cared(hass: HomeAssistant, care: str, **data: Any) -> None:
     await hass.services.async_call(
         DOMAIN,
@@ -1298,6 +1363,7 @@ async def test_stopped_care_tasks_drop_queued_work_but_still_clean_up(
         care_events=plant.care_events,
         moisture_status=lambda: None,
         conductivity_status=lambda: None,
+        predicted_watering=lambda: None,
     )
     await care_tasks.async_start()
     care_tasks.async_stop()
@@ -2811,7 +2877,7 @@ class TestWebsocketCareBlock:
         hass_ws_client,
     ) -> None:
         """Modes, intervals, entity ids and separator come from the plant."""
-        await _setup_todo_list(hass)
+        todo_list = await _setup_todo_list(hass)
         entry = await _setup_plant(
             hass,
             plant_config_data,
@@ -2832,6 +2898,7 @@ class TestWebsocketCareBlock:
                 "event", DOMAIN, f"{entry.entry_id}-{event_type}"
             )
         assert all(events.values())
+        fertilize = _open(todo_list, CARE_FERTILIZE)[0]
         assert care == {
             "todo_list": TODO_ENTITY_ID,
             "todo_list_configured": TODO_ENTITY_ID,
@@ -2847,8 +2914,44 @@ class TestWebsocketCareBlock:
                 "sensor", DOMAIN, f"{entry.entry_id}-next-watering"
             ),
             "marker_separator": " · ",
+            "last_done": {
+                "water": None,
+                "fertilize": None,
+                "repot": None,
+                "prune": None,
+            },
+            "open_items": {
+                "water": [],
+                "fertilize": [{"uid": fertilize.uid, "due": fertilize.due.isoformat()}],
+                "repot": [],
+                "prune": [],
+            },
         }
         assert care["next_watering"] is not None
+
+    async def test_get_info_last_done_is_the_day_the_care_was_given(
+        self,
+        hass: HomeAssistant,
+        plant_config_data: dict,
+        hass_ws_client,
+    ) -> None:
+        """A backdated repotting shows its own day, not the day it was ticked off."""
+        await _setup_todo_list(hass)
+        entry = await _setup_plant(
+            hass,
+            plant_config_data,
+            {FLOW_CARE_TODO: TODO_ENTITY_ID, FLOW_REPOT_INTERVAL: 30},
+        )
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        three_days_ago = dt_util.now().date() - timedelta(days=3)
+        await _mark_cared(hass, CARE_REPOT, date=three_days_ago.isoformat())
+
+        care = await self._get_care(hass, hass_ws_client, plant)
+
+        assert care["last_done"]["repot"] == three_days_ago.isoformat()
+        assert [i["due"] for i in care["open_items"]["repot"]] == [
+            (three_days_ago + timedelta(days=30)).isoformat()
+        ]
 
     async def test_get_info_care_block_without_list(
         self,
@@ -2865,6 +2968,12 @@ class TestWebsocketCareBlock:
         assert care["todo_list"] is None
         assert care["todo_list_configured"] is None
         assert care["modes"]["water"] == "sensor"
+        assert care["open_items"]["water"] is None
+
+        await _mark_cared(hass, CARE_WATER)
+        care = await self._get_care(hass, hass_ws_client, plant)
+
+        assert care["last_done"]["water"] == dt_util.now().date().isoformat()
 
     async def test_get_info_tells_a_configured_list_from_a_working_one(
         self,
@@ -3004,6 +3113,7 @@ class TestListOutage:
             care_events=plant.care_events,
             moisture_status=lambda: STATE_LOW,
             conductivity_status=lambda: None,
+            predicted_watering=lambda: None,
         )
         with patch.object(
             FakeTodoList,
@@ -3593,6 +3703,7 @@ async def test_stopped_while_reading_translations_does_not_follow_the_list(
         care_events=plant.care_events,
         moisture_status=lambda: None,
         conductivity_status=lambda: None,
+        predicted_watering=lambda: None,
     )
     real_summaries = care_module.async_care_summaries
 
@@ -3632,6 +3743,7 @@ async def test_dry_soil_while_translations_load_waits_for_them(
         care_events=plant.care_events,
         moisture_status=lambda: None,
         conductivity_status=lambda: None,
+        predicted_watering=lambda: None,
     )
     loading = asyncio.Event()
     finish_loading = asyncio.Event()
