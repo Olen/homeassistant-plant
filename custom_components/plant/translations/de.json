@@ -40,6 +40,23 @@
       },
       "next_watering": {
         "name": "Nächste Bewässerung"
+      },
+      "plants_needing_attention": {
+        "name": "Pflanzen, die Pflege brauchen",
+        "state_attributes": {
+          "plants": {
+            "name": "Pflanzen"
+          }
+        }
+      },
+      "tasks_needing_attention": {
+        "name": "Anstehende Aufgaben"
+      },
+      "overdue_tasks": {
+        "name": "Überfällige Aufgaben"
+      },
+      "plants_with_problem": {
+        "name": "Pflanzen mit Problem"
       }
     },
     "number": {
@@ -226,6 +243,9 @@
           "entity_picture": "Bild-URL"
         }
       }
+    },
+    "abort": {
+      "already_configured": "Die Pflanzenübersicht ist bereits eingerichtet."
     }
   },
   "options": {
@@ -298,6 +318,11 @@
           "description": "Entitäts-ID des neuen Sensors. Leer lassen, um den Sensor zu entfernen."
         }
       }
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "Pflanzenübersicht"
     }
   }
 }

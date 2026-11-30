@@ -40,6 +40,23 @@
       },
       "next_watering": {
         "name": "Volgende watergift"
+      },
+      "plants_needing_attention": {
+        "name": "Planten die aandacht nodig hebben",
+        "state_attributes": {
+          "plants": {
+            "name": "Planten"
+          }
+        }
+      },
+      "tasks_needing_attention": {
+        "name": "Openstaande taken"
+      },
+      "overdue_tasks": {
+        "name": "Achterstallige taken"
+      },
+      "plants_with_problem": {
+        "name": "Planten met een probleem"
       }
     },
     "number": {
@@ -226,6 +243,9 @@
           "entity_picture": "Afbeeldings-URL"
         }
       }
+    },
+    "abort": {
+      "already_configured": "Het plantenoverzicht is al ingesteld."
     }
   },
   "options": {
@@ -292,6 +312,11 @@
           "description": "Entiteits-ID van de nieuwe sensor. Laat leeg om de sensor te verwijderen."
         }
       }
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "Plantenoverzicht"
     }
   }
 }

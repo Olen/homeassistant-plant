@@ -40,6 +40,23 @@
       },
       "next_watering": {
         "name": "Næste vanding"
+      },
+      "plants_needing_attention": {
+        "name": "Planter der kræver pleje",
+        "state_attributes": {
+          "plants": {
+            "name": "Planter"
+          }
+        }
+      },
+      "tasks_needing_attention": {
+        "name": "Opgaver der venter"
+      },
+      "overdue_tasks": {
+        "name": "Forfaldne opgaver"
+      },
+      "plants_with_problem": {
+        "name": "Planter med et problem"
       }
     },
     "number": {
@@ -226,6 +243,9 @@
           "entity_picture": "Billed-URL"
         }
       }
+    },
+    "abort": {
+      "already_configured": "Planteoversigten er allerede sat op."
     }
   },
   "options": {
@@ -298,6 +318,11 @@
           "description": "Entitets-ID for den nye sensor. Lad være tom for at fjerne sensoren."
         }
       }
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "Planteoversigt"
     }
   }
 }

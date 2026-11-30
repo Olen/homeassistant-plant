@@ -40,6 +40,23 @@
       },
       "next_watering": {
         "name": "下次澆水"
+      },
+      "plants_needing_attention": {
+        "name": "需要照料的植物",
+        "state_attributes": {
+          "plants": {
+            "name": "植物"
+          }
+        }
+      },
+      "tasks_needing_attention": {
+        "name": "待辦任務"
+      },
+      "overdue_tasks": {
+        "name": "逾期任務"
+      },
+      "plants_with_problem": {
+        "name": "有問題的植物"
       }
     },
     "number": {
@@ -226,6 +243,9 @@
           "entity_picture": "圖片網址"
         }
       }
+    },
+    "abort": {
+      "already_configured": "植物概覽已設定。"
     }
   },
   "options": {
@@ -926,6 +946,11 @@
     "missing_flower_card": {
       "title": "儀表板資源指向已移除的 flower card",
       "description": "您的儀表板資源仍列著一個檔案已不存在的 flower card：{urls}\n\n這個項目已不算是已安裝的卡片，所以不會影響 Plant Monitor 載入自己的卡片。請在「設定 → 儀表板 → 資源」或 YAML 設定中的 `lovelace` 資源刪除這個殘留項目，瀏覽器就不會再去要求那個不存在的檔案。"
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "植物概覽"
     }
   }
 }

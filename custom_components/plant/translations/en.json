@@ -54,6 +54,23 @@
             "name": "Reliable enough to add watering early"
           }
         }
+      },
+      "plants_needing_attention": {
+        "name": "Plants needing attention",
+        "state_attributes": {
+          "plants": {
+            "name": "Plants"
+          }
+        }
+      },
+      "tasks_needing_attention": {
+        "name": "Tasks needing attention"
+      },
+      "overdue_tasks": {
+        "name": "Overdue tasks"
+      },
+      "plants_with_problem": {
+        "name": "Plants with a problem"
       }
     },
     "number": {
@@ -254,6 +271,9 @@
           "entity_picture": "Image URL"
         }
       }
+    },
+    "abort": {
+      "already_configured": "The plant summary is already set up."
     }
   },
   "options": {
@@ -1051,6 +1071,11 @@
         "repot": "Repot",
         "prune": "Prune"
       }
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "Plant summary"
     }
   }
 }

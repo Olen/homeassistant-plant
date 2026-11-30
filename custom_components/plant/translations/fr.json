@@ -40,6 +40,23 @@
       },
       "next_watering": {
         "name": "Prochain arrosage"
+      },
+      "plants_needing_attention": {
+        "name": "Plantes nécessitant de l'attention",
+        "state_attributes": {
+          "plants": {
+            "name": "Plantes"
+          }
+        }
+      },
+      "tasks_needing_attention": {
+        "name": "Tâches à faire"
+      },
+      "overdue_tasks": {
+        "name": "Tâches en retard"
+      },
+      "plants_with_problem": {
+        "name": "Plantes avec un problème"
       }
     },
     "number": {
@@ -226,6 +243,9 @@
           "entity_picture": "URL de l'image"
         }
       }
+    },
+    "abort": {
+      "already_configured": "Le résumé des plantes est déjà configuré."
     }
   },
   "options": {
@@ -292,6 +312,11 @@
           "description": "ID de l'entité du nouveau capteur. Laisser vide pour supprimer le capteur."
         }
       }
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "Résumé des plantes"
     }
   }
 }

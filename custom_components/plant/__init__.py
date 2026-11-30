@@ -136,6 +136,12 @@ from .event import PlantCareEvent
 from .frontend import async_setup_card
 from .plant_helpers import PlantHelper, display_name
 from .services import async_setup_services
+from .summary import (
+    async_ensure_summary_entry,
+    async_setup_summary_entry,
+    async_unload_summary_entry,
+    is_summary_entry,
+)
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.EVENT, Platform.NUMBER, Platform.SENSOR]
@@ -276,9 +282,12 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Plant from a config entry."""
+    if is_summary_entry(entry):
+        return await async_setup_summary_entry(hass, entry)
     hass.data.setdefault(DOMAIN, {})
     if FLOW_PLANT_INFO not in entry.data:
         return True
+    async_ensure_summary_entry(hass)
 
     hass.data[DOMAIN].setdefault(entry.entry_id, {})
     _LOGGER.debug("Setting up config entry %s: %s", entry.entry_id, entry)
@@ -548,6 +557,8 @@ def _update_care_list_issue(
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
+    if is_summary_entry(entry):
+        return await async_unload_summary_entry(hass, entry)
     # Prevent auto-disable from firing during unload teardown
     plant_data = hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
     if ATTR_PLANT in plant_data:
@@ -612,6 +623,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Clear the plant's repair issue and open care items when it is deleted."""
+    if is_summary_entry(entry):
+        return
     _LOGGER.debug("Removing config entry %s permanently", entry.entry_id)
     ent_reg = er.async_get(hass)
     ir.async_delete_issue(hass, DOMAIN, _care_list_issue_id(entry))
