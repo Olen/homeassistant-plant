@@ -16,9 +16,9 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_UNIT_OF_MEASUREMENT,
     LIGHT_LUX,
-    PERCENTAGE,
     STATE_UNKNOWN,
     UnitOfConductivity,
+    UnitOfRatio,
     UnitOfTemperature,
 )
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
@@ -29,7 +29,7 @@ from homeassistant.helpers.entity import (
     EntityCategory,
     async_generate_entity_id,
 )
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.entity_registry import async_get as er_async_get
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util.unit_conversion import TemperatureConverter
@@ -40,8 +40,6 @@ from .const import (
     ATTR_MAX,
     ATTR_MIN,
     ATTR_MOISTURE,
-    ATTR_PLANT,
-    ATTR_THRESHOLDS,
     ATTR_VPD,
     CONF_LUX_TO_PPFD,
     CONF_MAX_CO2,
@@ -137,16 +135,19 @@ from .const import (
     UNIT_DLI,
     UNIT_VPD,
 )
+from .plant_data import PlantConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: PlantConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> bool:
     """Set up Threshold from a config entry."""
     _LOGGER.debug(entry.data)
-    plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+    plant = entry.runtime_data.plant
     pmaxm = PlantMaxMoisture(hass, entry, plant)
     pminm = PlantMinMoisture(hass, entry, plant)
     pmaxt = PlantMaxTemperature(hass, entry, plant)
@@ -217,7 +218,7 @@ async def async_setup_entry(
 
     async_add_entities(number_entities)
 
-    hass.data[DOMAIN][entry.entry_id][ATTR_THRESHOLDS] = number_entities
+    entry.runtime_data.thresholds = number_entities
     plant.add_lux_to_ppfd(plux_ppfd)
     plant.add_thresholds(
         max_moisture=pmaxm,
@@ -557,7 +558,7 @@ class PlantMaxMoisture(PlantMinMax):
 
     _attr_device_class = f"{ATTR_MOISTURE} threshold"
     _attr_icon = ICON_MOISTURE
-    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_unit_of_measurement = UnitOfRatio.PERCENTAGE
     _attr_native_max_value = 100
     _attr_native_min_value = 0
     _attr_native_step = 1
@@ -580,7 +581,7 @@ class PlantMinMoisture(PlantMinMax):
 
     _attr_device_class = f"{ATTR_MOISTURE} threshold"
     _attr_icon = ICON_MOISTURE
-    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_unit_of_measurement = UnitOfRatio.PERCENTAGE
     _attr_native_max_value = 100
     _attr_native_min_value = 0
     _attr_native_step = 1
@@ -977,7 +978,7 @@ class PlantMaxHumidity(PlantMinMax):
 
     _attr_device_class = f"{SensorDeviceClass.HUMIDITY} threshold"
     _attr_icon = ICON_HUMIDITY
-    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_unit_of_measurement = UnitOfRatio.PERCENTAGE
     _attr_native_max_value = 100
     _attr_native_min_value = 0
     _attr_native_step = 1
@@ -1000,7 +1001,7 @@ class PlantMinHumidity(PlantMinMax):
 
     _attr_device_class = f"{SensorDeviceClass.HUMIDITY} threshold"
     _attr_icon = ICON_HUMIDITY
-    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_unit_of_measurement = UnitOfRatio.PERCENTAGE
     _attr_native_max_value = 100
     _attr_native_min_value = 0
     _attr_native_step = 1
@@ -1023,7 +1024,7 @@ class PlantMaxCo2(PlantMinMax):
 
     _attr_device_class = f"{SensorDeviceClass.CO2} threshold"
     _attr_icon = ICON_CO2
-    _attr_native_unit_of_measurement = "ppm"
+    _attr_native_unit_of_measurement = UnitOfRatio.PARTS_PER_MILLION
     _attr_native_max_value = 5000
     _attr_native_min_value = 0
     _attr_native_step = 50
@@ -1046,7 +1047,7 @@ class PlantMinCo2(PlantMinMax):
 
     _attr_device_class = f"{SensorDeviceClass.CO2} threshold"
     _attr_icon = ICON_CO2
-    _attr_native_unit_of_measurement = "ppm"
+    _attr_native_unit_of_measurement = UnitOfRatio.PARTS_PER_MILLION
     _attr_native_max_value = 5000
     _attr_native_min_value = 0
     _attr_native_step = 50

@@ -22,3 +22,25 @@ replace_sensor:
       selector:
         entity:
           domain: sensor
+
+mark_cared:
+  target:
+    entity:
+      domain: plant
+  fields:
+    care:
+      required: true
+      example: water
+      selector:
+        select:
+          translation_key: care_type
+          options:
+            - water
+            - fertilize
+            - repot
+            - prune
+    date:
+      required: false
+      example: "2026-11-29"
+      selector:
+        date:

@@ -5,7 +5,6 @@ from __future__ import annotations
 from homeassistant.core import HomeAssistant
 
 from custom_components.plant.const import (
-    ATTR_PLANT,
     DOMAIN,
     SERVICE_REPLACE_SENSOR,
 )
@@ -30,7 +29,7 @@ class TestReplaceSensorService:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test replacing sensor with valid inputs."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         meter_entity = plant.sensor_temperature.entity_id
 
         # Create a new sensor to replace with
@@ -57,13 +56,41 @@ class TestReplaceSensorService:
         # Verify the sensor was replaced
         assert plant.sensor_temperature.external_sensor == new_sensor_id
 
+    async def test_replace_sensor_shows_the_new_reading_in_its_own_unit(
+        self,
+        hass: HomeAssistant,
+        init_integration: MockConfigEntry,
+    ) -> None:
+        """77 °F must not show as 77 °C until the new sensor reports again."""
+        plant = init_integration.runtime_data.plant
+        meter_entity = plant.sensor_temperature.entity_id
+        hass.states.async_set(
+            "sensor.fahrenheit_temperature",
+            "77",
+            {"unit_of_measurement": "°F", "device_class": "temperature"},
+        )
+
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_REPLACE_SENSOR,
+            {
+                "meter_entity": meter_entity,
+                "new_sensor": "sensor.fahrenheit_temperature",
+            },
+            blocking=True,
+        )
+
+        meter = hass.states.get(meter_entity)
+        assert float(meter.state) == 25.0
+        assert meter.attributes["unit_of_measurement"] == "°C"
+
     async def test_replace_sensor_with_empty_clears_sensor(
         self,
         hass: HomeAssistant,
         init_integration: MockConfigEntry,
     ) -> None:
         """Test replacing sensor with empty string clears the external sensor."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         meter_entity = plant.sensor_temperature.entity_id
 
         # Call the service with empty new_sensor
@@ -112,7 +139,7 @@ class TestReplaceSensorService:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test replace sensor rejects non-sensor entities."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         meter_entity = plant.sensor_temperature.entity_id
 
         # Create a non-sensor entity
@@ -140,7 +167,7 @@ class TestReplaceSensorService:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test replace sensor with nonexistent new sensor is rejected."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
         meter_entity = plant.sensor_temperature.entity_id
 
         # Call the service with nonexistent sensor
@@ -184,7 +211,7 @@ class TestReplaceSensorService:
         init_integration: MockConfigEntry,
     ) -> None:
         """Test replacing multiple sensors."""
-        plant = hass.data[DOMAIN][init_integration.entry_id][ATTR_PLANT]
+        plant = init_integration.runtime_data.plant
 
         # Create new sensors
         hass.states.async_set("sensor.new_temp", "26", {"unit_of_measurement": "°C"})
@@ -234,7 +261,5 @@ class TestServiceUnload:
         await hass.config_entries.async_unload(init_integration.entry_id)
         await hass.async_block_till_done()
 
-        # After unloading all entries, service should be removed
-        # (only if no other entries remain)
-        if DOMAIN not in hass.data or len(hass.data[DOMAIN]) == 0:
-            assert not hass.services.has_service(DOMAIN, SERVICE_REPLACE_SENSOR)
+        # The last plant is gone
+        assert not hass.services.has_service(DOMAIN, SERVICE_REPLACE_SENSOR)
