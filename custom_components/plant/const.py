@@ -302,6 +302,7 @@ CONF_LUX_TO_PPFD = "lux_to_ppfd"
 
 
 SERVICE_REPLACE_SENSOR = "replace_sensor"
+SERVICE_MARK_CARED = "mark_cared"
 ATTR_METER_ENTITY = "meter_entity"
 ATTR_NEW_SENSOR = "new_sensor"
 
@@ -378,6 +379,8 @@ FLOW_PRUNE_INTERVAL = "prune_interval"
 # Days ahead of the predicted dry day the watering item is added; 0 = off
 FLOW_WATER_LEAD_DAYS = "water_lead_days"
 DEFAULT_WATER_LEAD_DAYS = 1
+# A fertilize item this close to the next watering moves onto the watering day
+FERTILIZE_ON_WATERING_DAYS = 3
 
 CARE_WATER = "water"
 CARE_FERTILIZE = "fertilize"

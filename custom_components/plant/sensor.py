@@ -7,7 +7,7 @@ import logging
 import math
 import random
 from collections.abc import Mapping
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from homeassistant.components.integration.const import METHOD_TRAPEZOIDAL
@@ -1016,6 +1016,13 @@ class PlantNextWatering(SensorEntity):
         if self._prediction is None:
             return None
         return self._prediction.dry_time
+
+    @property
+    def confident_dry_day(self) -> date | None:
+        """The local day the soil is predicted to dry, when the forecast is sure."""
+        if self._prediction is None or not self._prediction.confident:
+            return None
+        return dt_util.as_local(self._prediction.dry_time).date()
 
     @property
     def extra_state_attributes(self) -> dict[str, int | float | bool]:
