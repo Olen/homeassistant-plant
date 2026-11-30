@@ -17,6 +17,12 @@
       "humidity": {
         "name": "Luftfeuchtigkeit"
       },
+      "co2": {
+        "name": "CO2"
+      },
+      "soil_temperature": {
+        "name": "Bodentemperatur"
+      },
       "ppfd": {
         "name": "PPFD"
       },
@@ -26,17 +32,31 @@
       "dli": {
         "name": "Tägliches Lichtintegral"
       },
+      "dli_24h": {
+        "name": "DLI (24h rollierend)"
+      },
       "vpd": {
         "name": "Dampfdruckdefizit"
       },
-      "co2": {
-        "name": "CO2"
+      "next_watering": {
+        "name": "Nächste Bewässerung"
       },
-      "soil_temperature": {
-        "name": "Bodentemperatur"
+      "plants_needing_attention": {
+        "name": "Pflanzen, die Pflege brauchen",
+        "state_attributes": {
+          "plants": {
+            "name": "Pflanzen"
+          }
+        }
       },
-      "dli_24h": {
-        "name": "DLI (24h rollierend)"
+      "tasks_needing_attention": {
+        "name": "Anstehende Aufgaben"
+      },
+      "overdue_tasks": {
+        "name": "Überfällige Aufgaben"
+      },
+      "plants_with_problem": {
+        "name": "Pflanzen mit Problem"
       }
     },
     "number": {
@@ -76,12 +96,6 @@
       "min_humidity": {
         "name": "Min. Luftfeuchtigkeit"
       },
-      "max_vpd": {
-        "name": "Max. VPD"
-      },
-      "min_vpd": {
-        "name": "Min. VPD"
-      },
       "max_co2": {
         "name": "Max. CO2"
       },
@@ -93,6 +107,12 @@
       },
       "min_soil_temperature": {
         "name": "Min. Bodentemperatur"
+      },
+      "max_vpd": {
+        "name": "Max. VPD"
+      },
+      "min_vpd": {
+        "name": "Min. VPD"
       },
       "lux_to_ppfd": {
         "name": "Lux-zu-PPFD-Faktor"
@@ -137,6 +157,9 @@
         },
         "vpd_status": {
           "name": "Status VPD"
+        },
+        "care_todo_list": {
+          "name": "Pflege-To-do-Liste"
         },
         "care_watering": {
           "name": "Bewässerung"
@@ -220,6 +243,9 @@
           "entity_picture": "Bild-URL"
         }
       }
+    },
+    "abort": {
+      "already_configured": "Die Pflanzenübersicht ist bereits eingerichtet."
     }
   },
   "options": {
@@ -251,6 +277,12 @@
           "co2_trigger": "CO2 als Problemauslöser verwenden",
           "soil_temperature_trigger": "Bodentemperatur als Problemauslöser verwenden",
           "vpd_trigger": "VPD als Problemauslöser verwenden"
+        },
+        "data_description": {
+          "moisture_trigger": "Bestimmt auch die Gießaufgaben: aktiviert, öffnet und schließt der Feuchtesensor sie; deaktiviert, richten sie sich nach dem Gießintervall.",
+          "conductivity_trigger": "Bestimmt auch die Düngeaufgaben: aktiviert, öffnet und schließt der Leitfähigkeitssensor sie; deaktiviert, richten sie sich nach dem Düngeintervall.",
+          "illuminance_trigger": "Lichtprobleme markieren auch die Zeile Licht & Boden auf der Pflanzenpflege-Karte.",
+          "dli_trigger": "Lichtprobleme markieren auch die Zeile Licht & Boden auf der Pflanzenpflege-Karte."
         }
       },
       "replace_sensor": {
@@ -920,6 +952,11 @@
     "missing_flower_card": {
       "title": "Eine Dashboard-Ressource verweist auf eine entfernte Flower Card",
       "description": "Deine Dashboard-Ressourcen führen noch eine Flower Card auf, deren Datei nicht mehr existiert: {urls}\n\nDieser Eintrag zählt nicht mehr als installierte Karte und hindert Plant Monitor daher nicht daran, die eigene zu laden. Lösche die übrig gebliebene Ressource unter Einstellungen → Dashboards → Ressourcen oder in den `lovelace`-Ressourcen deiner YAML-Konfiguration, damit der Browser nicht mehr nach der fehlenden Datei fragt."
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "Pflanzenübersicht"
     }
   }
 }

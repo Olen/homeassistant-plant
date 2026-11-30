@@ -1,23 +1,13 @@
-"""Tests for the plant.* condition surface (HA 2026.7+)."""
+"""Tests for the plant.* condition surface."""
 
 from __future__ import annotations
 
 from datetime import timedelta
 
 import pytest
-
-from custom_components.plant.condition import _has_purpose_condition_api
-
-if not _has_purpose_condition_api():
-    pytest.skip(
-        "plant purpose-condition API not available on this HA",
-        allow_module_level=True,
-    )
-
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 
-from custom_components.plant.const import ATTR_PLANT, DOMAIN as PLANT_DOMAIN
 from custom_components.plant.stale import resolve_external_sensor
 
 from .ha_common import async_capture_events
@@ -73,7 +63,7 @@ async def test_moisture_is_low(
 
 
 def _plant_entity_id(hass, init_integration) -> str:
-    return hass.data[PLANT_DOMAIN][init_integration.entry_id][ATTR_PLANT].entity_id
+    return init_integration.runtime_data.plant.entity_id
 
 
 async def test_moisture_sensor_is_stale_when_unavailable(
@@ -140,7 +130,7 @@ async def test_stale_resolution_follows_replace_sensor(
     without any reload.
     """
     plant_id = _plant_entity_id(hass, init_integration)
-    plant = hass.data[PLANT_DOMAIN][init_integration.entry_id][ATTR_PLANT]
+    plant = init_integration.runtime_data.plant
 
     assert (
         resolve_external_sensor(hass, plant_id, "sensor_moisture")

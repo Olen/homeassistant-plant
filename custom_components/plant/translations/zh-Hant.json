@@ -37,6 +37,26 @@
       },
       "vpd": {
         "name": "飽和水氣壓差"
+      },
+      "next_watering": {
+        "name": "下次澆水"
+      },
+      "plants_needing_attention": {
+        "name": "需要照料的植物",
+        "state_attributes": {
+          "plants": {
+            "name": "植物"
+          }
+        }
+      },
+      "tasks_needing_attention": {
+        "name": "待辦任務"
+      },
+      "overdue_tasks": {
+        "name": "逾期任務"
+      },
+      "plants_with_problem": {
+        "name": "有問題的植物"
       }
     },
     "number": {
@@ -138,6 +158,9 @@
         "vpd_status": {
           "name": "VPD 狀態"
         },
+        "care_todo_list": {
+          "name": "養護待辦清單"
+        },
         "care_watering": {
           "name": "澆水"
         },
@@ -220,6 +243,9 @@
           "entity_picture": "圖片網址"
         }
       }
+    },
+    "abort": {
+      "already_configured": "植物概覽已設定。"
     }
   },
   "options": {
@@ -294,7 +320,7 @@
       "description": "植物出現問題時觸發（任一讀數超出門檻）。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -304,7 +330,7 @@
       "description": "植物最後一個問題解除、所有讀數都恢復正常時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -314,7 +340,7 @@
       "description": "植物的土壤濕度低於設定的下限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -324,7 +350,7 @@
       "description": "植物的土壤濕度高於設定的上限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -334,7 +360,7 @@
       "description": "植物的土壤濕度回到正常範圍時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -344,7 +370,7 @@
       "description": "植物的導電度低於設定的下限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -354,7 +380,7 @@
       "description": "植物的導電度高於設定的上限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -364,7 +390,7 @@
       "description": "植物的導電度回到正常範圍時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -374,7 +400,7 @@
       "description": "植物的溫度低於設定的下限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -384,7 +410,7 @@
       "description": "植物的溫度高於設定的上限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -394,7 +420,7 @@
       "description": "植物的溫度回到正常範圍時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -404,7 +430,7 @@
       "description": "植物的土壤溫度低於設定的下限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -414,7 +440,7 @@
       "description": "植物的土壤溫度高於設定的上限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -424,7 +450,7 @@
       "description": "植物的土壤溫度回到正常範圍時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -434,7 +460,7 @@
       "description": "植物的空氣濕度低於設定的下限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -444,7 +470,7 @@
       "description": "植物的空氣濕度高於設定的上限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -454,7 +480,7 @@
       "description": "植物的空氣濕度回到正常範圍時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -464,7 +490,7 @@
       "description": "植物的照度低於設定的下限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -474,7 +500,7 @@
       "description": "植物的照度高於設定的上限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -484,7 +510,7 @@
       "description": "植物的照度回到正常範圍時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -494,7 +520,7 @@
       "description": "植物的 CO2 低於設定的下限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -504,7 +530,7 @@
       "description": "植物的 CO2 高於設定的上限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -514,7 +540,7 @@
       "description": "植物的 CO2 回到正常範圍時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -524,7 +550,7 @@
       "description": "植物的 DLI 低於設定的下限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -534,7 +560,7 @@
       "description": "植物的 DLI 高於設定的上限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -544,7 +570,7 @@
       "description": "植物的 DLI 回到正常範圍時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -554,7 +580,7 @@
       "description": "植物的 VPD 低於設定的下限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -564,7 +590,7 @@
       "description": "植物的 VPD 高於設定的上限時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -574,7 +600,7 @@
       "description": "植物的 VPD 回到正常範圍時觸發。",
       "fields": {
         "behavior": {
-          "name": "行為",
+          "name": "觸發條件",
           "description": "觸發器要針對每個目標植物各觸發一次，或整個群組只觸發一次。"
         }
       }
@@ -584,7 +610,7 @@
       "description": "植物的土壤濕度感測器停止傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -594,7 +620,7 @@
       "description": "植物的土壤濕度感測器重新開始傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -604,7 +630,7 @@
       "description": "植物的導電度感測器停止傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -614,7 +640,7 @@
       "description": "植物的導電度感測器重新開始傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -624,7 +650,7 @@
       "description": "植物的溫度感測器停止傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -634,7 +660,7 @@
       "description": "植物的溫度感測器重新開始傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -644,7 +670,7 @@
       "description": "植物的土壤溫度感測器停止傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -654,7 +680,7 @@
       "description": "植物的土壤溫度感測器重新開始傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -664,7 +690,7 @@
       "description": "植物的空氣濕度感測器停止傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -674,7 +700,7 @@
       "description": "植物的空氣濕度感測器重新開始傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -684,7 +710,7 @@
       "description": "植物的照度感測器停止傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -694,7 +720,7 @@
       "description": "植物的照度感測器重新開始傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -704,7 +730,7 @@
       "description": "植物的 CO2 感測器停止傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -714,7 +740,7 @@
       "description": "植物的 CO2 感測器重新開始傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -838,7 +864,7 @@
       "description": "植物的土壤濕度感測器超過設定時間未傳送更新時成立。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須停止更新至少這段時間，條件才會成立。"
         }
       }
@@ -848,7 +874,7 @@
       "description": "植物的導電度感測器超過設定時間未傳送更新時成立。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須停止更新至少這段時間，條件才會成立。"
         }
       }
@@ -858,7 +884,7 @@
       "description": "植物的溫度感測器超過設定時間未傳送更新時成立。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須停止更新至少這段時間，條件才會成立。"
         }
       }
@@ -868,7 +894,7 @@
       "description": "植物的土壤溫度感測器超過設定時間未傳送更新時成立。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須停止更新至少這段時間，條件才會成立。"
         }
       }
@@ -878,7 +904,7 @@
       "description": "植物的空氣濕度感測器超過設定時間未傳送更新時成立。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須停止更新至少這段時間，條件才會成立。"
         }
       }
@@ -888,7 +914,7 @@
       "description": "植物的照度感測器超過設定時間未傳送更新時成立。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須停止更新至少這段時間，條件才會成立。"
         }
       }
@@ -898,7 +924,7 @@
       "description": "植物的 CO2 感測器超過設定時間未傳送更新時成立。",
       "fields": {
         "for": {
-          "name": "持續時間",
+          "name": "持續",
           "description": "感測器必須停止更新至少這段時間，條件才會成立。"
         }
       }
@@ -920,6 +946,11 @@
     "missing_flower_card": {
       "title": "儀表板資源指向已移除的 flower card",
       "description": "您的儀表板資源仍列著一個檔案已不存在的 flower card：{urls}\n\n這個項目已不算是已安裝的卡片，所以不會影響 Plant Monitor 載入自己的卡片。請在「設定 → 儀表板 → 資源」或 YAML 設定中的 `lovelace` 資源刪除這個殘留項目，瀏覽器就不會再去要求那個不存在的檔案。"
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "植物概覽"
     }
   }
 }

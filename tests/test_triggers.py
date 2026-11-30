@@ -1,25 +1,11 @@
-"""Tests for the plant trigger/condition platforms (HA 2026.7+ prototype)."""
+"""Tests for the plant trigger/condition platforms."""
 
 from __future__ import annotations
 
 from datetime import timedelta
 
-import pytest
-
-from custom_components.plant.trigger import _has_purpose_trigger_api
-
-# The trigger/condition platform settled into its current shape in HA 2026.7; an
-# earlier Labs form existed in 2026.2-2026.6 with a different API. The integration
-# still supports 2025.8+, and the platform files are never imported on older cores,
-# so skip the whole module unless the full purpose-trigger API is importable
-# (capability-based, not a version-string check).
-if not _has_purpose_trigger_api():
-    pytest.skip(
-        "plant purpose-trigger API not available on this HA",
-        allow_module_level=True,
-    )
-
 import homeassistant.util.dt as dt_util
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 
@@ -28,7 +14,7 @@ from custom_components.plant.automation_meta import (
     STATUS_MEASUREMENTS,
 )
 from custom_components.plant.condition import async_get_conditions
-from custom_components.plant.const import ATTR_PLANT, DOMAIN as PLANT_DOMAIN
+from custom_components.plant.const import DOMAIN as PLANT_DOMAIN
 from custom_components.plant.trigger import async_get_triggers
 
 from .conftest import create_plant_config_data
@@ -40,7 +26,14 @@ from .ha_common import (
 
 
 def _expected_trigger_keys() -> set[str]:
-    keys = {"problem_detected", "problem_cleared"}
+    keys = {
+        "problem_detected",
+        "problem_cleared",
+        "watered",
+        "fertilized",
+        "repotted",
+        "pruned",
+    }
     for m in STATUS_MEASUREMENTS:
         keys |= {f"{m.key}_became_low", f"{m.key}_became_high", f"{m.key}_became_ok"}
     for m in EXTERNAL_MEASUREMENTS:
@@ -59,7 +52,7 @@ def _expected_condition_keys() -> set[str]:
 
 async def test_async_get_triggers_full_surface(hass: HomeAssistant) -> None:
     assert set(await async_get_triggers(hass)) == _expected_trigger_keys()
-    assert len(_expected_trigger_keys()) == 43
+    assert len(_expected_trigger_keys()) == 47
 
 
 async def test_async_get_conditions_full_surface(hass: HomeAssistant) -> None:
@@ -137,7 +130,7 @@ async def test_moisture_became_ok_fires_on_recovery(hass: HomeAssistant) -> None
 
 
 def _plant_entity_id(hass, init_integration) -> str:
-    return hass.data[PLANT_DOMAIN][init_integration.entry_id][ATTR_PLANT].entity_id
+    return init_integration.runtime_data.plant.entity_id
 
 
 async def test_moisture_sensor_no_spurious_stale_when_recovers_in_window(

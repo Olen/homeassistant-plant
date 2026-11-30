@@ -11,6 +11,10 @@ CARD_VERSION_FILENAME = "flower-card.version"
 CARD_URL_PATH = "/plant/flower-card.js"
 ISSUE_OTHER_FLOWER_CARD = "other_flower_card"
 ISSUE_MISSING_FLOWER_CARD = "missing_flower_card"
+ISSUE_CARE_TODO_LIST_MISSING = "care_todo_list_missing"
+ISSUE_CARE_TODO_LIST_UNSUPPORTED = "care_todo_list_unsupported"
+# hass.data[DOMAIN] key: to-do lists whose outage has been warned about
+DATA_CARE_LISTS_FAILING = "_care_lists_failing"
 
 # URL patterns
 URL_SCHEME_HTTP = "http"
@@ -51,13 +55,13 @@ ATTR_TEMPERATURE = "temperature"
 ATTR_PROBLEM = "problem"
 ATTR_SENSORS = "sensors"
 ATTR_SENSOR = "sensor"
+# Which source entity a plant meter currently reads
+ATTR_EXTERNAL_SENSOR = "external_sensor"
 ATTR_METERS = "meters"
-ATTR_THRESHOLDS = "thresholds"
 ATTR_ENTITY = "entity"
 ATTR_DEVICE = "device"
 ATTR_SELECT = "select"
 ATTR_OPTIONS = "options"
-ATTR_PLANT = "plant"
 ATTR_PROBLEMS = "problems"
 ATTR_SPECIES = "species"
 ATTR_IMAGE = "image"
@@ -115,6 +119,7 @@ TRANSLATION_KEY_SOIL_TEMPERATURE = "soil_temperature"
 TRANSLATION_KEY_MAX_SOIL_TEMPERATURE = "max_soil_temperature"
 TRANSLATION_KEY_MIN_SOIL_TEMPERATURE = "min_soil_temperature"
 TRANSLATION_KEY_VPD = "vpd"
+TRANSLATION_KEY_NEXT_WATERING = "next_watering"
 TRANSLATION_KEY_MAX_VPD = "max_vpd"
 TRANSLATION_KEY_MIN_VPD = "min_vpd"
 TRANSLATION_KEY_LUX_TO_PPFD = "lux_to_ppfd"
@@ -176,6 +181,11 @@ DATA_UPDATED = "plant_data_updated"
 
 
 UNIT_PPFD = "mol/s⋅m²"
+# A PPFD source's unit (micro sign as U+03BC) and its factor to UNIT_PPFD
+PPFD_SOURCE_UNIT_FACTORS = {
+    "μmol/s⋅m²": 1e-6,
+    UNIT_PPFD: 1.0,
+}
 UNIT_TOTAL_LIGHT_INTEGRAL = "mol/m²"
 UNIT_DLI = "mol/d⋅m²"
 UNIT_VPD = "kPa"
@@ -250,10 +260,36 @@ MOISTURE_HYSTERESIS_MIN_BAND = 2.0
 # temporarily before stabilizing as water distributes through soil.
 DEFAULT_MOISTURE_GRACE_PERIOD = 0
 FLOW_MOISTURE_GRACE_PERIOD = "moisture_grace_period"
-# Threshold for detecting rapid moisture increase (watering event)
-# If moisture increases by this many percentage points (e.g. 40% → 50%),
-# trigger grace period. This is an absolute difference, not a relative percentage.
+# A moisture rise of at least this many percentage points (e.g. 40% → 50%)
+# counts as watered and starts the grace period.
 MOISTURE_INCREASE_THRESHOLD = 10.0
+# A conductivity rise of at least this much (µS/cm) between two readings counts
+# as fertilized; well above normal reading-to-reading noise. Readings in mS/cm
+# or S/cm are converted to µS/cm first.
+CONDUCTIVITY_INCREASE_THRESHOLD = 200.0
+# Watering is a moisture rise from the lowest reading in this window, so a slow
+# fill spread over several readings still counts
+CARE_DETECTION_WINDOW = timedelta(hours=6)
+# A slow soak out of low counts as care once the reading is this fraction of
+# the jump threshold above the lowest reading seen while low; smaller rises are
+# sensor noise or a lowered minimum.
+SOAK_RISE_FRACTION = 0.5
+
+# Watering prediction: linear dry-down over the last 96 h, after the last watering
+PREDICTION_WINDOW = timedelta(hours=96)
+PREDICTION_MIN_SPAN = timedelta(hours=12)
+# A slope needs more than one step of a sensor that reports whole percent
+PREDICTION_MIN_DISTINCT_VALUES = 3
+# Trusted when the dry time is known to within what the soil dries in this many
+# points: about the reading-to-reading noise of a moisture sensor
+PREDICTION_MAX_MARGIN_POINTS = 2.0
+# Below this the window hardly moves the due date, however fast the soil dries
+PREDICTION_MARGIN_FLOOR = timedelta(hours=3)
+
+# Conductivity falls as the soil dries, so it is only judged while the moisture
+# is at least this many points above the plant's minimum; drier soil keeps the
+# last status.
+CONDUCTIVITY_JUDGE_MOISTURE_MARGIN = 10.0
 
 # PPFD to DLI: /1000000 * 3600 to get from microseconds to hours
 PPFD_DLI_FACTOR = 0.0036
@@ -264,6 +300,7 @@ CONF_LUX_TO_PPFD = "lux_to_ppfd"
 
 
 SERVICE_REPLACE_SENSOR = "replace_sensor"
+SERVICE_MARK_CARED = "mark_cared"
 ATTR_METER_ENTITY = "meter_entity"
 ATTR_NEW_SENSOR = "new_sensor"
 
@@ -327,3 +364,38 @@ CONF_PLANTBOOK_MAPPING = {
 # OpenPlantbook `include: care` returns these free-text fields per species.
 # Order is the canonical attribute order used when exposing them.
 CARE_FIELDS = ["watering", "sunlight", "soil", "pruning", "fertilization"]
+
+# Care tasks kept in a to-do list (see care.py)
+FLOW_CARE_TODO = "care_todo"
+# Plant attribute: the to-do list care tasks use, or None when they are off
+ATTR_CARE_TODO_LIST = "care_todo_list"
+FLOW_CARE_TODO_NEW = "care_todo_new"
+FLOW_FERTILIZE_INTERVAL = "fertilize_interval"
+FLOW_REPOT_INTERVAL = "repot_interval"
+FLOW_WATER_INTERVAL = "water_interval"
+FLOW_PRUNE_INTERVAL = "prune_interval"
+# Days ahead of the predicted dry day the watering item is added; 0 = off
+FLOW_WATER_LEAD_DAYS = "water_lead_days"
+DEFAULT_WATER_LEAD_DAYS = 1
+# A fertilize item this close to the next watering moves onto the watering day
+FERTILIZE_ON_WATERING_DAYS = 3
+
+CARE_WATER = "water"
+CARE_FERTILIZE = "fertilize"
+CARE_REPOT = "repot"
+CARE_PRUNE = "prune"
+CARE_TYPES = (CARE_WATER, CARE_FERTILIZE, CARE_REPOT, CARE_PRUNE)
+
+CARE_MODE_SENSOR = "sensor"
+CARE_MODE_INTERVAL = "interval"
+CARE_MODE_NONE = "none"
+# Event type reported by the plant's event entity for each care type
+CARE_EVENT_TYPES = {
+    CARE_WATER: "watered",
+    CARE_FERTILIZE: "fertilized",
+    CARE_REPOT: "repotted",
+    CARE_PRUNE: "pruned",
+}
+# Care event attribute: the local date the care was given (ISO), which can be
+# earlier than the event when a list reports a completion late
+ATTR_CARE_DONE = "done"

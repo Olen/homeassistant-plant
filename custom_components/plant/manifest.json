@@ -9,7 +9,8 @@
     "statistics",
     "utility_meter",
     "frontend",
-    "lovelace"
+    "lovelace",
+    "local_todo"
   ],
   "categories": [
     "garden_plants"
@@ -22,9 +23,8 @@
     "http"
   ],
   "documentation": "https://github.com/Olen/homeassistant-plant/",
+  "integration_type": "device",
   "issue_tracker": "https://github.com/Olen/homeassistant-plant/issues",
-  "requirements": [
-    "async-timeout>=4.0.2"
-  ],
+  "requirements": [],
   "version": "2026.11.2"
 }
