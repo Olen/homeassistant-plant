@@ -17,9 +17,7 @@ classifiers = [
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3.12",
 ]
-dependencies = [
-    "async-timeout>=4.0.2",
-]
+dependencies = []
 
 [project.optional-dependencies]
 test = [

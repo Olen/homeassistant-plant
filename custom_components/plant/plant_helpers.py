@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import logging
 import os
+from asyncio import timeout
 from typing import Any
 
 import aiohttp
 import voluptuous as vol
-from async_timeout import timeout
 from homeassistant.components.persistent_notification import (
     create as create_notification,
 )

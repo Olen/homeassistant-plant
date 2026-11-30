@@ -90,9 +90,9 @@ jobs:
           uv venv
           # Install the integration's runtime deps AND test deps, except
           # pytest-homeassistant-custom-component (pinned separately below). The
-          # runtime deps (e.g. async-timeout) must be installed explicitly: newer
-          # HA no longer pulls them transitively, so relying on HA to provide them
-          # breaks on the latest HA.
+          # runtime deps must be installed explicitly: newer HA no longer pulls
+          # them transitively, so relying on HA to provide them breaks on the
+          # latest HA.
           # Use --no-cache to ensure clean dependency resolution
           uv pip install --no-cache $(python -c "
           import tomllib
