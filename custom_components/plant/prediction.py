@@ -85,6 +85,22 @@ def _hourly_means(
     return means
 
 
+def _readings_from_the_top_hour(
+    readings: list[tuple[datetime, float]],
+) -> list[tuple[datetime, float]]:
+    """The readings from the clock hour with the highest mean on, where the dry-down starts.
+
+    Hourly means keep a single high flicker from passing for the top.
+    """
+    means = _hourly_means(readings)
+    top_time, top_value = means[0]
+    for time, value in means:
+        if value > top_value:
+            top_time, top_value = time, value
+    top_hour = top_time.replace(minute=0, second=0, microsecond=0)
+    return [reading for reading in readings if reading[0] >= top_hour]
+
+
 def _fit_line(points: list[tuple[datetime, float]]) -> _Line:
     """Least-squares line through the values over hours since the first point."""
     first_time = points[0][0]
@@ -153,6 +169,8 @@ def predict_dry_time(
     since_watering = _readings_since_last_watering(recent)
     if not since_watering:
         return None
+    # A slow fill can still be rising after the watering was found
+    since_watering = _readings_from_the_top_hour(since_watering)
     if since_watering[-1][0] - since_watering[0][0] < PREDICTION_MIN_SPAN:
         return None
     values = [value for _, value in since_watering]

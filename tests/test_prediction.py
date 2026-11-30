@@ -238,3 +238,48 @@ def test_a_noisy_slow_dry_down_is_not_confident() -> None:
     assert result is not None
     assert result.fit_error == pytest.approx(2.0, abs=0.05)
     assert not result.confident
+
+
+def _fill_and_dry(
+    fill: list[float], fill_interval: timedelta, dry_interval: timedelta
+) -> list[tuple[datetime, float]]:
+    """The `fill` readings, then a fall of 0.5 %/h from the last one until NOW."""
+    top_time = NOW - timedelta(hours=30)
+    readings = [
+        (top_time - fill_interval * (len(fill) - 1 - index), value)
+        for index, value in enumerate(fill)
+    ]
+    time = top_time + dry_interval
+    while time <= NOW:
+        hours = (time - top_time).total_seconds() / 3600
+        readings.append((time, fill[-1] - 0.5 * hours))
+        time += dry_interval
+    return readings
+
+
+def test_a_slow_fill_forecasts_like_an_instant_one() -> None:
+    """The fill is found at 30 % and climbs on to 50 % in half-hour steps."""
+    instant = _fill_and_dry([20.0, 50.0], timedelta(minutes=30), timedelta(hours=1))
+    # As the sensor reads it: from the detected watering on
+    slow = _fill_and_dry(
+        [30.0, 35.0, 40.0, 45.0, 50.0], timedelta(minutes=30), timedelta(hours=1)
+    )
+
+    expected = predict_dry_time(instant, 15.0, NOW)
+    result = predict_dry_time(slow, 15.0, NOW)
+
+    # 50 % falling 0.5 %/h for 30 h is 35 %: 40 h left
+    assert expected.dry_time == NOW + timedelta(hours=40)
+    assert abs(result.dry_time - expected.dry_time) < timedelta(hours=1)
+    assert result.confident
+
+
+def test_a_sensor_every_three_hours_sees_a_slow_fill() -> None:
+    """Two steps under the jump threshold up to 41 %, then 0.5 %/h for 30 h."""
+    readings = _fill_and_dry([25.0, 33.0, 41.0], timedelta(hours=3), timedelta(hours=3))
+
+    result = predict_dry_time(readings, 15.0, NOW)
+
+    # 41 % falling 0.5 %/h for 30 h is 26 %: 22 h left
+    assert result.readings == 11
+    assert result.dry_time == NOW + timedelta(hours=22)
