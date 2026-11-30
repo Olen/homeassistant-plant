@@ -99,8 +99,8 @@ The plant adds one task at a time. While "Water Aloe" is in the list and not tic
 
 **On a schedule.** The next task is due one interval after the care was last given. To find out when that was, the plant looks at two things and uses the later one:
 
-- the last time a task of that kind was ticked off in the list, and
-- the last time the care event fired. That also covers care you gave while the plant used another list, care from before you chose a list, and care you recorded for an earlier day with [`plant.mark_cared`](#recording-care-yourself-plantmark_cared).
+- the plant's care event (`event.aloe_watered` and so on). It fires for every watering or fertilizing the plant sees or that you tick off, so it also covers care you gave while the plant used another list, care from before you chose a list, and care you recorded for an earlier day with [`plant.mark_cared`](#recording-care-yourself-plantmark_cared);
+- the last time a task of that kind was ticked off in the list. That matters if the event has been reset, or if you ticked a task off while Home Assistant was not running.
 
 If the care has never been recorded before, the first task is due one interval from today. The plant was most likely just set up and seen to.
 
@@ -139,6 +139,9 @@ Water brings the fertilizer in the soil back into contact with the sensor, so th
 That is usually right. Conductivity reads low in dry soil even when there is plenty of fertilizer in it. If the conductivity is within the limits once the soil is wet again, the soil most likely has enough fertilizer. What was wrong was the earlier "needs fertilizing", which came from dry soil. This is how the sensors work, and not something the plant can fix. To make it less likely, the plant only compares the conductivity with its limits while the soil is moist (next section).
 
 ### Conductivity is only judged in moist soil
+
+> [!NOTE]
+> New in 2026.12. Before, the conductivity status followed the sensor on every reading.
 
 Conductivity falls as the soil dries. For a plant with a moisture sensor, the conductivity is therefore only compared with its limits while the moisture is at least **10 points** above the plant's minimum. In drier soil the conductivity status stays what it was until the soil is moist again. Plants without a moisture sensor are judged on every reading.
 
@@ -333,6 +336,38 @@ plant.monstera · task:fill_reservoir
 ```
 
 The plant leaves these alone: it never adds, ticks off or reschedules them. The [flower care card and agenda](https://github.com/Olen/lovelace-flower-card#extra-tasks), the [plant summary](#plant-summary) and the [care digest](#care-digest-blueprint) show them. A task can belong to several plants, with one line per plant.
+
+#### Adding your own tasks with an automation
+
+An automation can add these tasks for you. Put the line in the task's description, exactly as above. Some ideas:
+
+- **Frost:** "Cover the pots" when the outdoor temperature drops below 2 °C.
+- **Water tank:** "Fill reservoir" when a level sensor in the reservoir drops below 20 %.
+- **Heat:** "Move into shade" when the forecast for tomorrow is above 30 °C.
+- **Routine:** "Wipe the leaves" on the first of every month, or "Turn the pot" every Sunday.
+
+For example, the frost task for two veranda pots:
+
+```yaml
+automation:
+  - alias: "Plant task: cover the pots"
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.outdoor_temperature
+        below: 2
+    actions:
+      - action: todo.add_item
+        target:
+          entity_id: todo.plants
+        data:
+          item: "Cover the pots"
+          due_date: "{{ now().date() }}"
+          description: |-
+            plant.chili · task:cover_the_pots
+            plant.basil · task:cover_the_pots
+```
+
+The automation adds a new task every time it runs, so pick a trigger that fires once per occasion (a `numeric_state` trigger only fires when the value crosses the limit). Tick the task off on the card or in the to-do list when it is done.
 
 ---
 
