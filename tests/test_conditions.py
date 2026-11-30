@@ -1,19 +1,10 @@
-"""Tests for the plant.* condition surface (HA 2026.7+)."""
+"""Tests for the plant.* condition surface."""
 
 from __future__ import annotations
 
 from datetime import timedelta
 
 import pytest
-
-from custom_components.plant.condition import _has_purpose_condition_api
-
-if not _has_purpose_condition_api():
-    pytest.skip(
-        "plant purpose-condition API not available on this HA",
-        allow_module_level=True,
-    )
-
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 

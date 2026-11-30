@@ -1,4 +1,4 @@
-# Condition descriptions for the plant integration (HA 2026.7+).
+# Condition descriptions for the plant integration.
 # Generated from automation_meta.py — keep in sync.
 
 has_problem:

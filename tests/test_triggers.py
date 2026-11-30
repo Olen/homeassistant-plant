@@ -1,25 +1,11 @@
-"""Tests for the plant trigger/condition platforms (HA 2026.7+ prototype)."""
+"""Tests for the plant trigger/condition platforms."""
 
 from __future__ import annotations
 
 from datetime import timedelta
 
-import pytest
-
-from custom_components.plant.trigger import _has_purpose_trigger_api
-
-# The trigger/condition platform settled into its current shape in HA 2026.7; an
-# earlier Labs form existed in 2026.2-2026.6 with a different API. The integration
-# still supports 2025.8+, and the platform files are never imported on older cores,
-# so skip the whole module unless the full purpose-trigger API is importable
-# (capability-based, not a version-string check).
-if not _has_purpose_trigger_api():
-    pytest.skip(
-        "plant purpose-trigger API not available on this HA",
-        allow_module_level=True,
-    )
-
 import homeassistant.util.dt as dt_util
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 
