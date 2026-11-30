@@ -951,8 +951,14 @@ def _moisture_history(
     hass: HomeAssistant, entity_id: str, start: datetime, end: datetime
 ) -> list[tuple[datetime, float]]:
     """Numeric states of `entity_id` as (time, value); runs in the recorder's executor."""
+    # Without the start-state row the first reading is a real one, not `start`
     states = state_changes_during_period(
-        hass, start, end, entity_id, no_attributes=True
+        hass,
+        start,
+        end,
+        entity_id,
+        no_attributes=True,
+        include_start_time_state=False,
     )
     readings = []
     for state in states.get(entity_id, []):

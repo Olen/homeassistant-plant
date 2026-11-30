@@ -2240,6 +2240,29 @@ async def test_next_watering_reads_the_source_history(
     assert history_entity_id == MOISTURE
 
 
+def test_moisture_history_starts_at_the_first_real_reading(
+    hass: HomeAssistant,
+) -> None:
+    """A reading from before the cut-off is not reported as one taken at it."""
+    cutoff = dt_util.utcnow()
+    real = cutoff + timedelta(hours=2)
+
+    def recorder(_hass, start, end, entity_id, **kwargs):
+        # Like the recorder: by default the state at `start` comes first
+        states = []
+        if kwargs.get("include_start_time_state", True):
+            states.append(State(entity_id, "20", last_updated=start))
+        states.append(State(entity_id, "45", last_updated=real))
+        return {entity_id: states}
+
+    with patch(
+        "custom_components.plant.sensor.state_changes_during_period", new=recorder
+    ):
+        readings = _moisture_history(hass, MOISTURE, cutoff, real)
+
+    assert readings == [(real, 45.0)]
+
+
 def test_moisture_history_skips_readings_that_are_not_numbers(
     hass: HomeAssistant,
 ) -> None:
