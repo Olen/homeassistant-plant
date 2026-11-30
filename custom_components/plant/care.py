@@ -46,6 +46,7 @@ from .const import (
     DATA_CARE_LISTS_FAILING,
     DEFAULT_WATER_LEAD_DAYS,
     DOMAIN,
+    FERTILIZE_ON_WATERING_DAYS,
     FLOW_CARE_TODO,
     FLOW_FERTILIZE_INTERVAL,
     FLOW_PRUNE_INTERVAL,
@@ -263,8 +264,10 @@ class CareTasks:
         care_events: dict[str, PlantCareEvent],
         moisture_status: Callable[[], str | None],
         conductivity_status: Callable[[], str | None],
+        predicted_watering: Callable[[], date | None],
     ) -> None:
         self._hass = hass
+        self._predicted_watering = predicted_watering
         self._moisture_status = moisture_status
         self._conductivity_status = conductivity_status
         self._plant_entity_id = plant_entity_id
@@ -536,7 +539,7 @@ class CareTasks:
             # Reported here with its date, so the sync that follows must not
             self._open_items.pop(item["uid"], None)
         if self._modes[care] == CARE_MODE_INTERVAL:
-            await self._async_add(care, done + timedelta(days=self._intervals[care]))
+            await self._async_add(care, self._next_due(items, care, done))
 
     async def _async_complete_open(self, care: str) -> int:
         """Tick off this plant's open items of one care type; return how many."""
@@ -716,6 +719,7 @@ class CareTasks:
             }
             self._reported_uids &= set(self._open_items)
             await self._async_plan_interval_items(items, just_completed)
+            await self._async_align_fertilize(items)
 
     async def _async_plan_interval_items(
         self, items: list[dict[str, Any]], just_completed: set[str]
@@ -724,16 +728,90 @@ class CareTasks:
 
         The next item is due one interval after the care was last done; a
         care never done counts from today, as the plant was most likely just
-        set up and seen to.
+        set up and seen to. Fertilizing may move onto a nearby watering day.
         """
         today = dt_util.now().date()
-        for care, days in self._intervals.items():
+        for care in self._intervals:
             if self._modes[care] != CARE_MODE_INTERVAL or self._open_of(items, care):
                 continue
             last_done = self._last_done(items, care, just_completed)
             if last_done is None:
                 last_done = today
-            await self._async_add(care, last_done + timedelta(days=days))
+            await self._async_add(care, self._next_due(items, care, last_done))
+
+    def _next_due(
+        self, items: list[dict[str, Any]], care: str, last_done: date
+    ) -> date:
+        """One interval after `last_done`; fertilizing may move onto a watering day."""
+        due = last_done + timedelta(days=self._intervals[care])
+        if care == CARE_FERTILIZE:
+            return self._on_watering_day(items, last_done, due)
+        return due
+
+    def _on_watering_day(
+        self, items: list[dict[str, Any]], last_fertilized: date, due: date
+    ) -> date:
+        """The next watering day if it is close to `due`, else `due`.
+
+        The fertilizer usually goes in the water. The item never moves to
+        before half the interval has passed, and not once it is due.
+        """
+        today = dt_util.now().date()
+        water_day = self._next_water_day(items)
+        if water_day is None or due <= today:
+            return due
+        if abs((water_day - due).days) > FERTILIZE_ON_WATERING_DAYS:
+            return due
+        half_interval = (self._intervals[CARE_FERTILIZE] + 1) // 2
+        if water_day < last_fertilized + timedelta(days=half_interval):
+            return due
+        return water_day
+
+    def _next_water_day(self, items: list[dict[str, Any]]) -> date | None:
+        """The next day the plant gets water: an open item or a sure forecast."""
+        days = []
+        for item in self._open_of(items, CARE_WATER):
+            if item.get("due"):
+                days.append(_due_date(item["due"]))
+        predicted = self._predicted_watering()
+        if predicted is not None:
+            days.append(predicted)
+        if not days:
+            return None
+        # An overdue watering happens today at the earliest
+        return max(min(days), dt_util.now().date())
+
+    async def _async_align_fertilize(self, items: list[dict[str, Any]]) -> None:
+        """Move a planned fertilize item onto a watering day that came up since.
+
+        Only an item still on its planned day moves, so one moved by hand
+        stays put. A plant never fertilized has no planned day to compare with.
+        """
+        if self._modes[CARE_FERTILIZE] != CARE_MODE_INTERVAL:
+            return
+        open_items = self._open_of(items, CARE_FERTILIZE)
+        if len(open_items) != 1 or not open_items[0].get("due"):
+            return
+        item = open_items[0]
+        last_fertilized = self._last_done(items, CARE_FERTILIZE, set())
+        if last_fertilized is None:
+            return
+        planned = last_fertilized + timedelta(days=self._intervals[CARE_FERTILIZE])
+        if _due_date(item["due"]) != planned:
+            return
+        due = self._on_watering_day(items, last_fertilized, planned)
+        if due == planned:
+            return
+        await self._hass.services.async_call(
+            TODO_DOMAIN,
+            "update_item",
+            {
+                ATTR_ENTITY_ID: self._todo_entity_id,
+                "item": item["uid"],
+                "due_date": due,
+            },
+            blocking=True,
+        )
 
     def _last_done(
         self, items: list[dict[str, Any]], care: str, just_completed: set[str]

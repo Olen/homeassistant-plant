@@ -486,6 +486,7 @@ async def _async_start_care_tasks(
         care_events=hass.data[DOMAIN][entry.entry_id][ATTR_CARE_EVENTS],
         moisture_status=lambda: plant.live_moisture_status,
         conductivity_status=lambda: plant.live_conductivity_status,
+        predicted_watering=plant.predicted_watering_day,
     )
     entry.async_on_unload(care_tasks.async_stop)
 
@@ -1596,6 +1597,12 @@ class PlantDevice(RestoreEntity):
             self._care_seen_while_starting.add(care)
         elif self.care_events is not None:
             self.care_events[care].report()
+
+    def predicted_watering_day(self) -> date | None:
+        """The day the soil is confidently predicted to dry, if there is a forecast."""
+        if self.next_watering is None:
+            return None
+        return self.next_watering.confident_dry_day
 
     async def async_mark_cared(self, care: str, done: date) -> None:
         """Record care given on `done`, as the plant.mark_cared action asks."""
