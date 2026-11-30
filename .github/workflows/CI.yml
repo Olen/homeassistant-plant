@@ -55,13 +55,10 @@ jobs:
           # which replaced pytest-homeassistant-custom-component in HA 2026.11.
           - ha-version: "latest"
             test-package: official
-          # Lowest TESTED HA version. hacs.json still declares support for 2025.8+
-          # (the plant.* triggers stay inert below 2026.7 — see trigger.py), but CI
-          # only tests 2026.3+: it is the first HA requiring Python 3.14, and older
-          # HA needs an aiodns/pycares workaround we no longer carry.
-          # pytest-homeassistant-custom-component 0.13.320 -> HA 2026.3.4.
-          - ha-version: "2026.3"
-            pytest-ha-version: "==0.13.320"
+          # Lowest supported HA version (hacs.json).
+          # pytest-homeassistant-custom-component 0.13.357 -> HA 2026.8.3.
+          - ha-version: "2026.8"
+            pytest-ha-version: "==0.13.357"
           # Latest HA prerelease/beta (NON-BLOCKING, see continue-on-error), so
           # breakage in an upcoming HA release surfaces here before users see it.
           # Tested with the official pytest-homeassistant, which replaced
