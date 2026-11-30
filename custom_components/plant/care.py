@@ -20,6 +20,7 @@ from homeassistant.const import (
     ATTR_SUPPORTED_FEATURES,
     STATE_OK,
     STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
 )
 from homeassistant.core import (
     Event,
@@ -585,13 +586,29 @@ class CareTasks:
         for care, days in self._intervals.items():
             if self._modes[care] != CARE_MODE_INTERVAL or self._open_of(items, care):
                 continue
-            last_done = self._last_completed(items, care)
-            if last_done is None and care in just_completed:
-                # Lists without a completion time: we just saw it happen
-                last_done = today
+            last_done = self._last_done(items, care, just_completed)
             if last_done is None:
                 last_done = today
             await self._async_add(care, last_done + timedelta(days=days))
+
+    def _last_done(
+        self, items: list[dict[str, Any]], care: str, just_completed: set[str]
+    ) -> date | None:
+        """When this care was last done: by the list, else by the care event."""
+        completed = self._last_completed(items, care)
+        if completed is not None:
+            return completed
+        if care in just_completed:
+            # Lists without a completion time: we just saw it happen
+            return dt_util.now().date()
+        return self._last_reported(care)
+
+    def _last_reported(self, care: str) -> date | None:
+        """The local date the care event entity last fired, carried over lists."""
+        state = self._hass.states.get(self._care_events[care].entity_id)
+        if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+            return None
+        return dt_util.as_local(datetime.fromisoformat(state.state)).date()
 
     async def _async_add(self, care: str, due: date) -> None:
         summary = SUMMARIES[care].format(name=self._plant_name())

@@ -11,6 +11,7 @@ from uuid import uuid4
 import pytest
 import voluptuous as vol
 from awesomeversion import AwesomeVersion
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.todo import (
     TodoItem,
     TodoItemStatus,
@@ -102,14 +103,14 @@ ALL_FEATURES = (
 class FakeTodoList(TodoListEntity):
     """A to-do list kept in memory, like Local To-do."""
 
-    _attr_name = "Plants"
-    _attr_unique_id = "plants"
-
     def __init__(
         self,
         records_completed_time: bool,
         supported_features: TodoListEntityFeature = ALL_FEATURES,
+        name: str = "Plants",
     ) -> None:
+        self._attr_name = name
+        self._attr_unique_id = slugify(name)
         self._attr_todo_items = []
         self._attr_supported_features = supported_features
         self._records_completed_time = records_completed_time
@@ -149,8 +150,11 @@ async def _setup_todo_list(
     hass: HomeAssistant,
     records_completed_time: bool = True,
     supported_features: TodoListEntityFeature = ALL_FEATURES,
+    name: str = "Plants",
 ) -> FakeTodoList:
-    todo_list = FakeTodoList(records_completed_time, supported_features)
+    """Add a to-do list as its own config entry of the mock "test" integration."""
+    todo_list = FakeTodoList(records_completed_time, supported_features, name)
+    lists: dict[str, FakeTodoList] = hass.data.setdefault("fake_todo_lists", {})
 
     async def async_setup_entry_init(
         hass: HomeAssistant, entry: ConfigEntry
@@ -163,19 +167,25 @@ async def _setup_todo_list(
     async def async_setup_entry_platform(
         hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
     ) -> None:
-        async_add_entities([todo_list])
+        async_add_entities([lists[entry.entry_id]])
 
-    mock_integration(hass, MockModule("test", async_setup_entry=async_setup_entry_init))
-    mock_platform(hass, "test.config_flow")
-    mock_platform(
-        hass, "test.todo", MockPlatform(async_setup_entry=async_setup_entry_platform)
-    )
-    assert await async_setup_component(hass, "todo", {})
+    if not lists:
+        mock_integration(
+            hass, MockModule("test", async_setup_entry=async_setup_entry_init)
+        )
+        mock_platform(hass, "test.config_flow")
+        mock_platform(
+            hass,
+            "test.todo",
+            MockPlatform(async_setup_entry=async_setup_entry_platform),
+        )
+        assert await async_setup_component(hass, "todo", {})
     entry = MockConfigEntry(domain="test")
+    lists[entry.entry_id] = todo_list
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert hass.states.get(TODO_ENTITY_ID) is not None
+    assert hass.states.get(f"todo.{slugify(name)}") is not None
     return todo_list
 
 
@@ -2350,6 +2360,59 @@ async def test_removing_the_plant_removes_its_open_items(
 
     assert _own(todo_list) == [done]
     assert other_plant in todo_list.todo_items
+
+
+FERTILIZE_BY_INTERVAL = {
+    FLOW_CARE_TODO: TODO_ENTITY_ID,
+    FLOW_CONDUCTIVITY_TRIGGER: False,
+    FLOW_FERTILIZE_INTERVAL: 30,
+}
+
+
+async def _move_to_balcony(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    hass.config_entries.async_update_entry(
+        entry, options={**FERTILIZE_BY_INTERVAL, FLOW_CARE_TODO: "todo.balcony"}
+    )
+    await hass.async_block_till_done()
+
+
+@pytest.mark.usefixtures("mock_external_sensors")
+class TestMovingToAnotherList:
+    """The new list counts from when the care was last done, wherever that was."""
+
+    async def test_last_done_carries_over(
+        self,
+        hass: HomeAssistant,
+        plant_config_data: dict[str, Any],
+        freezer: FrozenDateTimeFactory,
+    ) -> None:
+        done = dt_util.now() - timedelta(days=10)
+        freezer.move_to(done)
+        old_list = await _setup_todo_list(hass)
+        new_list = await _setup_todo_list(hass, name="Balcony")
+        entry = await _setup_plant(hass, plant_config_data, FERTILIZE_BY_INTERVAL)
+        await _tick_off(hass, _open(old_list, CARE_FERTILIZE)[0])
+        freezer.move_to(done + timedelta(days=10))
+
+        await _move_to_balcony(hass, entry)
+
+        assert [i.due for i in _open(new_list, CARE_FERTILIZE)] == [
+            done.date() + timedelta(days=30)
+        ]
+        assert _open(old_list, CARE_FERTILIZE) == []
+
+    async def test_without_history_the_new_list_counts_from_today(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        await _setup_todo_list(hass)
+        new_list = await _setup_todo_list(hass, name="Balcony")
+        entry = await _setup_plant(hass, plant_config_data, FERTILIZE_BY_INTERVAL)
+
+        await _move_to_balcony(hass, entry)
+
+        assert [i.due for i in _open(new_list, CARE_FERTILIZE)] == [
+            dt_util.now().date() + timedelta(days=30)
+        ]
 
 
 class TestSharedListSyncs:
