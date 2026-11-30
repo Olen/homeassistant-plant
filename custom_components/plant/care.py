@@ -14,7 +14,13 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.const import ATTR_ENTITY_ID, STATE_OK, STATE_UNAVAILABLE
+from homeassistant.components.todo.const import TodoListEntityFeature
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    ATTR_SUPPORTED_FEATURES,
+    STATE_OK,
+    STATE_UNAVAILABLE,
+)
 from homeassistant.core import (
     Event,
     EventStateChangedData,
@@ -34,6 +40,8 @@ from .const import (
     CARE_PRUNE,
     CARE_REPOT,
     CARE_WATER,
+    DATA_CARE_LISTS_FAILING,
+    DOMAIN,
     FLOW_CARE_TODO,
     FLOW_FERTILIZE_INTERVAL,
     FLOW_PRUNE_INTERVAL,
@@ -60,10 +68,84 @@ SUMMARIES = {
     CARE_PRUNE: "Prune {name}",
 }
 
+# What care tasks call on a list: add, tick off, rename and remove, with a
+# marker in the description and a due date
+REQUIRED_TODO_FEATURES = (
+    TodoListEntityFeature.CREATE_TODO_ITEM,
+    TodoListEntityFeature.UPDATE_TODO_ITEM,
+    TodoListEntityFeature.DELETE_TODO_ITEM,
+    TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM,
+    TodoListEntityFeature.SET_DUE_DATE_ON_ITEM,
+)
+
+
+def missing_todo_features(state: State) -> list[str]:
+    """Names of the features care tasks need that this to-do list lacks."""
+    supported = state.attributes.get(ATTR_SUPPORTED_FEATURES, 0)
+    missing = []
+    for feature in REQUIRED_TODO_FEATURES:
+        if not supported & feature:
+            missing.append(feature.name.lower())
+    return missing
+
 
 def _marker(plant_entity_id: str, care: str) -> str:
     """The description line that marks an item as one plant's care item."""
     return f"{plant_entity_id}{MARKER_SEPARATOR}{care}"
+
+
+def care_of(item: dict[str, Any], plant_entity_id: str) -> str | None:
+    """The care type of one of this plant's items, or None for anything else."""
+    for line in item.get("description", "").splitlines():
+        entity_id, separator, care = line.strip().partition(MARKER_SEPARATOR)
+        if separator and entity_id == plant_entity_id and care in SUMMARIES:
+            return care
+    return None
+
+
+async def async_own_items(
+    hass: HomeAssistant, todo_entity_id: str, plant_entity_id: str
+) -> list[dict[str, Any]]:
+    """One plant's items in a to-do list, each with its care type added."""
+    response = await hass.services.async_call(
+        TODO_DOMAIN,
+        "get_items",
+        {ATTR_ENTITY_ID: todo_entity_id},
+        blocking=True,
+        return_response=True,
+    )
+    own = []
+    for item in response[todo_entity_id]["items"]:
+        care = care_of(item, plant_entity_id)
+        if care is not None:
+            own.append({**item, "care": care})
+    return own
+
+
+async def async_remove_open_items(
+    hass: HomeAssistant,
+    todo_entity_id: str,
+    plant_entity_id: str,
+    cares: set[str] | None = None,
+) -> None:
+    """Remove one plant's open items, of all care types or just `cares`.
+
+    Completed items stay as history.
+    """
+    items = await async_own_items(hass, todo_entity_id, plant_entity_id)
+    uids = [
+        item["uid"]
+        for item in items
+        if item["status"] == STATUS_OPEN and (cares is None or item["care"] in cares)
+    ]
+    if not uids:
+        return
+    await hass.services.async_call(
+        TODO_DOMAIN,
+        "remove_item",
+        {ATTR_ENTITY_ID: todo_entity_id, "item": uids},
+        blocking=True,
+    )
 
 
 INTERVAL_OPTIONS = {
@@ -165,13 +247,27 @@ class CareTasks:
         self._care_events = care_events
         # uid -> care type of our items that were open at the last look
         self._open_items: dict[str, str] = {}
+        # Open items whose care was reported while the list failed; ticking them
+        # off on recovery is not new care
+        self._reported_uids: set[str] = set()
         self._lock = asyncio.Lock()
         self._unsubscribe: list[Callable[[], None]] = []
         # Set by async_stop; queued work checks it under the lock and does nothing
         self._stopped = False
+        # True once the list has been read; until then every change retries the start
+        self._started = False
+        # True while the list fails; the first failure of an outage is a warning
+        self._list_failing = False
+        # Set before the sync task starts: it may run its first steps at once
+        self._syncing = False
+        # A list change during a sync asks for one more sync afterwards
+        self._sync_again = False
 
     async def async_start(self) -> None:
-        """Read the list once and follow its changes and the plant's name."""
+        """Follow the list and the plant's name, then read the list.
+
+        A list that cannot be read yet is read when it next changes state.
+        """
         self._unsubscribe = [
             async_track_state_change_event(
                 self._hass, [self._todo_entity_id], self._todo_changed
@@ -180,10 +276,15 @@ class CareTasks:
                 self._hass, [self._plant_entity_id], self._plant_changed
             ),
         ]
-        await self._async_sync(report_completed=False)
-        # The sensors may have changed before we listened: match the list to them.
-        # A status still restored from before a restart reads as None; the plant
-        # then catches up on its first live reading.
+        await self._async_sync_once()
+
+    async def _async_match_sensors(self) -> None:
+        """Match sensor-tracked items to what the sensors say now.
+
+        The sensors may have changed while we were not listening or the list
+        was failing. A status still restored from before a restart reads as
+        None; the plant then catches up on its first live reading.
+        """
         if self._modes[CARE_WATER] == CARE_MODE_SENSOR:
             moisture_status = self._moisture_status()
             if moisture_status == STATE_LOW:
@@ -204,6 +305,11 @@ class CareTasks:
         return self._todo_entity_id
 
     @property
+    def working(self) -> bool:
+        """True while the list answers; false before the first read and in an outage."""
+        return self._started and not self._list_failing
+
+    @property
     def modes(self) -> dict[str, str]:
         """How each care type is tracked."""
         return self._modes
@@ -219,20 +325,8 @@ class CareTasks:
         Completed items stay as history.
         """
         async with self._lock:
-            items = await self._async_own_items()
-            uids = [
-                item["uid"]
-                for item in items
-                if item["status"] == STATUS_OPEN
-                and (cares is None or item["care"] in cares)
-            ]
-            if not uids:
-                return
-            await self._hass.services.async_call(
-                TODO_DOMAIN,
-                "remove_item",
-                {ATTR_ENTITY_ID: self._todo_entity_id, "item": uids},
-                blocking=True,
+            await async_remove_open_items(
+                self._hass, self._todo_entity_id, self._plant_entity_id, cares
             )
 
     async def async_shift_open_items(self, shift_days: dict[str, int]) -> None:
@@ -266,6 +360,9 @@ class CareTasks:
         for unsubscribe in self._unsubscribe:
             unsubscribe()
         self._unsubscribe = []
+        if self._list_failing:
+            # Let the next outage be warned about by the plants still running
+            self._warned_lists().discard(self._todo_entity_id)
 
     async def async_move_items(self, new_plant_entity_id: str) -> None:
         """Point all of this plant's items at its new entity_id."""
@@ -292,37 +389,45 @@ class CareTasks:
         """Add a watering item unless one is already open; only in sensor mode."""
         if self._modes[CARE_WATER] != CARE_MODE_SENSOR:
             return
-        async with self._lock:
-            if self._stopped:
-                return
-            items = await self._async_own_items()
-            if self._open_of(items, CARE_WATER):
-                return
-            await self._async_add(CARE_WATER, dt_util.now().date())
+        await self._async_add_unless_open(CARE_WATER)
 
     async def async_conductivity_low(self) -> None:
         """Add a fertilize item unless one is already open; only in sensor mode."""
         if self._modes[CARE_FERTILIZE] != CARE_MODE_SENSOR:
             return
+        await self._async_add_unless_open(CARE_FERTILIZE)
+
+    async def _async_add_unless_open(self, care: str) -> None:
         async with self._lock:
             if self._stopped:
                 return
-            items = await self._async_own_items()
-            if self._open_of(items, CARE_FERTILIZE):
+            try:
+                items = await self._async_own_items()
+                if self._open_of(items, care):
+                    return
+                await self._async_add(care, dt_util.now().date())
+            except HomeAssistantError as err:
+                self._note_list_error(f"add a {care} item", err)
                 return
-            await self._async_add(CARE_FERTILIZE, dt_util.now().date())
+            self._note_list_ok()
 
     async def async_fertilized(self) -> None:
         """Tick off the open fertilize item, or report the fertilizing directly."""
-        completed = await self._async_complete_open(CARE_FERTILIZE)
-        if completed == 0 and not self._stopped:
-            self._care_events[CARE_FERTILIZE].report()
+        await self._async_care_detected(CARE_FERTILIZE)
 
     async def async_watered(self) -> None:
         """Tick off the open watering item, or report the watering directly."""
-        completed = await self._async_complete_open(CARE_WATER)
-        if completed == 0 and not self._stopped:
-            self._care_events[CARE_WATER].report()
+        await self._async_care_detected(CARE_WATER)
+
+    async def _async_care_detected(self, care: str) -> None:
+        completed = await self._async_complete_open(care)
+        if completed > 0 or self._stopped:
+            return
+        if self._list_failing:
+            for uid, open_care in self._open_items.items():
+                if open_care == care:
+                    self._reported_uids.add(uid)
+        self._care_events[care].report()
 
     async def _async_complete_open(self, care: str) -> int:
         """Tick off this plant's open items of one care type; return how many."""
@@ -346,18 +451,48 @@ class CareTasks:
                     )
                     completed += 1
             except HomeAssistantError as err:
-                _LOGGER.warning(
-                    "Could not tick off %s for %s in %s: %s",
-                    care,
-                    self._plant_entity_id,
-                    self._todo_entity_id,
-                    err,
-                )
+                self._note_list_error(f"tick off {care}", err)
+                return completed
+            self._note_list_ok()
         return completed
 
     @callback
     def _todo_changed(self, event: Event[EventStateChangedData]) -> None:
-        self._hass.async_create_task(self._async_sync(report_completed=True))
+        if self._syncing:
+            self._sync_again = True
+            return
+        self._syncing = True
+        self._hass.async_create_task(self._async_sync_until_settled())
+
+    async def _async_sync_until_settled(self) -> None:
+        """Sync once per burst of list changes, and once more if it changed meanwhile."""
+        try:
+            self._sync_again = True
+            while self._sync_again:
+                self._sync_again = False
+                await self._async_sync_once()
+        finally:
+            self._syncing = False
+
+    async def _async_sync_once(self) -> None:
+        """Read the list and plan interval items.
+
+        The first read, and the first after a failure, also match sensor items
+        to the sensors, which may have changed meanwhile.
+        """
+        catch_up = not self._started or self._list_failing
+        try:
+            await self._async_sync(report_completed=self._started)
+        except HomeAssistantError as err:
+            self._note_list_error("read", err)
+            return
+        if self._stopped:
+            return
+        self._started = True
+        self._note_list_ok()
+        if catch_up:
+            # A failure here keeps the outage open, so the next read tries again
+            await self._async_match_sensors()
 
     @callback
     def _plant_changed(self, event: Event[EventStateChangedData]) -> None:
@@ -374,23 +509,80 @@ class CareTasks:
         async with self._lock:
             if self._stopped:
                 return
-            items = await self._async_own_items()
-            for item in items:
-                if item["status"] != STATUS_OPEN:
-                    continue
-                summary = SUMMARIES[item["care"]].format(name=self._plant_name())
-                if item["summary"] == summary:
-                    continue
-                await self._hass.services.async_call(
-                    TODO_DOMAIN,
-                    "update_item",
-                    {
-                        ATTR_ENTITY_ID: self._todo_entity_id,
-                        "item": item["uid"],
-                        "rename": summary,
-                    },
-                    blocking=True,
-                )
+            try:
+                items = await self._async_own_items()
+                for item in items:
+                    if item["status"] != STATUS_OPEN:
+                        continue
+                    summary = SUMMARIES[item["care"]].format(name=self._plant_name())
+                    if item["summary"] == summary:
+                        continue
+                    await self._hass.services.async_call(
+                        TODO_DOMAIN,
+                        "update_item",
+                        {
+                            ATTR_ENTITY_ID: self._todo_entity_id,
+                            "item": item["uid"],
+                            "rename": summary,
+                        },
+                        blocking=True,
+                    )
+            except HomeAssistantError as err:
+                self._note_list_error("rename items", err)
+                return
+            self._note_list_ok()
+
+    def _note_list_error(self, what: str, err: HomeAssistantError) -> None:
+        """Log a failing list once per outage, for all plants that share it."""
+        warned_lists = self._warned_lists()
+        if self._list_failing or self._todo_entity_id in warned_lists:
+            self._list_failing = True
+            _LOGGER.debug(
+                "Still cannot %s for %s in %s: %s",
+                what,
+                self._plant_entity_id,
+                self._todo_entity_id,
+                err,
+            )
+            return
+        self._list_failing = True
+        warned_lists.add(self._todo_entity_id)
+        if self._started:
+            _LOGGER.warning(
+                "Could not %s for %s in to-do list %s: %s",
+                what,
+                self._plant_entity_id,
+                self._todo_entity_id,
+                err,
+            )
+        else:
+            _LOGGER.warning(
+                "Care tasks for %s are waiting for to-do list %s: %s",
+                self._plant_entity_id,
+                self._todo_entity_id,
+                err,
+            )
+
+    def _note_list_ok(self) -> None:
+        """Close an outage: the list answered again."""
+        if not self._list_failing:
+            return
+        self._list_failing = False
+        warned_lists = self._warned_lists()
+        if self._todo_entity_id not in warned_lists:
+            return
+        warned_lists.discard(self._todo_entity_id)
+        _LOGGER.info("To-do list %s works again", self._todo_entity_id)
+
+    def _warned_lists(self) -> set[str]:
+        """The lists whose outage was logged, shared by all plants."""
+        domain_data = self._hass.data.setdefault(DOMAIN, {})
+        return domain_data.setdefault(DATA_CARE_LISTS_FAILING, set())
+
+    async def async_wait_idle(self) -> None:
+        """Wait for list work that is already running; call after async_stop."""
+        async with self._lock:
+            return
 
     async def _async_sync(self, report_completed: bool) -> None:
         """Report items completed since the last look, then plan interval items."""
@@ -403,14 +595,17 @@ class CareTasks:
             if report_completed:
                 for uid, care in self._open_items.items():
                     item = by_uid.get(uid)
-                    if item is not None and item["status"] == STATUS_COMPLETED:
-                        just_completed.add(care)
+                    if item is None or item["status"] != STATUS_COMPLETED:
+                        continue
+                    just_completed.add(care)
+                    if uid not in self._reported_uids:
                         self._care_events[care].report()
             self._open_items = {
                 item["uid"]: item["care"]
                 for item in items
                 if item["status"] == STATUS_OPEN
             }
+            self._reported_uids &= set(self._open_items)
             await self._async_plan_interval_items(items, just_completed)
 
     async def _async_plan_interval_items(
@@ -445,30 +640,12 @@ class CareTasks:
 
     async def _async_own_items(self) -> list[dict[str, Any]]:
         """This plant's items in the list, each with its care type added."""
-        response = await self._hass.services.async_call(
-            TODO_DOMAIN,
-            "get_items",
-            {ATTR_ENTITY_ID: self._todo_entity_id},
-            blocking=True,
-            return_response=True,
+        return await async_own_items(
+            self._hass, self._todo_entity_id, self._plant_entity_id
         )
-        own = []
-        for item in response[self._todo_entity_id]["items"]:
-            care = self._care_of(item)
-            if care is not None:
-                own.append({**item, "care": care})
-        return own
 
     def _marker(self, care: str) -> str:
         return _marker(self._plant_entity_id, care)
-
-    def _care_of(self, item: dict[str, Any]) -> str | None:
-        """The care type of one of our items, or None for anything else."""
-        for line in item.get("description", "").splitlines():
-            entity_id, separator, care = line.strip().partition(MARKER_SEPARATOR)
-            if separator and entity_id == self._plant_entity_id and care in SUMMARIES:
-                return care
-        return None
 
     @staticmethod
     def _open_of(items: list[dict[str, Any]], care: str) -> list[dict[str, Any]]:
