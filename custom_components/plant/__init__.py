@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
@@ -25,33 +25,54 @@ from homeassistant.const import (
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
     Platform,
+    UnitOfConductivity,
 )
-from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
-from homeassistant.exceptions import ConfigEntryError
+from homeassistant.core import (
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    ServiceCall,
+    callback,
+)
+from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
 from homeassistant.helpers import (
     config_validation as cv,
     device_registry as dr,
     entity_registry as er,
+    issue_registry as ir,
 )
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity, async_generate_entity_id
 from homeassistant.helpers.entity_component import EntityComponent
-from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import ConductivityConverter
 
 from . import group as group
+from .care import (
+    MARKER_SEPARATOR,
+    CareSettings,
+    CareTasks,
+    async_remove_open_items,
+    care_modes,
+    care_settings,
+    last_reported,
+    missing_todo_features,
+)
 from .config_flow import update_plant_options
 from .const import (
     ATTR_BRIGHTNESS,
     ATTR_CARE,
     ATTR_CARE_PREFIX,
+    ATTR_CARE_TODO_LIST,
     ATTR_CO2,
     ATTR_CONDUCTIVITY,
     ATTR_CURRENT,
     ATTR_DLI,
     ATTR_DLI_24H,
+    ATTR_EXTERNAL_SENSOR,
     ATTR_HUMIDITY,
     ATTR_ILLUMINANCE,
     ATTR_MAX,
@@ -59,7 +80,6 @@ from .const import (
     ATTR_MIN,
     ATTR_MOISTURE,
     ATTR_NEW_SENSOR,
-    ATTR_PLANT,
     ATTR_PROBLEMS,
     ATTR_SENSOR,
     ATTR_SENSORS,
@@ -67,6 +87,10 @@ from .const import (
     ATTR_SPECIES,
     ATTR_TEMPERATURE,
     ATTR_VPD,
+    CARE_FERTILIZE,
+    CARE_WATER,
+    CONDUCTIVITY_INCREASE_THRESHOLD,
+    CONDUCTIVITY_JUDGE_MOISTURE_MARGIN,
     CONF_MAX_BRIGHTNESS,
     CONF_MAX_CONDUCTIVITY,
     CONF_MAX_MOISTURE,
@@ -79,6 +103,7 @@ from .const import (
     DEFAULT_MOISTURE_GRACE_PERIOD,
     DOMAIN,
     DOMAIN_PLANTBOOK,
+    FLOW_CARE_TODO,
     FLOW_CO2_TRIGGER,
     FLOW_CONDUCTIVITY_TRIGGER,
     FLOW_DLI_TRIGGER,
@@ -87,27 +112,41 @@ from .const import (
     FLOW_MOISTURE_GRACE_PERIOD,
     FLOW_MOISTURE_TRIGGER,
     FLOW_PLANT_INFO,
+    FLOW_SENSOR_CONDUCTIVITY,
+    FLOW_SENSOR_MOISTURE,
     FLOW_SOIL_TEMPERATURE_TRIGGER,
     FLOW_TEMPERATURE_TRIGGER,
     FLOW_VPD_TRIGGER,
     HYSTERESIS_FRACTION,
+    ISSUE_CARE_TODO_LIST_MISSING,
+    ISSUE_CARE_TODO_LIST_UNSUPPORTED,
     MOISTURE_HYSTERESIS_MIN_BAND,
     MOISTURE_INCREASE_THRESHOLD,
     OPB_DISPLAY_PID,
     RESTORE_GRACE_PERIOD,
     SERVICE_REPLACE_SENSOR,
+    SOAK_RISE_FRACTION,
     STATE_HIGH,
     STATE_LOW,
 )
+from .detection import RiseDetector
+from .event import PlantCareEvent
 from .frontend import async_setup_card
-from .plant_helpers import PlantHelper
+from .plant_data import PlantConfigEntry, PlantData, has_plant_data, loaded_plants
+from .plant_helpers import PlantHelper, display_name
+from .services import async_setup_services
+from .summary import (
+    async_ensure_summary_entry,
+    async_setup_summary_entry,
+    async_unload_summary_entry,
+    is_summary_entry,
+)
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS = [Platform.NUMBER, Platform.SENSOR]
+PLATFORMS = [Platform.EVENT, Platform.NUMBER, Platform.SENSOR]
 
 # Key under hass.data[DOMAIN] holding the single shared EntityComponent that
-# owns the plant.<name> entities. The leading underscore keeps it out of the
-# per-entry bookkeeping in async_unload_entry (which skips "_"-prefixed keys).
+# owns the plant.<name> entities
 DATA_COMPONENT = "_component"
 
 # Schema for native HA plant YAML configuration import
@@ -147,6 +186,7 @@ CONFIG_SCHEMA = vol.Schema(
     extra=vol.ALLOW_EXTRA,
 )
 
+# Any sensor is accepted: this is how a sensor reporting the wrong device class is used
 SERVICE_REPLACE_SENSOR_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_METER_ENTITY): cv.entity_id,
@@ -190,11 +230,8 @@ def _get_plant_component(hass: HomeAssistant) -> EntityComponent:
     The plant.<name> entities live on the ``plant`` domain, which this
     integration owns because it shadows Home Assistant's built-in plant
     component. Those entities must be added through one domain-level
-    EntityComponent so each gets a valid ``platform`` reference: HA Core
-    2026.7 warns for platform-less entities and removes the compatibility
-    guard in 2026.8. Previously a throwaway EntityComponent was created per
-    config entry, which left the entity without a stable platform on the
-    reload/teardown paths.
+    EntityComponent so each gets a valid, stable ``platform`` reference: Home
+    Assistant warns about platform-less entities.
 
     Created once and reused across all config entries. Recreated lazily if
     the domain data was torn down after the last plant was removed.
@@ -216,6 +253,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     # Create the shared domain-level EntityComponent up front, mirroring how
     # HA's built-in plant component registers its domain in async_setup.
     _get_plant_component(hass)
+    async_setup_services(hass)
 
     if config.get(DOMAIN):
         # Only import if we haven't already imported
@@ -237,17 +275,19 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: PlantConfigEntry) -> bool:
     """Set up Plant from a config entry."""
-    hass.data.setdefault(DOMAIN, {})
+    if is_summary_entry(entry):
+        return await async_setup_summary_entry(hass, entry)
     if FLOW_PLANT_INFO not in entry.data:
         return True
+    async_ensure_summary_entry(hass)
 
-    hass.data[DOMAIN].setdefault(entry.entry_id, {})
     _LOGGER.debug("Setting up config entry %s: %s", entry.entry_id, entry)
 
     plant = PlantDevice(hass, entry)
-    hass.data[DOMAIN][entry.entry_id][ATTR_PLANT] = plant
+    plant.care_settings = care_settings(entry.options)
+    entry.runtime_data = PlantData(plant=plant)
 
     # Register update listener for options flow
     entry.async_on_unload(entry.add_update_listener(update_plant_options))
@@ -257,9 +297,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Add the plant.<name> entity through the shared domain component's
     # config-entry platform (plant/plant.py). Binding the config entry to the
     # platform lets Home Assistant attach the device and register the entity
-    # natively (entity_platform links both to the config entry) - which replaces
-    # the old manual device-registry patch and avoids the HA 2026.8 warning
-    # about attaching a device to an entity without a config entry. The per-entry
+    # natively (entity_platform links both to the config entry); Home Assistant
+    # does not attach a device to an entity without a config entry. The per-entry
     # EntityPlatform lives inside the single shared component, so the entity
     # still always has a valid platform (issue #487), and async_unload_entry
     # resets it cleanly on unload/reload.
@@ -287,6 +326,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     entry.async_on_unload(async_at_started(hass, _restore_missing_image))
 
+    if entry.options.get(FLOW_CARE_TODO):
+        # Wait for startup so the to-do list is loaded before we read it.
+        plant.care_tasks_starting = True
+
+        async def _start_care_tasks(hass: HomeAssistant) -> None:
+            await _async_start_care_tasks(hass, entry, plant)
+
+        entry.async_on_unload(async_at_started(hass, _start_care_tasks))
+    else:
+        ir.async_delete_issue(hass, DOMAIN, _care_list_issue_id(entry))
+
     #
     # Service call to replace sensors
     async def replace_sensor(call: ServiceCall) -> None:
@@ -296,15 +346,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         # Find the meter entity across all plant config entries
         matched_meter = None
-        for entry_id in hass.data[DOMAIN]:
-            # Skip internal settings keys
-            if entry_id.startswith("_") or entry_id.endswith("_store"):
-                continue
-            if ATTR_SENSORS in hass.data[DOMAIN][entry_id]:
-                for sensor in hass.data[DOMAIN][entry_id][ATTR_SENSORS]:
-                    if sensor.entity_id == meter_entity:
-                        matched_meter = sensor
-                        break
+        for plant_data in loaded_plants(hass):
+            for sensor in plant_data.sensors:
+                if sensor.entity_id == meter_entity:
+                    matched_meter = sensor
+                    break
             if matched_meter:
                 break
         if matched_meter is None:
@@ -365,8 +411,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if event.data["action"] != "update" or "old_entity_id" not in event.data:
             return
         reg_entry = er.async_get(hass).async_get(event.data["entity_id"])
-        if reg_entry is not None and reg_entry.config_entry_id == entry.entry_id:
-            hass.config_entries.async_schedule_reload(entry.entry_id)
+        if reg_entry is None or reg_entry.config_entry_id != entry.entry_id:
+            return
+        if reg_entry.domain == DOMAIN and plant.care_tasks is not None:
+            # Move the care items first, or the reloaded plant will not know them
+            entry.async_create_task(
+                hass,
+                _async_move_care_items_then_reload(
+                    hass, entry, plant.care_tasks, event.data["entity_id"]
+                ),
+                f"plant move care items {entry.entry_id}",
+            )
+            return
+        hass.config_entries.async_schedule_reload(entry.entry_id)
 
     entry.async_on_unload(
         hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, _reload_on_rename)
@@ -394,12 +451,110 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def _async_move_care_items_then_reload(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    care_tasks: CareTasks,
+    new_plant_entity_id: str,
+) -> None:
+    """Point the care items at the plant's new entity_id, then reload it."""
+    try:
+        await care_tasks.async_move_items(new_plant_entity_id)
+    except HomeAssistantError as err:
+        _LOGGER.warning(
+            "Could not move care items to %s in %s: %s",
+            new_plant_entity_id,
+            care_tasks.todo_entity_id,
+            err,
+        )
+    hass.config_entries.async_schedule_reload(entry.entry_id)
+
+
+async def _async_start_care_tasks(
+    hass: HomeAssistant, entry: ConfigEntry, plant: PlantDevice
+) -> None:
+    """Keep this plant's care items in the to-do list chosen in its options."""
+    settings = plant.care_settings
+    care_tasks = CareTasks(
+        hass,
+        plant_entity_id=plant.entity_id,
+        plant_name=lambda: display_name(hass, plant),
+        todo_entity_id=settings.todo,
+        intervals=settings.intervals,
+        modes=plant.care_modes,
+        care_events=plant.care_events,
+        moisture_status=lambda: plant.live_moisture_status,
+        conductivity_status=lambda: plant.live_conductivity_status,
+        predicted_watering=plant.predicted_watering_day,
+    )
+    entry.async_on_unload(care_tasks.async_stop)
+
+    @callback
+    def _list_changed(event: Event[EventStateChangedData]) -> None:
+        _update_care_list_issue(hass, entry, settings.todo)
+
+    entry.async_on_unload(
+        async_track_state_change_event(hass, [settings.todo], _list_changed)
+    )
+    _update_care_list_issue(hass, entry, settings.todo)
+    await care_tasks.async_start()
+    # Care seen while starting goes to the care tasks now that they have read the list
+    await plant.async_care_tasks_started(care_tasks)
+    plant.async_write_ha_state()
+    if plant.next_watering is not None:
+        # The forecast at startup may have run before the list was ready
+        await plant.next_watering.async_care_tasks_started()
+
+
+def _care_list_issue_id(entry: ConfigEntry) -> str:
+    return f"care_todo_list_{entry.entry_id}"
+
+
+@callback
+def _update_care_list_issue(
+    hass: HomeAssistant, entry: ConfigEntry, todo_entity_id: str
+) -> None:
+    """Raise a repair while the plant's to-do list is gone or cannot hold care items.
+
+    A list that is only unavailable is an outage, not something to repair.
+    """
+    state = hass.states.get(todo_entity_id)
+    if state is None:
+        translation_key = ISSUE_CARE_TODO_LIST_MISSING
+        missing = []
+    else:
+        translation_key = ISSUE_CARE_TODO_LIST_UNSUPPORTED
+        missing = missing_todo_features(state)
+        if not missing:
+            ir.async_delete_issue(hass, DOMAIN, _care_list_issue_id(entry))
+            return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        _care_list_issue_id(entry),
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=translation_key,
+        translation_placeholders={
+            "plant_name": entry.title,
+            "todo_list": todo_entity_id,
+            "missing": ", ".join(missing),
+        },
+    )
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: PlantConfigEntry) -> bool:
     """Unload a config entry."""
+    if is_summary_entry(entry):
+        return await async_unload_summary_entry(hass, entry)
     # Prevent auto-disable from firing during unload teardown
-    plant_data = hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
-    if ATTR_PLANT in plant_data:
-        plant_data[ATTR_PLANT].plant_complete = False
+    if has_plant_data(entry):
+        plant = entry.runtime_data.plant
+        plant.plant_complete = False
+        if plant.care_tasks is not None:
+            # A removal that follows must not miss an item still being added
+            plant.care_tasks.async_stop()
+            await plant.care_tasks.async_wait_idle()
 
     # Reset this entry's platform on the shared component so the plant.<name>
     # entity is removed cleanly (mirror of component.async_setup_entry in
@@ -416,27 +571,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
     if unload_ok:
-        hass.data[DOMAIN].pop(entry.entry_id, None)
         hass.data[DATA_UTILITY].pop(entry.entry_id, None)
-        _LOGGER.debug("Remaining domain data: %s", list(hass.data[DOMAIN].keys()))
-
-        # Check for empty plant entries (skip settings keys)
-        for entry_id in list(hass.data[DOMAIN].keys()):
-            # Skip internal settings keys
-            if entry_id.startswith("_") or entry_id.endswith("_store"):
-                continue
-            if (
-                isinstance(hass.data[DOMAIN][entry_id], dict)
-                and len(hass.data[DOMAIN][entry_id]) == 0
-            ):
-                _LOGGER.debug("Removing empty entry %s", entry_id)
-                del hass.data[DOMAIN][entry_id]
-
-        # Check if only settings keys remain (no actual plant entries)
         remaining_plant_entries = [
-            k
-            for k in hass.data[DOMAIN]
-            if not k.startswith("_") and not k.endswith("_store")
+            other
+            for other in hass.config_entries.async_entries(DOMAIN)
+            if other.entry_id != entry.entry_id and has_plant_data(other)
         ]
         if len(remaining_plant_entries) == 0:
             _LOGGER.debug("Removing domain %s (no more plants)", DOMAIN)
@@ -454,25 +593,25 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Handle removal of a config entry (permanent deletion).
-
-    This is called when a config entry is permanently removed, not just unloaded.
-    It ensures all entity and device registry entries are cleaned up properly.
-    """
+    """Clear the plant's repair issue and open care items when it is deleted."""
+    if is_summary_entry(entry):
+        return
     _LOGGER.debug("Removing config entry %s permanently", entry.entry_id)
-
-    # Remove all entity registry entries associated with this config entry
     ent_reg = er.async_get(hass)
-    entities_to_remove = er.async_entries_for_config_entry(ent_reg, entry.entry_id)
-    for entity_entry in entities_to_remove:
-        _LOGGER.debug("Removing entity registry entry: %s", entity_entry.entity_id)
-        ent_reg.async_remove(entity_entry.entity_id)
-
-    # Remove device registry entries
-    dev_reg = dr.async_get(hass)
-    for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
-        _LOGGER.debug("Removing device registry entry: %s", device.id)
-        dev_reg.async_remove_device(device.id)
+    ir.async_delete_issue(hass, DOMAIN, _care_list_issue_id(entry))
+    todo_entity_id = entry.options.get(FLOW_CARE_TODO)
+    plant_entity_id = ent_reg.async_get_entity_id(DOMAIN, DOMAIN, entry.entry_id)
+    if todo_entity_id and plant_entity_id:
+        # Nobody would tick the plant's reminders off; its history stays
+        try:
+            await async_remove_open_items(hass, todo_entity_id, plant_entity_id)
+        except HomeAssistantError as err:
+            _LOGGER.warning(
+                "Could not remove the care items of %s from %s: %s",
+                plant_entity_id,
+                todo_entity_id,
+                err,
+            )
 
 
 @websocket_api.websocket_command(
@@ -481,29 +620,25 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         vol.Required("entity_id"): str,
     }
 )
-@callback
-def ws_get_info(
+@websocket_api.async_response
+async def ws_get_info(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
 ) -> None:
-    """Handle the websocket command."""
+    """Send the plant's readings, thresholds and care; see docs/get_info.md."""
     if DOMAIN not in hass.data:
         connection.send_error(
             msg["id"], "domain_not_found", f"Domain {DOMAIN} not found"
         )
         return
 
-    for key in hass.data[DOMAIN]:
-        # Skip internal settings keys
-        if key.startswith("_") or key.endswith("_store"):
-            continue
-        if ATTR_PLANT not in hass.data[DOMAIN][key]:
-            continue
-        plant_entity = hass.data[DOMAIN][key][ATTR_PLANT]
+    for plant_data in loaded_plants(hass):
+        plant_entity = plant_data.plant
         if plant_entity.entity_id == msg["entity_id"]:
             try:
-                connection.send_result(
-                    msg["id"], {"result": plant_entity.websocket_info}
-                )
+                info = plant_entity.websocket_info
+                if "care" in info:
+                    info["care"].update(await plant_entity.async_care_progress())
+                connection.send_result(msg["id"], {"result": info})
             except Exception as e:
                 _LOGGER.warning(
                     "Error getting plant info for %s: %s",
@@ -517,6 +652,25 @@ def ws_get_info(
         msg["id"], "entity_not_found", f"Entity {msg['entity_id']} not found"
     )
     return
+
+
+def _lowest(low_floor: float | None, value: float) -> float:
+    return value if low_floor is None else min(low_floor, value)
+
+
+def _rose_out_of_low(
+    low_floor: float | None, value: float, minimum_rise: float
+) -> bool:
+    """True once a reading is `minimum_rise` above the lowest one seen while low."""
+    return low_floor is not None and value - low_floor >= minimum_rise
+
+
+def _conductivity_unit(unit: str | None) -> str:
+    """HA's spelling of a conductivity unit; no unit reads as µS/cm."""
+    if unit is None:
+        return UnitOfConductivity.MICROSIEMENS_PER_CM
+    # The micro sign (U+00B5) and the Greek mu in HA's constant (U+03BC) are one unit
+    return unit.replace("\u00b5", "\u03bc")
 
 
 class PlantDevice(RestoreEntity):
@@ -567,7 +721,6 @@ class PlantDevice(RestoreEntity):
             False  # True while showing restored startup values
         )
         self.plant_complete = False
-        self._device_id = None
         self._problems = []
         # Problem sensor_types already written to the logbook, used to
         # de-duplicate onset/recovery entries. Restored in async_added_to_hass
@@ -615,6 +768,14 @@ class PlantDevice(RestoreEntity):
         self.conductivity_status = None
         self.illuminance_status = None
         self.moisture_status = None
+        self.care_tasks: CareTasks | None = None
+        # True from setup until the care tasks are up (or failed to start)
+        self.care_tasks_starting = False
+        # Care detected while the care tasks were starting, handed over to them
+        self._care_seen_while_starting: set[str] = set()
+        self.care_events: dict[str, PlantCareEvent] | None = None
+        self.next_watering: Entity | None = None
+        self.care_settings: CareSettings = care_settings({})
         self.temperature_status = None
         self.humidity_status = None
         self.co2_status = None
@@ -625,6 +786,23 @@ class PlantDevice(RestoreEntity):
         # Moisture grace period tracking
         self._moisture_grace_end_time: datetime | None = None
         self._last_moisture_value: float | None = None
+        self._last_conductivity_value: float | None = None
+        self._moisture_rise = RiseDetector(MOISTURE_INCREASE_THRESHOLD)
+        # The lowest reading since the status went low; None once care was seen
+        self._moisture_low_floor: float | None = None
+        self._conductivity_low_floor: float | None = None
+        # Care seen while the status stayed low: that low spell is taken care of
+        self._moisture_cared_for_while_low = False
+        self._conductivity_cared_for_while_low = False
+        # The minimum the floor was collected under; a new minimum restarts it
+        self._moisture_floor_minimum: float | None = None
+        self._conductivity_floor_minimum: float | None = None
+        # The source each last value came from; None until the first reading
+        self._moisture_source: str | None = None
+        self._conductivity_source: str | None = None
+        self._conductivity_unit_warned: str | None = None
+        # When the last conductivity sample taken in too dry soil arrived
+        self._dry_conductivity_sample: datetime | None = None
 
     def _is_ppfd_source(self) -> bool:
         """Check if illuminance source provides PPFD instead of lux.
@@ -650,11 +828,6 @@ class PlantDevice(RestoreEntity):
     def device_class(self) -> str:
         """Return the device class for the plant entity."""
         return DOMAIN
-
-    @property
-    def device_id(self) -> str:
-        """The device ID used for all the entities"""
-        return self._device_id
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -712,6 +885,32 @@ class PlantDevice(RestoreEntity):
         return self._config.options.get(FLOW_CONDUCTIVITY_TRIGGER, True)
 
     @property
+    def live_moisture_status(self) -> str | None:
+        """The moisture status, or None while it is still the one restored at startup."""
+        if self._restored_state_active:
+            return None
+        return self.moisture_status
+
+    @property
+    def live_conductivity_status(self) -> str | None:
+        """The conductivity status, or None while it is still the one restored at startup."""
+        if self._restored_state_active:
+            return None
+        return self.conductivity_status
+
+    @property
+    def care_modes(self) -> dict[str, str]:
+        """How each care type is tracked, from the options and the plant's sensors."""
+        plant_info = self._config.data[FLOW_PLANT_INFO]
+        return care_modes(
+            care_settings(self._config.options),
+            moisture_sensor=bool(plant_info.get(FLOW_SENSOR_MOISTURE)),
+            conductivity_sensor=bool(plant_info.get(FLOW_SENSOR_CONDUCTIVITY)),
+            moisture_trigger=self.moisture_trigger,
+            conductivity_trigger=self.conductivity_trigger,
+        )
+
+    @property
     def moisture_grace_period(self) -> int:
         """Grace period in seconds after watering before reporting high moisture"""
         return self._config.options.get(
@@ -737,6 +936,9 @@ class PlantDevice(RestoreEntity):
             f"{ATTR_VPD}_status": self.vpd_status,
             f"{ATTR_SPECIES}_original": self.species,
             ATTR_PROBLEMS: self._problems,
+            ATTR_CARE_TODO_LIST: (
+                self.care_tasks.todo_entity_id if self.care_tasks is not None else None
+            ),
         }
         for field, value in self.care.items():
             attributes[f"{ATTR_CARE_PREFIX}{field}"] = value
@@ -804,7 +1006,7 @@ class PlantDevice(RestoreEntity):
     @property
     def websocket_info(self) -> dict:
         """Websocket response"""
-        if not self.plant_complete:
+        if not self.plant_complete or self.care_events is None:
             # We are not fully set up, so we just return an empty dict for now
             return {}
 
@@ -881,7 +1083,33 @@ class PlantDevice(RestoreEntity):
             if info is not None:
                 response[ATTR_VPD] = info
 
+        response["care"] = self._care_info()
+
         return response
+
+    def _care_info(self) -> dict:
+        """The care data the plant-care card reads."""
+        events = {}
+        for care, event in self.care_events.items():
+            events[care] = event.entity_id
+        # The card reads items from todo_list, so it is only set once the list answers
+        todo_list = None
+        if self.care_tasks is not None and self.care_tasks.working:
+            todo_list = self.care_tasks.todo_entity_id
+        next_watering = None
+        if self._config.data[FLOW_PLANT_INFO].get(FLOW_SENSOR_MOISTURE):
+            next_watering = er.async_get(self.hass).async_get_entity_id(
+                "sensor", DOMAIN, f"{self._config.entry_id}-next-watering"
+            )
+        return {
+            "todo_list": todo_list,
+            "todo_list_configured": self.care_settings.todo,
+            "modes": self.care_modes,
+            "intervals": self.care_settings.intervals,
+            "events": events,
+            "next_watering": next_watering,
+            "marker_separator": MARKER_SEPARATOR,
+        }
 
     @property
     def threshold_entities(self) -> list[Entity]:
@@ -1259,7 +1487,7 @@ class PlantDevice(RestoreEntity):
                 threshold_value = p["min"] if p["status"] == STATE_LOW else p["max"]
                 log_entry(
                     self.hass,
-                    self.name,
+                    display_name(self.hass, self),
                     f"{p['sensor_type'].replace('_', ' ')} {p['status'].lower()}"
                     f" — current: {p['current']}, {threshold_label}: {threshold_value}",
                     domain=DOMAIN,
@@ -1271,7 +1499,7 @@ class PlantDevice(RestoreEntity):
         for sensor_type in resolved:
             log_entry(
                 self.hass,
-                self.name,
+                display_name(self.hass, self),
                 f"{sensor_type.replace('_', ' ')} back in range",
                 domain=DOMAIN,
                 entity_id=self.entity_id,
@@ -1306,6 +1534,157 @@ class PlantDevice(RestoreEntity):
 
         return False
 
+    # update() runs in a worker thread; add_job hands the work to the event loop
+
+    def _watered(self) -> None:
+        """Report a watering; with care tasks it ticks off the watering item."""
+        if self.next_watering is not None:
+            self.hass.add_job(self.next_watering.async_watered)
+        self.hass.add_job(self._care_detected, CARE_WATER)
+
+    @callback
+    def _care_detected(self, care: str) -> None:
+        """Hand a detected care to the care tasks, or report it on the event entity.
+
+        While the care tasks are starting it waits for them, so that one
+        watering is reported exactly once, by them.
+        """
+        if self.care_tasks is not None:
+            if care == CARE_WATER:
+                self.hass.async_create_task(self.care_tasks.async_watered())
+            else:
+                self.hass.async_create_task(self.care_tasks.async_fertilized())
+        elif self.care_tasks_starting:
+            self._care_seen_while_starting.add(care)
+        elif self.care_events is not None:
+            self.care_events[care].report()
+
+    def predicted_watering_day(self) -> date | None:
+        """The day the soil is confidently predicted to dry, if there is a forecast."""
+        if self.next_watering is None:
+            return None
+        return self.next_watering.confident_dry_day
+
+    async def async_care_progress(self) -> dict[str, dict]:
+        """Per care type, the day it was last done and the open items, if known.
+
+        Open items are None while there is no working list to read them from.
+        """
+        if self.care_tasks is not None and self.care_tasks.working:
+            try:
+                return await self.care_tasks.async_progress()
+            except HomeAssistantError as err:
+                _LOGGER.debug(
+                    "Could not read %s for %s: %s",
+                    self.care_tasks.todo_entity_id,
+                    self.entity_id,
+                    err,
+                )
+        last_done = {}
+        open_items = {}
+        for care, event in self.care_events.items():
+            reported = last_reported(self.hass, event.entity_id)
+            last_done[care] = reported[1].isoformat() if reported is not None else None
+            open_items[care] = None
+        return {"last_done": last_done, "open_items": open_items}
+
+    async def async_mark_cared(self, care: str, done: date) -> None:
+        """Record care given on `done`, as the plant.mark_cared action asks."""
+        if self.care_tasks is not None:
+            await self.care_tasks.async_mark_cared(care, done)
+            return
+        if self.care_tasks_starting:
+            # The open item could not be ticked off yet
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="care_tasks_starting",
+                translation_placeholders={"entity_id": self.entity_id},
+            )
+        self.care_events[care].report(done)
+
+    async def async_care_tasks_started(self, care_tasks: CareTasks) -> None:
+        """Take the care tasks and hand over the care seen meanwhile."""
+        self.care_tasks = care_tasks
+        self.care_tasks_starting = False
+        seen = self._care_seen_while_starting
+        self._care_seen_while_starting = set()
+        for care in sorted(seen):
+            if care == CARE_WATER:
+                await care_tasks.async_watered()
+            else:
+                await care_tasks.async_fertilized()
+
+    def _soil_became_dry(self) -> None:
+        """With care tasks, add a watering item."""
+        if self.care_tasks is not None:
+            self.hass.add_job(self.care_tasks.async_moisture_low)
+
+    def _conductivity_became_low(self) -> None:
+        """With care tasks, add a fertilize item."""
+        if self.care_tasks is not None:
+            self.hass.add_job(self.care_tasks.async_conductivity_low)
+
+    def _fertilized(self) -> None:
+        """Report a fertilizing; with care tasks it ticks off the fertilize item."""
+        self.hass.add_job(self._care_detected, CARE_FERTILIZE)
+
+    def _threshold_value(self, entity: Entity | None) -> float | None:
+        """The threshold's number, or None while it is not numeric (warned elsewhere)."""
+        try:
+            return float(self._entity_state(entity))
+        except (ValueError, TypeError):
+            return None
+
+    def _start_moisture_grace_period(self, previous: float, value: float) -> None:
+        """Hold back "moisture high" for a while after a watering, if configured."""
+        if self.moisture_grace_period <= 0:
+            return
+        self._moisture_grace_end_time = dt_util.now() + timedelta(
+            seconds=self.moisture_grace_period
+        )
+        _LOGGER.debug(
+            "Watering detected for %s: moisture rose from %.1f%% to %.1f%%. "
+            "Grace period active until %s",
+            self.entity_id,
+            previous,
+            value,
+            self._moisture_grace_end_time,
+        )
+
+    def _soil_moist_enough_to_judge_conductivity(self, moisture: float | None) -> bool:
+        """Conductivity falls with the moisture, so drying soil keeps its last status.
+
+        Without a moisture reading every reading is judged.
+        """
+        if moisture is None:
+            return True
+        try:
+            min_moisture = float(self._entity_state(self.min_moisture))
+        except (ValueError, TypeError):
+            # The moisture check has already warned about the threshold
+            return True
+        return moisture >= min_moisture + CONDUCTIVITY_JUDGE_MOISTURE_MARGIN
+
+    def _conductivity_in_microsiemens(
+        self, value: float, unit: str | None
+    ) -> float | None:
+        """The reading in µS/cm, the unit of the limits; None for a unit that is not a conductivity."""
+        conductivity_unit = _conductivity_unit(unit)
+        if conductivity_unit in ConductivityConverter.VALID_UNITS:
+            return ConductivityConverter.convert(
+                value, conductivity_unit, UnitOfConductivity.MICROSIEMENS_PER_CM
+            )
+        if unit != self._conductivity_unit_warned:
+            _LOGGER.error(
+                "%s reads conductivity from %s in %r, which is not a conductivity "
+                "unit; conductivity is not judged until the sensor is replaced",
+                self.sensor_conductivity.entity_id,
+                self.sensor_conductivity.external_sensor,
+                unit,
+            )
+            self._conductivity_unit_warned = unit
+        return None
+
     def update(self) -> None:
         """Run on every update of the entities"""
 
@@ -1313,10 +1692,12 @@ class PlantDevice(RestoreEntity):
         # restored in async_added_to_hass instead of recomputing them to UNKNOWN/None.
         # Must sit ABOVE the per-sensor logic below -- that loop overwrites each
         # *_status to None as it runs, so a guard at the bottom would be too late.
+        restore_ended = False
         if self._restored_state_active:
             if not self._has_live_source_data():
                 return
             self._restored_state_active = False  # first live reading -> resume normal
+            restore_ended = True
 
         new_state = STATE_OK
         known_state = False
@@ -1326,35 +1707,38 @@ class PlantDevice(RestoreEntity):
         # TODO: document "how to add a new sensor type" in DEVELOPMENT.md and reference it here.
         _problem_sensors: dict[str, tuple] = {}
 
+        moisture_val = None
         if self.sensor_moisture is not None:
-            moisture = getattr(
-                self.hass.states.get(self.sensor_moisture.entity_id), "state", None
-            )
+            moisture_state = self.hass.states.get(self.sensor_moisture.entity_id)
+            moisture = getattr(moisture_state, "state", None)
             moisture_val = self._safe_float(moisture, self.sensor_moisture.entity_id)
             if moisture_val is not None:
                 known_state = True
+                # A replaced sensor's first reading is a new baseline, not care
+                moisture_source = moisture_state.attributes.get(ATTR_EXTERNAL_SENSOR)
+                moisture_source_changed = self._moisture_source not in (
+                    None,
+                    moisture_source,
+                )
+                self._moisture_source = moisture_source
+                if moisture_source_changed:
+                    self._last_moisture_value = None
+                    self._moisture_rise.clear()
+                    self._moisture_low_floor = None
+                    self._moisture_cared_for_while_low = False
 
-                # Detect watering event (rapid moisture increase)
-                if self._last_moisture_value is not None:
-                    moisture_increase = moisture_val - self._last_moisture_value
-                    if moisture_increase >= MOISTURE_INCREASE_THRESHOLD:
-                        grace_period_seconds = self.moisture_grace_period
-                        if grace_period_seconds > 0:
-                            self._moisture_grace_end_time = dt_util.now() + timedelta(
-                                seconds=grace_period_seconds
-                            )
-                            _LOGGER.debug(
-                                "Watering detected for %s: moisture increased by %.1f%% "
-                                "(from %.1f%% to %.1f%%). Grace period active until %s",
-                                self.entity_id,
-                                moisture_increase,
-                                self._last_moisture_value,
-                                moisture_val,
-                                self._moisture_grace_end_time,
-                            )
+                read_at = dt_util.utcnow()
+                moisture_rose_from = self._moisture_rise.rise_from(
+                    read_at, moisture_val
+                )
+                moisture_jumped = moisture_rose_from is not None
+                if moisture_jumped:
+                    self._start_moisture_grace_period(moisture_rose_from, moisture_val)
 
+                previous_moisture_value = self._last_moisture_value
                 self._last_moisture_value = moisture_val
 
+                previous_moisture_status = self.moisture_status
                 self.moisture_status = self._check_threshold(
                     moisture_val,
                     self.min_moisture,
@@ -1362,6 +1746,49 @@ class PlantDevice(RestoreEntity):
                     self.moisture_status,
                     min_band=MOISTURE_HYSTERESIS_MIN_BAND,
                 )
+                # A changed minimum re-judges old readings: a soak in progress
+                # counts from here on
+                minimum = self._threshold_value(self.min_moisture)
+                if minimum != self._moisture_floor_minimum:
+                    self._moisture_floor_minimum = minimum
+                    if self._moisture_low_floor is not None:
+                        self._moisture_low_floor = moisture_val
+                if self.moisture_status != STATE_LOW:
+                    self._moisture_cared_for_while_low = False
+                if (
+                    self.moisture_status == STATE_LOW
+                    and not self._moisture_cared_for_while_low
+                ):
+                    self._moisture_low_floor = _lowest(
+                        self._moisture_low_floor, moisture_val
+                    )
+                no_longer_dry = self.moisture_status in (STATE_OK, STATE_HIGH)
+                # Watered: a rise within the detection window, a soak that lifted
+                # the soil clear of dry, or the first reading after a restart when
+                # the restored status was dry
+                soaked = no_longer_dry and _rose_out_of_low(
+                    self._moisture_low_floor,
+                    moisture_val,
+                    MOISTURE_INCREASE_THRESHOLD * SOAK_RISE_FRACTION,
+                )
+                restored_dry_but_not_now = (
+                    no_longer_dry
+                    and previous_moisture_status == STATE_LOW
+                    and previous_moisture_value is None
+                    and not moisture_source_changed
+                )
+                if moisture_jumped or soaked or restored_dry_but_not_now:
+                    self._moisture_rise.cared(read_at, moisture_val)
+                    self._moisture_low_floor = None
+                    self._moisture_cared_for_while_low = (
+                        self.moisture_status == STATE_LOW
+                    )
+                    self._watered()
+                # The restored status may already be Low: the first live reading counts
+                if self.moisture_status == STATE_LOW and (
+                    previous_moisture_status != STATE_LOW or restore_ended
+                ):
+                    self._soil_became_dry()
 
                 # Apply grace period logic: only suppress "high" problems during grace period
                 # Allow "low" problems (needs water) to trigger immediately
@@ -1410,28 +1837,109 @@ class PlantDevice(RestoreEntity):
                 # Reset status and tracking when sensor is unavailable or non-numeric
                 self.moisture_status = None
                 self._last_moisture_value = None
+                self._moisture_rise.clear()
+                self._moisture_low_floor = None
+                self._moisture_cared_for_while_low = False
                 self._moisture_grace_end_time = None
         else:
             # Reset status and tracking when sensor is removed
             self.moisture_status = None
             self._last_moisture_value = None
+            self._moisture_rise.clear()
+            self._moisture_low_floor = None
+            self._moisture_cared_for_while_low = False
             self._moisture_grace_end_time = None
 
         if self.sensor_conductivity is not None:
-            conductivity = getattr(
-                self.hass.states.get(self.sensor_conductivity.entity_id), "state", None
+            conductivity_state = self.hass.states.get(
+                self.sensor_conductivity.entity_id
             )
+            conductivity = getattr(conductivity_state, "state", None)
             conductivity_val = self._safe_float(
                 conductivity, self.sensor_conductivity.entity_id
             )
+            # Readings, limits and baselines are all compared in µS/cm
+            if conductivity_val is not None:
+                conductivity_val = self._conductivity_in_microsiemens(
+                    conductivity_val,
+                    conductivity_state.attributes.get(ATTR_UNIT_OF_MEASUREMENT),
+                )
             if conductivity_val is not None:
                 known_state = True
-                self.conductivity_status = self._check_threshold(
-                    conductivity_val,
-                    self.min_conductivity,
-                    self.max_conductivity,
-                    self.conductivity_status,
+                conductivity_source = conductivity_state.attributes.get(
+                    ATTR_EXTERNAL_SENSOR
                 )
+                conductivity_source_changed = self._conductivity_source not in (
+                    None,
+                    conductivity_source,
+                )
+                self._conductivity_source = conductivity_source
+                if conductivity_source_changed:
+                    self._last_conductivity_value = None
+                    self._conductivity_low_floor = None
+                    self._conductivity_cared_for_while_low = False
+                # Between consecutive readings only: unless temperature-compensated,
+                # conductivity can climb this much over a warm morning
+                conductivity_jumped = (
+                    self._last_conductivity_value is not None
+                    and conductivity_val - self._last_conductivity_value
+                    >= CONDUCTIVITY_INCREASE_THRESHOLD
+                )
+                previous_conductivity_value = self._last_conductivity_value
+                self._last_conductivity_value = conductivity_val
+                previous_conductivity_status = self.conductivity_status
+                # A sample taken in dry soil stays unjudged when only the moisture
+                # rises; the meter is rewritten on every update, so its last change
+                # marks the sample
+                sample_time = conductivity_state.last_updated
+                if not self._soil_moist_enough_to_judge_conductivity(moisture_val):
+                    self._dry_conductivity_sample = sample_time
+                elif sample_time != self._dry_conductivity_sample:
+                    self.conductivity_status = self._check_threshold(
+                        conductivity_val,
+                        self.min_conductivity,
+                        self.max_conductivity,
+                        self.conductivity_status,
+                    )
+                if self.conductivity_status == STATE_LOW and (
+                    previous_conductivity_status != STATE_LOW or restore_ended
+                ):
+                    self._conductivity_became_low()
+                minimum = self._threshold_value(self.min_conductivity)
+                if minimum != self._conductivity_floor_minimum:
+                    self._conductivity_floor_minimum = minimum
+                    if self._conductivity_low_floor is not None:
+                        self._conductivity_low_floor = conductivity_val
+                if self.conductivity_status != STATE_LOW:
+                    self._conductivity_cared_for_while_low = False
+                if (
+                    self.conductivity_status == STATE_LOW
+                    and not self._conductivity_cared_for_while_low
+                ):
+                    self._conductivity_low_floor = _lowest(
+                        self._conductivity_low_floor, conductivity_val
+                    )
+                no_longer_low = self.conductivity_status in (STATE_OK, STATE_HIGH)
+                # Fertilized: a quick rise, a slow rise that lifted the reading
+                # clear of low, or the first reading after a restart when the
+                # restored status was low
+                rose_clear_of_low = no_longer_low and _rose_out_of_low(
+                    self._conductivity_low_floor,
+                    conductivity_val,
+                    CONDUCTIVITY_INCREASE_THRESHOLD * SOAK_RISE_FRACTION,
+                )
+                restored_low_but_not_now = (
+                    no_longer_low
+                    and previous_conductivity_status == STATE_LOW
+                    and previous_conductivity_value is None
+                    and not conductivity_source_changed
+                )
+                if conductivity_jumped or rose_clear_of_low or restored_low_but_not_now:
+                    self._conductivity_low_floor = None
+                    self._conductivity_cared_for_while_low = (
+                        self.conductivity_status == STATE_LOW
+                    )
+                    self._fertilized()
                 if (
                     self.conductivity_status in (STATE_LOW, STATE_HIGH)
                     and self.conductivity_trigger
@@ -1444,11 +1952,18 @@ class PlantDevice(RestoreEntity):
                         self.max_conductivity,
                     )
             else:
-                # Reset status when sensor is unavailable or non-numeric
+                # Reset status and tracking when the sensor is unavailable,
+                # non-numeric or not in a conductivity unit
                 self.conductivity_status = None
+                self._last_conductivity_value = None
+                self._conductivity_low_floor = None
+                self._conductivity_cared_for_while_low = False
         else:
-            # Reset status when sensor is removed
+            # Reset status and tracking when sensor is removed
             self.conductivity_status = None
+            self._last_conductivity_value = None
+            self._conductivity_low_floor = None
+            self._conductivity_cared_for_while_low = False
 
         if self.sensor_temperature is not None:
             temperature = getattr(
@@ -1698,10 +2213,10 @@ class PlantDevice(RestoreEntity):
         if known_state:
             self._log_problem_changes(_problem_sensors)
         # Note: do NOT call self.update_registry() here. update() runs in
-        # an executor thread (HA's polling), and device_registry.async_get_or_create
-        # raises in HA 2026.5+ when called off the event loop. Device-registry
-        # updates are handled by the async paths (async_added_to_hass,
-        # update_plant_options, refresh_plant_from_openplantbook), which fire
+        # an executor thread (HA's polling), and device registry writes
+        # raise in HA 2026.5+ when called off the event loop. Device-registry
+        # updates are handled by the async paths (update_plant_options,
+        # refresh_plant_from_openplantbook), which fire
         # whenever model/manufacturer can actually change.
 
     @property
@@ -1710,24 +2225,20 @@ class PlantDevice(RestoreEntity):
         return None
 
     def update_registry(self) -> None:
-        """Update registry with correct data"""
-        # Is there a better way to add an entity to the device registry?
-
-        device_registry = dr.async_get(self.hass)
-        device = device_registry.async_get_or_create(
-            config_entry_id=self._config.entry_id,
-            identifiers={(DOMAIN, self.unique_id)},
+        """Push the plant's current name and species to its device."""
+        if self.device_entry is None:
+            # Not added yet: the platform registers the device from device_info
+            return
+        dr.async_get(self.hass).async_update_device(
+            self.device_entry.id,
             name=self.name,
             model=self.display_species,
             manufacturer=self.data_source,
         )
-        if self._device_id is None:
-            self._device_id = device.id
 
     async def async_added_to_hass(self) -> None:
         """Restore plant state and status attributes on startup."""
         await super().async_added_to_hass()
-        self.update_registry()
 
         if last_state := await self.async_get_last_state():
             if last_state.state not in (STATE_UNKNOWN, STATE_UNAVAILABLE):

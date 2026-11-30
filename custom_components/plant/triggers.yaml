@@ -1,4 +1,4 @@
-# Trigger descriptions for the plant integration (HA 2026.7+).
+# Trigger descriptions for the plant integration.
 # Generated from automation_meta.py — keep in sync.
 
 problem_detected:
@@ -503,3 +503,22 @@ co2_sensor_became_fresh:
       selector:
         duration:
 
+watered:
+  target:
+    entity:
+      domain: plant
+
+fertilized:
+  target:
+    entity:
+      domain: plant
+
+repotted:
+  target:
+    entity:
+      domain: plant
+
+pruned:
+  target:
+    entity:
+      domain: plant
