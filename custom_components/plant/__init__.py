@@ -1620,6 +1620,7 @@ class PlantDevice(RestoreEntity):
                 if moisture_source_changed:
                     self._last_moisture_value = None
                     self._moisture_low_floor = None
+                    self._moisture_cared_for_while_low = False
 
                 # Detect watering event (rapid moisture increase)
                 moisture_jumped = (
@@ -1768,6 +1769,7 @@ class PlantDevice(RestoreEntity):
                 if conductivity_source_changed:
                     self._last_conductivity_value = None
                     self._conductivity_low_floor = None
+                    self._conductivity_cared_for_while_low = False
                 conductivity_jumped = (
                     self._last_conductivity_value is not None
                     and conductivity_val - self._last_conductivity_value

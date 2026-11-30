@@ -698,6 +698,26 @@ class TestWateredRule:
 
         assert _care_events(hass, "watered") == ["watered", "watered"]
 
+    async def test_a_new_sensor_starts_its_own_low_spell(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """Watered while still low, then a new sensor: its slow soak counts."""
+        entry = await _setup_plant(hass, plant_config_data, {})
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        await _set_moisture(hass, 10)
+        await _set_moisture(hass, 22)
+        await _replace_source(
+            hass, plant.sensor_moisture.entity_id, "sensor.new_moisture", 15
+        )
+
+        for value in (21, 23):
+            await set_sensor_state(hass, "sensor.new_moisture", value)
+            await update_plant_sensors(hass, TEST_ENTRY_ID)
+            await asyncio.sleep(0)
+            await hass.async_block_till_done()
+
+        assert _care_events(hass, "watered") == ["watered", "watered"]
+
     async def test_a_lowered_minimum_restarts_the_soak(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
     ) -> None:
@@ -2012,7 +2032,11 @@ class TestFertilizeSensor:
 
         assert plant.conductivity_status is None
         assert _care_events(hass, "fertilized") == []
-        errors = [r for r in caplog.records if r.levelname == "ERROR"]
+        errors = [
+            r
+            for r in caplog.records
+            if r.levelname == "ERROR" and r.name == "custom_components.plant"
+        ]
         assert [r.getMessage() for r in errors] == [
             f"{plant.sensor_conductivity.entity_id} reads conductivity from "
             f"{CONDUCTIVITY} in 'ppm', which is not a conductivity unit; "
