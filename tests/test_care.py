@@ -2022,12 +2022,72 @@ class TestListOutage:
         todo_list._attr_available = True
         todo_list.async_write_ha_state()
         await hass.async_block_till_done()
-        await _set_moisture(hass, 45)
-        await _set_moisture(hass, 10)
 
+        # Still dry: the item missed during the outage is added on recovery
         assert [i.summary for i in _own(todo_list)] == [f"Water {TEST_PLANT_NAME}"]
         assert len(_care_warnings(caplog)) == 1
         assert "works again" in caplog.text
+
+    async def test_watering_during_an_outage_ticks_the_item_off_on_recovery(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        todo_list = await _setup_todo_list(hass)
+        await _setup_plant(hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID})
+        await _set_moisture(hass, 10)
+        item = _own(todo_list)[0]
+
+        todo_list._attr_available = False
+        todo_list.async_write_ha_state()
+        await hass.async_block_till_done()
+        await _set_moisture(hass, 45)
+        todo_list._attr_available = True
+        todo_list.async_write_ha_state()
+        await hass.async_block_till_done()
+
+        assert _current(todo_list, item).status == TodoItemStatus.COMPLETED
+
+    async def test_a_change_during_a_failed_read_is_read_again(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """The list answers again while a read is failing: that change is not lost."""
+        todo_list = await _setup_todo_list(hass)
+        await _setup_plant(
+            hass,
+            plant_config_data,
+            {
+                FLOW_CARE_TODO: TODO_ENTITY_ID,
+                FLOW_CONDUCTIVITY_TRIGGER: False,
+                FLOW_FERTILIZE_INTERVAL: 30,
+            },
+        )
+        item = _open(todo_list, CARE_FERTILIZE)[0]
+        real_own_items = CareTasks._async_own_items
+        reads = []
+
+        async def fail_once_while_the_list_changes(care_tasks: CareTasks) -> list:
+            reads.append(care_tasks)
+            if len(reads) == 1:
+                await asyncio.sleep(0)
+                todo_list.add_existing(
+                    summary="Note", status=TodoItemStatus.NEEDS_ACTION
+                )
+                raise HomeAssistantError("Nextcloud is down")
+            return await real_own_items(care_tasks)
+
+        with patch.object(
+            CareTasks, "_async_own_items", fail_once_while_the_list_changes
+        ):
+            await hass.services.async_call(
+                "todo",
+                "update_item",
+                {"entity_id": TODO_ENTITY_ID, "item": item.uid, "status": "completed"},
+                blocking=True,
+            )
+            await hass.async_block_till_done()
+
+        assert [i.due for i in _open(todo_list, CARE_FERTILIZE)] == [
+            dt_util.now().date() + timedelta(days=30)
+        ]
 
     async def test_reloaded_list_integration_keeps_care_tasks(
         self,
@@ -2095,14 +2155,20 @@ class TestLateList:
 class TestListValidation:
     """The chosen list must be there and able to hold care items."""
 
-    async def test_options_step_rejects_a_list_without_due_dates(
-        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    @pytest.mark.parametrize(
+        "lacking",
+        [
+            TodoListEntityFeature.SET_DUE_DATE_ON_ITEM,
+            TodoListEntityFeature.DELETE_TODO_ITEM,
+        ],
+    )
+    async def test_options_step_rejects_a_list_lacking_a_feature(
+        self,
+        hass: HomeAssistant,
+        plant_config_data: dict[str, Any],
+        lacking: TodoListEntityFeature,
     ) -> None:
-        await _setup_todo_list(
-            hass,
-            supported_features=ALL_FEATURES
-            & ~TodoListEntityFeature.SET_DUE_DATE_ON_ITEM,
-        )
+        await _setup_todo_list(hass, supported_features=ALL_FEATURES & ~lacking)
         entry = await _setup_plant(hass, plant_config_data, {})
 
         result = await hass.config_entries.options.async_init(entry.entry_id)
@@ -2114,7 +2180,7 @@ class TestListValidation:
         )
 
         assert result["errors"] == {FLOW_CARE_TODO: "todo_list_unsupported"}
-        assert result["description_placeholders"]["missing"] == "set_due_date_on_item"
+        assert result["description_placeholders"]["missing"] == lacking.name.lower()
         assert FLOW_CARE_TODO not in entry.options
 
     async def test_options_step_rejects_a_list_that_is_gone(
@@ -2298,8 +2364,11 @@ class TestNewListField:
                 data={"todo_list_name": data["todo_list_name"], "storage_key": key},
             )
             created.add_to_hass(hass)
-            registry.async_get_or_create(
+            todo_entry = registry.async_get_or_create(
                 "todo", "local_todo", key, config_entry=created
+            )
+            hass.states.async_set(
+                todo_entry.entity_id, "0", {"supported_features": ALL_FEATURES}
             )
             return {"type": "create_entry", "result": created}
 
@@ -2315,6 +2384,34 @@ class TestNewListField:
         assert created == "todo.local_todo_balcony_plants"
         assert entry.options[FLOW_CARE_TODO] == created
         assert len(hass.config_entries.async_entries("local_todo")) == 1
+
+    async def test_a_new_name_matching_a_broken_list_is_an_error(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """The name matches a Local To-do list whose entity is not there."""
+        await _setup_todo_list(hass)
+        entry = await _setup_plant(hass, plant_config_data, {})
+        broken = MockConfigEntry(
+            domain="local_todo",
+            title="Balcony",
+            data={"todo_list_name": "Balcony", "storage_key": "balcony"},
+        )
+        broken.add_to_hass(hass)
+        er.async_get(hass).async_get_or_create(
+            "todo", "local_todo", "balcony", config_entry=broken
+        )
+
+        with patch.object(
+            hass.config_entries.flow,
+            "async_init",
+            AsyncMock(return_value={"type": "abort", "reason": "already_configured"}),
+        ):
+            result = await _submit_care_tasks(
+                hass, entry, {FLOW_CARE_TODO_NEW: "Balcony"}
+            )
+
+        assert result["errors"] == {FLOW_CARE_TODO_NEW: "todo_list_missing"}
+        assert FLOW_CARE_TODO not in entry.options
 
     async def test_unavailable_local_todo_is_an_error(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]

@@ -78,11 +78,12 @@ async def async_care_summaries(hass: HomeAssistant) -> dict[str, str]:
     return summaries
 
 
-# What care tasks call on a list: add, tick off and rename, with a marker in
-# the description and a due date
+# What care tasks call on a list: add, tick off, rename and remove, with a
+# marker in the description and a due date
 REQUIRED_TODO_FEATURES = (
     TodoListEntityFeature.CREATE_TODO_ITEM,
     TodoListEntityFeature.UPDATE_TODO_ITEM,
+    TodoListEntityFeature.DELETE_TODO_ITEM,
     TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM,
     TodoListEntityFeature.SET_DUE_DATE_ON_ITEM,
 )
@@ -298,9 +299,15 @@ class CareTasks:
             return
         await self._async_sync(report_completed=False)
         self._started = True
-        # The sensors may have changed before we listened: match the list to them.
-        # A status still restored from before a restart reads as None; the plant
-        # then catches up on its first live reading.
+        await self._async_match_sensors()
+
+    async def _async_match_sensors(self) -> None:
+        """Match sensor-tracked items to what the sensors say now.
+
+        The sensors may have changed while we were not listening or the list
+        was failing. A status still restored from before a restart reads as
+        None; the plant then catches up on its first live reading.
+        """
         if self._modes[CARE_WATER] == CARE_MODE_SENSOR:
             moisture_status = self._moisture_status()
             if moisture_status == STATE_LOW:
@@ -477,17 +484,25 @@ class CareTasks:
             self._sync_again = True
             while self._sync_again:
                 self._sync_again = False
-                try:
-                    if self._started:
-                        await self._async_sync(report_completed=True)
-                    else:
-                        await self._async_start_from_list()
-                except HomeAssistantError as err:
-                    self._note_list_error("read", err)
-                    return
-                self._note_list_ok()
+                await self._async_sync_once()
         finally:
             self._syncing = False
+
+    async def _async_sync_once(self) -> None:
+        """Read the list; the first read starts care tasks, one after an outage
+        also catches up on what the sensors did meanwhile."""
+        recovering = self._started and self._list_failing
+        try:
+            if self._started:
+                await self._async_sync(report_completed=True)
+            else:
+                await self._async_start_from_list()
+        except HomeAssistantError as err:
+            self._note_list_error("read", err)
+            return
+        self._note_list_ok()
+        if recovering:
+            await self._async_match_sensors()
 
     @callback
     def _plant_changed(self, event: Event[EventStateChangedData]) -> None:
