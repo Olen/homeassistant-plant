@@ -1870,6 +1870,51 @@ class TestFertilizeSensor:
         await _set_conductivity_in(hass, 1.3, "mS/cm")
         assert _care_events(hass, "fertilized") == ["fertilized"]
 
+    @pytest.mark.parametrize(
+        ("unit", "scale"), [("µS/cm", 1.0), ("mS/cm", 0.001), ("S/cm", 0.000001)]
+    )
+    async def test_a_slow_rise_out_of_low_counts_in_any_unit(
+        self,
+        hass: HomeAssistant,
+        plant_config_data: dict[str, Any],
+        unit: str,
+        scale: float,
+    ) -> None:
+        """Min 500 µS/cm: 490 is low, 550 is ok but only +60, 600 is +110."""
+        entry = await _setup_plant(hass, plant_config_data, {})
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        await _set_conductivity_in(hass, 490 * scale, unit)
+        assert plant.conductivity_status == STATE_LOW
+
+        await _set_conductivity_in(hass, 550 * scale, unit)
+        assert plant.conductivity_status == "ok"
+        assert _care_events(hass, "fertilized") == []
+
+        await _set_conductivity_in(hass, 600 * scale, unit)
+        assert _care_events(hass, "fertilized") == ["fertilized"]
+
+    async def test_a_meter_in_millisiemens_is_judged_against_the_limits(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """1.2 mS/cm is 1200 µS/cm: well inside 500-3000."""
+        entry = await _setup_plant(hass, plant_config_data, {})
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+
+        await _set_conductivity_in(hass, 1.2, "mS/cm")
+
+        assert plant.conductivity_status == "ok"
+
+    async def test_a_unit_change_with_the_same_reading_is_not_a_fertilizing(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        await _setup_plant(hass, plant_config_data, {})
+        await _set_conductivity_in(hass, 0.0009, "S/cm")
+
+        await _set_conductivity_in(hass, 0.9, "mS/cm")
+        await _set_conductivity_in(hass, 900, "µS/cm")
+
+        assert _care_events(hass, "fertilized") == []
+
     async def test_a_restored_low_status_does_not_bypass_the_unit_check(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
     ) -> None:

@@ -258,8 +258,8 @@ FLOW_MOISTURE_GRACE_PERIOD = "moisture_grace_period"
 # trigger grace period. This is an absolute difference, not a relative percentage.
 MOISTURE_INCREASE_THRESHOLD = 10.0
 # A conductivity rise of at least this much (µS/cm) between two readings counts
-# as fertilized; well above normal reading-to-reading noise. Scaled to the
-# meter's unit when it reports in mS/cm or S/cm.
+# as fertilized; well above normal reading-to-reading noise. Readings in mS/cm
+# or S/cm are converted to µS/cm first.
 CONDUCTIVITY_INCREASE_THRESHOLD = 200.0
 # A slow soak out of low counts as care once the reading is this fraction of
 # the jump threshold above the lowest reading seen while low; smaller rises are

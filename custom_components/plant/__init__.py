@@ -617,17 +617,17 @@ def _rose_out_of_low(
     return low_floor is not None and value - low_floor >= minimum_rise
 
 
-def _conductivity_jump_threshold(unit: str | None) -> float:
-    """CONDUCTIVITY_INCREASE_THRESHOLD in the meter's unit; no unit reads as µS/cm.
+def _in_microsiemens(value: float, unit: str | None) -> float:
+    """A conductivity reading in µS/cm, the unit of the plant's limits; no unit reads as µS/cm.
 
     Raises HomeAssistantError for a unit that is not a conductivity.
     """
     if unit is None:
-        return CONDUCTIVITY_INCREASE_THRESHOLD
+        return value
     # The micro sign (U+00B5) and the Greek mu in HA's constant (U+03BC) are one unit
     unit = unit.replace("\u00b5", "\u03bc")
     return ConductivityConverter.convert(
-        CONDUCTIVITY_INCREASE_THRESHOLD, UnitOfConductivity.MICROSIEMENS_PER_CM, unit
+        value, unit, UnitOfConductivity.MICROSIEMENS_PER_CM
     )
 
 
@@ -1564,15 +1564,18 @@ class PlantDevice(RestoreEntity):
             self._moisture_grace_end_time,
         )
 
-    def _conductivity_jump_threshold(self, unit: str | None) -> float | None:
-        """The fertilized jump in the meter's unit; None, logged once, for a non-conductivity unit."""
+    def _conductivity_in_microsiemens(
+        self, value: float, unit: str | None
+    ) -> float | None:
+        """The reading in µS/cm; None, logged once, for a unit that is not a conductivity."""
         try:
-            return _conductivity_jump_threshold(unit)
+            return _in_microsiemens(value, unit)
         except HomeAssistantError:
             if unit != self._conductivity_unit_warned:
                 _LOGGER.warning(
                     "%s reports conductivity in %r, which is not a conductivity unit; "
-                    "fertilizing cannot be detected from it",
+                    "it is compared with the limits as it is, and fertilizing "
+                    "cannot be detected from it",
                     self.sensor_conductivity.entity_id,
                     unit,
                 )
@@ -1751,17 +1754,26 @@ class PlantDevice(RestoreEntity):
                 if conductivity_source_changed:
                     self._last_conductivity_value = None
                     self._conductivity_low_floor = None
-                jump_threshold = self._conductivity_jump_threshold(
-                    conductivity_state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+                # Readings, limits and baselines are all compared in µS/cm
+                in_microsiemens = self._conductivity_in_microsiemens(
+                    conductivity_val,
+                    conductivity_state.attributes.get(ATTR_UNIT_OF_MEASUREMENT),
                 )
+                can_detect = in_microsiemens is not None
+                if can_detect:
+                    conductivity_val = in_microsiemens
+                else:
+                    self._last_conductivity_value = None
+                    self._conductivity_low_floor = None
                 conductivity_jumped = (
-                    jump_threshold is not None
+                    can_detect
                     and self._last_conductivity_value is not None
                     and conductivity_val - self._last_conductivity_value
-                    >= jump_threshold
+                    >= CONDUCTIVITY_INCREASE_THRESHOLD
                 )
                 previous_conductivity_value = self._last_conductivity_value
-                self._last_conductivity_value = conductivity_val
+                if can_detect:
+                    self._last_conductivity_value = conductivity_val
                 previous_conductivity_status = self.conductivity_status
                 self.conductivity_status = self._check_threshold(
                     conductivity_val,
@@ -1778,7 +1790,7 @@ class PlantDevice(RestoreEntity):
                     self._conductivity_floor_minimum = minimum
                     if self._conductivity_low_floor is not None:
                         self._conductivity_low_floor = conductivity_val
-                if self.conductivity_status == STATE_LOW:
+                if can_detect and self.conductivity_status == STATE_LOW:
                     self._conductivity_low_floor = _lowest(
                         self._conductivity_low_floor, conductivity_val
                     )
@@ -1787,16 +1799,16 @@ class PlantDevice(RestoreEntity):
                 # clear of low, or the first reading after a restart when the
                 # restored status was low
                 rose_clear_of_low = (
-                    jump_threshold is not None
+                    can_detect
                     and no_longer_low
                     and _rose_out_of_low(
                         self._conductivity_low_floor,
                         conductivity_val,
-                        jump_threshold * SOAK_RISE_FRACTION,
+                        CONDUCTIVITY_INCREASE_THRESHOLD * SOAK_RISE_FRACTION,
                     )
                 )
                 restored_low_but_not_now = (
-                    jump_threshold is not None
+                    can_detect
                     and no_longer_low
                     and previous_conductivity_status == STATE_LOW
                     and previous_conductivity_value is None
