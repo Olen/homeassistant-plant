@@ -594,9 +594,10 @@ class TestEventEntities:
 class TestIntervals:
     """Fertilizing follows the interval, counted from when it was done."""
 
-    async def test_first_item_is_due_today(
+    async def test_first_item_is_due_one_interval_from_today(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
     ) -> None:
+        """A plant that was just set up was most likely just seen to."""
         todo_list = await _setup_todo_list(hass)
         await _setup_plant(
             hass,
@@ -610,7 +611,28 @@ class TestIntervals:
 
         items = _own(todo_list)
         assert [(i.summary, i.due) for i in items] == [
-            (f"Fertilize {TEST_PLANT_NAME}", dt_util.now().date())
+            (f"Fertilize {TEST_PLANT_NAME}", dt_util.now().date() + timedelta(days=30))
+        ]
+
+    async def test_changed_interval_moves_an_item_never_done(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """30 to 7 days with nothing done yet: today + 30 becomes today + 7."""
+        todo_list = await _setup_todo_list(hass)
+        options = {FLOW_CARE_TODO: TODO_ENTITY_ID, FLOW_REPOT_INTERVAL: 30}
+        entry = await _setup_plant(hass, plant_config_data, options)
+        today = dt_util.now().date()
+        assert [i.due for i in _open(todo_list, CARE_REPOT)] == [
+            today + timedelta(days=30)
+        ]
+
+        hass.config_entries.async_update_entry(
+            entry, options={**options, FLOW_REPOT_INTERVAL: 7}
+        )
+        await hass.async_block_till_done()
+
+        assert [i.due for i in _open(todo_list, CARE_REPOT)] == [
+            today + timedelta(days=7)
         ]
 
     async def test_next_item_counts_from_the_last_time_it_was_done(
@@ -1230,7 +1252,7 @@ class TestCareModes:
 
         first = _open(todo_list, CARE_WATER)
         assert [(i.summary, i.due) for i in first] == [
-            (f"Water {TEST_PLANT_NAME}", dt_util.now().date())
+            (f"Water {TEST_PLANT_NAME}", dt_util.now().date() + timedelta(days=7))
         ]
 
         await _tick_off(hass, first[0])

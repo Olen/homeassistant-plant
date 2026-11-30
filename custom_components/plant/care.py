@@ -575,7 +575,12 @@ class CareTasks:
     async def _async_plan_interval_items(
         self, items: list[dict[str, Any]], just_completed: set[str]
     ) -> None:
-        """Make sure every care type tracked by interval has an open item."""
+        """Make sure every care type tracked by interval has an open item.
+
+        The next item is due one interval after the care was last done; a
+        care never done counts from today, as the plant was most likely just
+        set up and seen to.
+        """
         today = dt_util.now().date()
         for care, days in self._intervals.items():
             if self._modes[care] != CARE_MODE_INTERVAL or self._open_of(items, care):
@@ -584,8 +589,9 @@ class CareTasks:
             if last_done is None and care in just_completed:
                 # Lists without a completion time: we just saw it happen
                 last_done = today
-            due = today if last_done is None else last_done + timedelta(days=days)
-            await self._async_add(care, due)
+            if last_done is None:
+                last_done = today
+            await self._async_add(care, last_done + timedelta(days=days))
 
     async def _async_add(self, care: str, due: date) -> None:
         summary = SUMMARIES[care].format(name=self._plant_name())
