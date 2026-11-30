@@ -67,8 +67,7 @@ class PlantCareEvent(EventEntity):
     @callback
     def report(self, done: date | None = None) -> None:
         """Record one care event, given on `done` or today."""
-        if self.hass is None:
-            # The entity is disabled
+        if not self.enabled:
             return
         if done is None:
             done = dt_util.now().date()
