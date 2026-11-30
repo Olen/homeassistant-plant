@@ -9,9 +9,8 @@ on:
     branches:
       - main
       - master
+  # Every PR, also PRs stacked on a feature branch
   pull_request:
-    branches:
-      - main
   schedule:
     - cron: "0 0 15 * *"
 
