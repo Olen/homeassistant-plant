@@ -37,6 +37,7 @@ from homeassistant.helpers.entity_platform import (
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util, slugify
 
+from custom_components.plant import care as care_module
 from custom_components.plant.care import (
     CareSettings,
     CareTasks,
@@ -2498,6 +2499,48 @@ class TestMovingToAnotherList:
         ]
         assert _open(old_list, CARE_FERTILIZE) == []
 
+    async def test_back_to_an_old_list_counts_from_the_newest_care(
+        self,
+        hass: HomeAssistant,
+        plant_config_data: dict[str, Any],
+        freezer: FrozenDateTimeFactory,
+    ) -> None:
+        """The old list's history is older than the care given in the other list."""
+        now = dt_util.now()
+        old_list = await _setup_todo_list(hass)
+        old_list.add_existing(
+            summary=f"Fertilize {TEST_PLANT_NAME}",
+            status=TodoItemStatus.COMPLETED,
+            description=f"{PLANT_ENTITY_ID} · fertilize",
+            completed=now - timedelta(days=40),
+        )
+        balcony = await _setup_todo_list(hass, name="Balcony")
+        freezer.move_to(now - timedelta(days=10))
+        entry = await _setup_plant(
+            hass,
+            plant_config_data,
+            {**FERTILIZE_BY_INTERVAL, FLOW_CARE_TODO: "todo.balcony"},
+        )
+        await hass.services.async_call(
+            "todo",
+            "update_item",
+            {
+                "entity_id": "todo.balcony",
+                "item": _open(balcony, CARE_FERTILIZE)[0].uid,
+                "status": "completed",
+            },
+            blocking=True,
+        )
+        await hass.async_block_till_done()
+        freezer.move_to(now)
+
+        hass.config_entries.async_update_entry(entry, options=FERTILIZE_BY_INTERVAL)
+        await hass.async_block_till_done()
+
+        assert [i.due for i in _open(old_list, CARE_FERTILIZE)] == [
+            (now - timedelta(days=10)).date() + timedelta(days=30)
+        ]
+
     async def test_without_history_the_new_list_counts_from_today(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
     ) -> None:
@@ -2513,6 +2556,46 @@ class TestMovingToAnotherList:
 
 
 FERTILIZE_AND_REPOT_BY_INTERVAL = {**FERTILIZE_BY_INTERVAL, FLOW_REPOT_INTERVAL: 365}
+
+
+@pytest.mark.usefixtures("mock_external_sensors")
+async def test_stopped_while_reading_translations_does_not_follow_the_list(
+    hass: HomeAssistant, plant_config_data: dict[str, Any]
+) -> None:
+    """A reload during start-up must not leave listeners behind."""
+    await _setup_todo_list(hass)
+    entry = await _setup_plant(hass, plant_config_data, {})
+    plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+    care_tasks = CareTasks(
+        hass,
+        plant_entity_id=PLANT_ENTITY_ID,
+        plant_name=lambda: plant.name,
+        todo_entity_id=TODO_ENTITY_ID,
+        intervals={},
+        modes={
+            CARE_WATER: CARE_MODE_SENSOR,
+            CARE_FERTILIZE: CARE_MODE_NONE,
+            CARE_REPOT: CARE_MODE_NONE,
+            CARE_PRUNE: CARE_MODE_NONE,
+        },
+        care_events=plant.care_events,
+        moisture_status=lambda: None,
+        conductivity_status=lambda: None,
+    )
+    real_summaries = care_module.async_care_summaries
+
+    async def summaries_then_stopped(hass: HomeAssistant) -> dict[str, str]:
+        summaries = await real_summaries(hass)
+        care_tasks.async_stop()
+        return summaries
+
+    with (
+        patch.object(care_module, "async_care_summaries", summaries_then_stopped),
+        patch.object(care_module, "async_track_state_change_event") as subscribe,
+    ):
+        await care_tasks.async_start()
+
+    subscribe.assert_not_called()
 
 
 @pytest.mark.usefixtures("mock_external_sensors")

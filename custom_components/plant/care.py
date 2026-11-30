@@ -278,6 +278,8 @@ class CareTasks:
         A list that cannot be read yet is read when it next changes state.
         """
         self._summaries = await async_care_summaries(self._hass)
+        if self._stopped:
+            return
         self._unsubscribe = [
             async_track_state_change_event(
                 self._hass, [self._todo_entity_id], self._todo_changed
@@ -623,14 +625,21 @@ class CareTasks:
     def _last_done(
         self, items: list[dict[str, Any]], care: str, just_completed: set[str]
     ) -> date | None:
-        """When this care was last done: by the list, else by the care event."""
+        """When this care was last done: the newer of this list's history and
+        the care event, which carries it over from other lists."""
         completed = self._last_completed(items, care)
-        if completed is not None:
-            return completed
         if care in just_completed:
-            # Lists without a completion time: we just saw it happen
-            return dt_util.now().date()
-        return self._last_reported(care)
+            # The event fired for this very item; its completion time is better
+            if completed is None:
+                # Lists without a completion time: we just saw it happen
+                return dt_util.now().date()
+            return completed
+        reported = self._last_reported(care)
+        if completed is None:
+            return reported
+        if reported is None:
+            return completed
+        return max(completed, reported)
 
     def _last_reported(self, care: str) -> date | None:
         """The local date the care event entity last fired, carried over lists."""
