@@ -78,6 +78,7 @@ from .const import (
     DEFAULT_MIN_TEMPERATURE,
     DEFAULT_MIN_VPD,
     DEFAULT_MOISTURE_GRACE_PERIOD,
+    DEFAULT_WATER_LEAD_DAYS,
     DOMAIN,
     DOMAIN_PLANTBOOK,
     FLOW_CARE_TODO,
@@ -112,6 +113,7 @@ from .const import (
     FLOW_TEMPERATURE_TRIGGER,
     FLOW_VPD_TRIGGER,
     FLOW_WATER_INTERVAL,
+    FLOW_WATER_LEAD_DAYS,
     OPB_DISPLAY_PID,
     URL_SCHEME_HTTP,
     URL_SCHEME_MEDIA_SOURCE,
@@ -1011,6 +1013,9 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     FLOW_PRUNE_INTERVAL,
                 ):
                     options[interval_option] = int(user_input.get(interval_option, 0))
+                options[FLOW_WATER_LEAD_DAYS] = int(
+                    user_input.get(FLOW_WATER_LEAD_DAYS, DEFAULT_WATER_LEAD_DAYS)
+                )
                 return self.async_create_entry(title="", data=options)
 
         # After an error the form shows what the user typed, not the saved options
@@ -1042,6 +1047,10 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             vol.Optional(
                 FLOW_PRUNE_INTERVAL,
                 default=shown.get(FLOW_PRUNE_INTERVAL, 0),
+            ): selector(days),
+            vol.Optional(
+                FLOW_WATER_LEAD_DAYS,
+                default=shown.get(FLOW_WATER_LEAD_DAYS, DEFAULT_WATER_LEAD_DAYS),
             ): selector(days),
         }
         return self.async_show_form(

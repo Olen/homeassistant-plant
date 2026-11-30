@@ -79,6 +79,7 @@ from .const import (
     ATTR_PLANT,
     ATTR_SENSORS,
     ATTR_VPD,
+    CARE_WATER,
     DATA_UPDATED,
     DEFAULT_LUX_TO_PPFD,
     DOMAIN,
@@ -131,7 +132,7 @@ from .const import (
     UNIT_TOTAL_LIGHT_INTEGRAL,
     UNIT_VPD,
 )
-from .prediction import predict_dry_time
+from .prediction import Prediction, predict_dry_time
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -957,8 +958,14 @@ def _moisture_history(
     hass: HomeAssistant, entity_id: str, start: datetime, end: datetime
 ) -> list[tuple[datetime, float]]:
     """Numeric states of `entity_id` as (time, value); runs in the recorder's executor."""
+    # Without the start-state row the first reading is a real one, not `start`
     states = state_changes_during_period(
-        hass, start, end, entity_id, no_attributes=True
+        hass,
+        start,
+        end,
+        entity_id,
+        no_attributes=True,
+        include_start_time_state=False,
     )
     readings = []
     for state in states.get(entity_id, []):
@@ -986,11 +993,31 @@ class PlantNextWatering(SensorEntity):
         self.hass = hass
         self._plant = plantdevice
         self._attr_unique_id = f"{config.entry_id}-next-watering"
+        self._prediction: Prediction | None = None
         self._last_computed: datetime | None = None
-        # Readings from before the last detected watering are not this dry-down
+        # A watering detected but not yet reported on the event entity
         self._watered_at: datetime | None = None
         self._computing = False
         self._generation = 0
+
+    @property
+    def native_value(self) -> datetime | None:
+        """The predicted dry time."""
+        if self._prediction is None:
+            return None
+        return self._prediction.dry_time
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int | float | bool]:
+        """How sure the forecast is, so a missing item can be explained."""
+        if self._prediction is None:
+            return {}
+        return {
+            "readings": self._prediction.readings,
+            "fit_error": round(self._prediction.fit_error, 2),
+            "margin_hours": round(self._prediction.margin_hours, 1),
+            "confident": self._prediction.confident,
+        }
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -1028,7 +1055,7 @@ class PlantNextWatering(SensorEntity):
             # Disabled in the registry: there is no state to write
             return
         self._generation += 1
-        self._attr_native_value = None
+        self._prediction = None
         self._last_computed = dt_util.utcnow()
         self._watered_at = self._last_computed
         self.async_write_ha_state()
@@ -1044,17 +1071,37 @@ class PlantNextWatering(SensorEntity):
         self._computing = True
         generation = self._generation
         try:
-            predicted = await self._async_predict()
+            prediction = await self._async_predict()
             if generation != self._generation:
                 # A watering arrived while computing; the result is from before it
                 return
-            self._attr_native_value = predicted
+            self._prediction = prediction
             self._last_computed = dt_util.utcnow()
             self.async_write_ha_state()
+            if prediction is not None:
+                await self._async_add_item_when_due_soon(prediction)
         finally:
             self._computing = False
 
-    async def _async_predict(self) -> datetime | None:
+    async def _async_add_item_when_due_soon(self, prediction: Prediction) -> None:
+        """Put the watering on the list once it is confidently within the lead days."""
+        care_tasks = self._plant.care_tasks
+        lead_days = self._plant.care_settings.water_lead_days
+        if care_tasks is None or lead_days == 0 or not prediction.confident:
+            return
+        if prediction.dry_time > dt_util.utcnow() + timedelta(days=lead_days):
+            return
+        await care_tasks.async_water_predicted(
+            due=dt_util.as_local(prediction.dry_time).date(),
+            since=prediction.since,
+        )
+
+    async def async_care_tasks_started(self) -> None:
+        """Offer the forecast computed before the care tasks were up."""
+        if self._prediction is not None:
+            await self._async_add_item_when_due_soon(self._prediction)
+
+    async def _async_predict(self) -> Prediction | None:
         minimum = self._minimum_moisture()
         if minimum is None:
             return None
@@ -1067,8 +1114,11 @@ class PlantNextWatering(SensorEntity):
             return None
         now = dt_util.utcnow()
         start = now - PREDICTION_WINDOW
-        if self._watered_at is not None:
-            start = max(start, self._watered_at)
+        # Readings from before the last watering are not this dry-down
+        last_watered = self._plant.care_events[CARE_WATER].last_reported
+        for watered_at in (self._watered_at, last_watered):
+            if watered_at is not None:
+                start = max(start, watered_at)
         readings = await get_instance(self.hass).async_add_executor_job(
             _moisture_history,
             self.hass,

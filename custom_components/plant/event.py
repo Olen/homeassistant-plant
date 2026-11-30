@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 
 from homeassistant.components.event import EventEntity
 from homeassistant.config_entries import ConfigEntry
@@ -56,6 +56,13 @@ class PlantCareEvent(EventEntity):
             identifiers={(DOMAIN, self._plant.unique_id)},
             name=self._plant.name,
         )
+
+    @property
+    def last_reported(self) -> datetime | None:
+        """When this care was last reported; kept over a restart."""
+        if self.state is None:
+            return None
+        return dt_util.parse_datetime(self.state)
 
     @callback
     def report(self, done: date | None = None) -> None:

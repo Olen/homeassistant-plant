@@ -273,7 +273,18 @@ SOAK_RISE_FRACTION = 0.5
 # Watering prediction: linear dry-down over the last 96 h, after the last watering
 PREDICTION_WINDOW = timedelta(hours=96)
 PREDICTION_MIN_SPAN = timedelta(hours=12)
-PREDICTION_MIN_READINGS = 6
+# A slope needs more than one step of a sensor that reports whole percent
+PREDICTION_MIN_DISTINCT_VALUES = 3
+# Trusted when the dry time is known to within what the soil dries in this many
+# points: about the reading-to-reading noise of a moisture sensor
+PREDICTION_MAX_MARGIN_POINTS = 2.0
+# Below this the window hardly moves the due date, however fast the soil dries
+PREDICTION_MARGIN_FLOOR = timedelta(hours=3)
+
+# Conductivity falls as the soil dries, so it is only judged while the moisture
+# is at least this many points above the plant's minimum; drier soil keeps the
+# last status.
+CONDUCTIVITY_JUDGE_MOISTURE_MARGIN = 10.0
 
 # PPFD to DLI: /1000000 * 3600 to get from microseconds to hours
 PPFD_DLI_FACTOR = 0.0036
@@ -357,6 +368,9 @@ FLOW_FERTILIZE_INTERVAL = "fertilize_interval"
 FLOW_REPOT_INTERVAL = "repot_interval"
 FLOW_WATER_INTERVAL = "water_interval"
 FLOW_PRUNE_INTERVAL = "prune_interval"
+# Days ahead of the predicted dry day the watering item is added; 0 = off
+FLOW_WATER_LEAD_DAYS = "water_lead_days"
+DEFAULT_WATER_LEAD_DAYS = 1
 
 CARE_WATER = "water"
 CARE_FERTILIZE = "fertilize"

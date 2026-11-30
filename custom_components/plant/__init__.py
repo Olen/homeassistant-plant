@@ -91,6 +91,7 @@ from .const import (
     CARE_FERTILIZE,
     CARE_WATER,
     CONDUCTIVITY_INCREASE_THRESHOLD,
+    CONDUCTIVITY_JUDGE_MOISTURE_MARGIN,
     CONF_MAX_BRIGHTNESS,
     CONF_MAX_CONDUCTIVITY,
     CONF_MAX_MOISTURE,
@@ -498,6 +499,9 @@ async def _async_start_care_tasks(
     # Care seen while starting goes to the care tasks now that they have read the list
     await plant.async_care_tasks_started(care_tasks)
     plant.async_write_ha_state()
+    if plant.next_watering is not None:
+        # The forecast at startup may have run before the list was ready
+        await plant.next_watering.async_care_tasks_started()
 
 
 def _care_list_issue_id(entry: ConfigEntry) -> str:
@@ -828,6 +832,8 @@ class PlantDevice(RestoreEntity):
         self._moisture_source: str | None = None
         self._conductivity_source: str | None = None
         self._conductivity_unit_warned: str | None = None
+        # When the last conductivity sample taken in too dry soil arrived
+        self._dry_conductivity_sample: datetime | None = None
 
     def _is_ppfd_source(self) -> bool:
         """Check if illuminance source provides PPFD instead of lux.
@@ -1638,6 +1644,20 @@ class PlantDevice(RestoreEntity):
             self._moisture_grace_end_time,
         )
 
+    def _soil_moist_enough_to_judge_conductivity(self, moisture: float | None) -> bool:
+        """Conductivity falls with the moisture, so drying soil keeps its last status.
+
+        Without a moisture reading every reading is judged.
+        """
+        if moisture is None:
+            return True
+        try:
+            min_moisture = float(self._entity_state(self.min_moisture))
+        except (ValueError, TypeError):
+            # The moisture check has already warned about the threshold
+            return True
+        return moisture >= min_moisture + CONDUCTIVITY_JUDGE_MOISTURE_MARGIN
+
     def _conductivity_in_microsiemens(
         self, value: float, unit: str | None
     ) -> float | None:
@@ -1680,6 +1700,7 @@ class PlantDevice(RestoreEntity):
         # TODO: document "how to add a new sensor type" in DEVELOPMENT.md and reference it here.
         _problem_sensors: dict[str, tuple] = {}
 
+        moisture_val = None
         if self.sensor_moisture is not None:
             moisture_state = self.hass.states.get(self.sensor_moisture.entity_id)
             moisture = getattr(moisture_state, "state", None)
@@ -1856,12 +1877,19 @@ class PlantDevice(RestoreEntity):
                 previous_conductivity_value = self._last_conductivity_value
                 self._last_conductivity_value = conductivity_val
                 previous_conductivity_status = self.conductivity_status
-                self.conductivity_status = self._check_threshold(
-                    conductivity_val,
-                    self.min_conductivity,
-                    self.max_conductivity,
-                    self.conductivity_status,
-                )
+                # A sample taken in dry soil stays unjudged when only the moisture
+                # rises; the meter is rewritten on every update, so its last change
+                # marks the sample
+                sample_time = conductivity_state.last_updated
+                if not self._soil_moist_enough_to_judge_conductivity(moisture_val):
+                    self._dry_conductivity_sample = sample_time
+                elif sample_time != self._dry_conductivity_sample:
+                    self.conductivity_status = self._check_threshold(
+                        conductivity_val,
+                        self.min_conductivity,
+                        self.max_conductivity,
+                        self.conductivity_status,
+                    )
                 if self.conductivity_status == STATE_LOW and (
                     previous_conductivity_status != STATE_LOW or restore_ended
                 ):
