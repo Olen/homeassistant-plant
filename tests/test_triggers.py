@@ -28,7 +28,7 @@ from custom_components.plant.automation_meta import (
     STATUS_MEASUREMENTS,
 )
 from custom_components.plant.condition import async_get_conditions
-from custom_components.plant.const import ATTR_PLANT, DOMAIN as PLANT_DOMAIN
+from custom_components.plant.const import DOMAIN as PLANT_DOMAIN
 from custom_components.plant.trigger import async_get_triggers
 
 from .conftest import create_plant_config_data
@@ -144,7 +144,7 @@ async def test_moisture_became_ok_fires_on_recovery(hass: HomeAssistant) -> None
 
 
 def _plant_entity_id(hass, init_integration) -> str:
-    return hass.data[PLANT_DOMAIN][init_integration.entry_id][ATTR_PLANT].entity_id
+    return init_integration.runtime_data.plant.entity_id
 
 
 async def test_moisture_sensor_no_spurious_stale_when_recovers_in_window(

@@ -43,7 +43,8 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
 from .automation_meta import Measurement
-from .const import ATTR_PLANT, DOMAIN
+from .const import DOMAIN
+from .plant_data import loaded_plants
 
 DEFAULT_STALE_FOR = timedelta(hours=24)
 _EXCLUDED = {STATE_UNAVAILABLE, STATE_UNKNOWN}
@@ -74,10 +75,8 @@ def resolve_external_sensor(
     hass: HomeAssistant, plant_entity_id: str, device_sensor_attr: str
 ) -> str | None:
     """Return the external source sensor entity_id for a plant measurement."""
-    for data in hass.data.get(DOMAIN, {}).values():
-        if not isinstance(data, dict) or ATTR_PLANT not in data:
-            continue
-        plant = data[ATTR_PLANT]
+    for plant_data in loaded_plants(hass):
+        plant = plant_data.plant
         if plant.entity_id != plant_entity_id:
             continue
         sensor = getattr(plant, device_sensor_attr, None)

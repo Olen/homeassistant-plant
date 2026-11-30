@@ -118,6 +118,7 @@ from .const import (
     URL_SCHEME_HTTP,
     URL_SCHEME_MEDIA_SOURCE,
 )
+from .plant_data import PlantConfigEntry, has_plant_data
 from .plant_helpers import PlantHelper
 from .summary import SUMMARY_TITLE, SUMMARY_UNIQUE_ID, is_summary_entry
 
@@ -792,7 +793,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Show menu to choose between plant properties and sensor replacement."""
-        self.plant = self.hass.data[DOMAIN][self.config_entry.entry_id]["plant"]
+        self.plant = self.config_entry.runtime_data.plant
         return self.async_show_menu(
             step_id="init",
             menu_options=["plant_properties", "replace_sensor", "care_tasks"],
@@ -1173,9 +1174,7 @@ async def _async_update_care_items(
         )
 
 
-async def update_plant_options(
-    hass: HomeAssistant, entry: config_entries.ConfigEntry
-) -> None:
+async def update_plant_options(hass: HomeAssistant, entry: PlantConfigEntry) -> None:
     """Apply non-OPB options changes to the plant entity.
 
     Fired by HA whenever entry.options changes. Note that HA short-circuits
@@ -1184,11 +1183,11 @@ async def update_plant_options(
     directly from OptionsFlowHandler.async_step_plant_properties, not here.
     """
     _LOGGER.debug("update_plant_options CALLED for entry %s", entry.entry_id)
-    if entry.entry_id not in hass.data.get(DOMAIN, {}):
+    if not has_plant_data(entry):
         _LOGGER.debug("Ignoring update for unloaded entry %s", entry.entry_id)
         return
 
-    plant = hass.data[DOMAIN][entry.entry_id]["plant"]
+    plant = entry.runtime_data.plant
     new_settings = care_settings(entry.options)
     old_modes = None if plant.care_tasks is None else plant.care_tasks.modes
     modes_changed = old_modes is not None and old_modes != plant.care_modes

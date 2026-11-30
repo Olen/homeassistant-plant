@@ -7,7 +7,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.plant.const import ATTR_PLANT, ATTR_SENSORS, DOMAIN
+from custom_components.plant.const import DOMAIN
 
 
 def get_plant_entity_ids(hass: HomeAssistant, entry_id: str) -> dict[str, list[str]]:
@@ -142,17 +142,16 @@ async def update_plant_sensors(hass: HomeAssistant, entry_id: str) -> None:
     This triggers the internal plant sensors to read current values
     from their configured external sensors, and then updates the plant state.
     """
-    plant_data = hass.data[DOMAIN][entry_id]
-    plant = plant_data[ATTR_PLANT]
+    plant_data = hass.config_entries.async_get_entry(entry_id).runtime_data
+    plant = plant_data.plant
 
     # Update all plant sensors to read external sensor values
     # Disabled entities have no state to write
-    if ATTR_SENSORS in plant_data:
-        for sensor in plant_data[ATTR_SENSORS]:
-            if not sensor.enabled:
-                continue
-            await sensor.async_update()
-            sensor.async_write_ha_state()
+    for sensor in plant_data.sensors:
+        if not sensor.enabled:
+            continue
+        await sensor.async_update()
+        sensor.async_write_ha_state()
 
     # Let any update HA itself started (a poll runs as a background task) finish
     # first: plant.update() below bypasses HA's one-update-at-a-time guard.

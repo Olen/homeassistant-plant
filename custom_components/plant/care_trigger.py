@@ -20,7 +20,8 @@ from homeassistant.helpers.trigger import Trigger, TriggerActionRunner, TriggerC
 from homeassistant.helpers.typing import ConfigType
 
 from .care import is_new_care_event
-from .const import ATTR_CARE_EVENTS, ATTR_PLANT, CARE_EVENT_TYPES, DOMAIN
+from .const import CARE_EVENT_TYPES, DOMAIN
+from .plant_data import loaded_plants
 
 _CARE_SCHEMA = vol.Schema(
     {
@@ -35,12 +36,10 @@ def resolve_care_event(
     hass: HomeAssistant, plant_entity_id: str, event_type: str
 ) -> str | None:
     """Return the entity_id of a plant's event entity for `event_type`."""
-    for data in hass.data.get(DOMAIN, {}).values():
-        if not isinstance(data, dict) or ATTR_PLANT not in data:
+    for plant_data in loaded_plants(hass):
+        if plant_data.plant.entity_id != plant_entity_id:
             continue
-        if data[ATTR_PLANT].entity_id != plant_entity_id:
-            continue
-        care_events = data.get(ATTR_CARE_EVENTS)
+        care_events = plant_data.plant.care_events
         if care_events is None:
             # The event platform has not been set up yet
             return None

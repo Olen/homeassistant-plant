@@ -45,7 +45,6 @@ from custom_components.plant.care import (
     is_new_care_event,
 )
 from custom_components.plant.const import (
-    ATTR_PLANT,
     CARE_EVENT_TYPES,
     CARE_FERTILIZE,
     CARE_MODE_INTERVAL,
@@ -369,7 +368,7 @@ class TestWatering:
         todo_list = await _setup_todo_list(hass)
         entry = await _setup_plant(hass, plant_config_data, {})
         await _set_moisture(hass, 10)
-        plant = hass.data[DOMAIN][entry.entry_id]["plant"]
+        plant = entry.runtime_data.plant
         assert plant.moisture_status == STATE_LOW
 
         await _start_care_tasks_late(hass, plant, {CARE_WATER})
@@ -390,7 +389,7 @@ class TestWatering:
             hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
         )
         await _set_moisture(hass, 10)
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         _as_while_care_tasks_start(plant)
         _as_right_after_a_restart(plant)
         await _set_moisture(hass, 45)
@@ -409,7 +408,7 @@ class TestWatering:
             hass, plant_config_data, {FLOW_CARE_TODO: "todo.gone"}
         )
         await _set_moisture(hass, 10)
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         _as_while_care_tasks_start(plant)
         _as_right_after_a_restart(plant)
         await _set_moisture(hass, 45)
@@ -432,7 +431,7 @@ class TestWatering:
             hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
         )
         await _set_conductivity(hass, 300)
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         _as_while_care_tasks_start(plant)
         _as_right_after_a_restart(plant)
         await _set_conductivity(hass, 900)
@@ -456,7 +455,7 @@ class TestWatering:
         )
         entry = await _setup_plant(hass, plant_config_data, {})
         await _set_moisture(hass, 45)
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         _as_right_after_a_restart(plant)
         await _set_moisture(hass, 44)
 
@@ -500,7 +499,7 @@ class TestWatering:
             hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
         )
         await _set_moisture(hass, 15)
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
 
         await plant.min_moisture.async_set_native_value(10)
         await _set_moisture(hass, 15)
@@ -521,7 +520,7 @@ class TestWatering:
         )
         entry = await _setup_plant(hass, plant_config_data, {})
         await _set_moisture(hass, 45)
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         plant._restored_state_active = True  # as right after a restart
 
         hass.config_entries.async_update_entry(
@@ -596,7 +595,7 @@ class TestWatering:
         entry = await _setup_plant(
             hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
         )
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         await _set_moisture(hass, 15)
 
         await _replace_source(
@@ -711,7 +710,7 @@ class TestWateredRule:
         """A minimum of 10 makes 15 "ok"; a one-point flicker after that is not water."""
         entry = await _setup_plant(hass, plant_config_data, {})
         await _set_moisture(hass, 15)
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
 
         await plant.min_moisture.async_set_native_value(10)
         await _set_moisture(hass, 16)
@@ -748,7 +747,7 @@ class TestWateredRule:
     ) -> None:
         """Watered while still low, then a new sensor: its slow soak counts."""
         entry = await _setup_plant(hass, plant_config_data, {})
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         await _set_moisture(hass, 10)
         await _set_moisture(hass, 22)
         await _replace_source(
@@ -785,7 +784,7 @@ class TestWateredRule:
         entry = await _setup_plant(hass, plant_config_data, {})
         await _set_moisture(hass, 10)
         await _set_moisture(hass, 19)
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
 
         await plant.min_moisture.async_set_native_value(10)
         await _set_moisture(hass, 19)
@@ -1263,7 +1262,7 @@ async def test_missing_list_leaves_the_plant_working(
         hass, plant_config_data, {FLOW_CARE_TODO: "todo.does_not_exist"}
     )
 
-    plant = hass.data[DOMAIN][entry.entry_id]["plant"]
+    plant = entry.runtime_data.plant
     assert plant.care_tasks.working is False
     assert hass.states.get(PLANT_ENTITY_ID) is not None
 
@@ -1382,7 +1381,7 @@ async def test_stopped_care_tasks_drop_queued_work_but_still_clean_up(
         description=f"{PLANT_ENTITY_ID} · fertilize",
     )
     entry = await _setup_plant(hass, plant_config_data, {})
-    plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+    plant = entry.runtime_data.plant
     care_tasks = CareTasks(
         hass,
         plant_entity_id=PLANT_ENTITY_ID,
@@ -1784,7 +1783,7 @@ class TestCareModes:
             {FLOW_CARE_TODO: TODO_ENTITY_ID, FLOW_WATER_INTERVAL: 7},
         )
         interval_item = _open(todo_list, CARE_WATER)[0]
-        plant = hass.data[DOMAIN][entry.entry_id]["plant"]
+        plant = entry.runtime_data.plant
 
         await set_sensor_state(hass, MOISTURE, 45)
         await _replace_sensor(hass, plant.sensor_moisture.entity_id, MOISTURE)
@@ -1810,7 +1809,7 @@ class TestCareModes:
         hass_ws_client,
     ) -> None:
         entry = await _setup_plant(hass, plant_config_data, {})
-        plant = hass.data[DOMAIN][entry.entry_id]["plant"]
+        plant = entry.runtime_data.plant
         registry = er.async_get(hass)
         unique_id = f"{entry.entry_id}-next-watering"
         assert registry.async_get_entity_id("sensor", DOMAIN, unique_id)
@@ -1834,7 +1833,7 @@ class TestCareModes:
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
     ) -> None:
         entry = await _setup_plant(hass, plant_config_data, {})
-        plant = hass.data[DOMAIN][entry.entry_id]["plant"]
+        plant = entry.runtime_data.plant
         plant.plant_complete = True
         plant.care_events = None
 
@@ -1848,7 +1847,7 @@ class TestCareModes:
         entry = await _setup_plant(
             hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
         )
-        plant = hass.data[DOMAIN][entry.entry_id]["plant"]
+        plant = entry.runtime_data.plant
         assert plant.care_tasks is not None
 
         with patch.object(hass.config_entries, "async_schedule_reload"):
@@ -1904,11 +1903,11 @@ class TestCareModes:
         )
         await _set_moisture(hass, 10)
         sensor_item = _open(todo_list, CARE_WATER)[0]
-        plant = hass.data[DOMAIN][entry.entry_id]["plant"]
+        plant = entry.runtime_data.plant
 
         await _replace_sensor(hass, plant.sensor_moisture.entity_id, "")
 
-        plant = hass.data[DOMAIN][entry.entry_id]["plant"]
+        plant = entry.runtime_data.plant
         assert entry.data[FLOW_PLANT_INFO][FLOW_SENSOR_MOISTURE] is None
         assert plant.care_modes[CARE_WATER] == CARE_MODE_INTERVAL
         assert sensor_item not in todo_list.todo_items
@@ -2041,7 +2040,7 @@ class TestFertilizeSensor:
         entry = await _setup_plant(
             hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
         )
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         await _set_conductivity(hass, 300)
 
         await _replace_source(
@@ -2074,7 +2073,7 @@ class TestFertilizeSensor:
             hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
         )
         await _set_conductivity(hass, 300)
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
 
         await plant.min_conductivity.async_set_native_value(100)
         await _set_conductivity(hass, 300)
@@ -2236,7 +2235,7 @@ class TestFertilizeSensor:
     ) -> None:
         """Min 500 µS/cm: 490 is low, 550 is ok but only +60, 600 is +110."""
         entry = await _setup_plant(hass, plant_config_data, {})
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         await _set_conductivity_in(hass, 490 * scale, unit)
         assert plant.conductivity_status == STATE_LOW
 
@@ -2252,7 +2251,7 @@ class TestFertilizeSensor:
     ) -> None:
         """1.2 mS/cm is 1200 µS/cm: well inside 500-3000."""
         entry = await _setup_plant(hass, plant_config_data, {})
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
 
         await _set_conductivity_in(hass, 1.2, "mS/cm")
 
@@ -2274,7 +2273,7 @@ class TestFertilizeSensor:
     ) -> None:
         entry = await _setup_plant(hass, plant_config_data, {})
         await _set_conductivity(hass, 300)
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         _as_right_after_a_restart(plant)
 
         await _set_conductivity_in(hass, 900, "ppm")
@@ -2286,7 +2285,7 @@ class TestFertilizeSensor:
     ) -> None:
         """900 from a unitless sensor is 900 µS/cm, not 900 in the old sensor's mS/cm."""
         entry = await _setup_plant(hass, plant_config_data, {})
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         await _set_conductivity_in(hass, 1.2, "mS/cm")
 
         await _replace_source(
@@ -2318,7 +2317,7 @@ class TestFertilizeSensor:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         entry = await _setup_plant(hass, plant_config_data, {})
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
 
         await _set_conductivity_in(hass, 300, "ppm")
         await _set_conductivity_in(hass, 900, "ppm")
@@ -2398,7 +2397,7 @@ async def test_a_replaced_moisture_sensor_keeps_the_prediction(
     ):
         entry = await _setup_plant(hass, plant_config_data, {})
         await _set_moisture(hass, 40)
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
 
         await _replace_source(
             hass, plant.sensor_moisture.entity_id, "sensor.new_moisture", 55
@@ -2688,7 +2687,7 @@ class TestLeadDays:
         )
         entry = await _setup_plant(hass, plant_config_data, {})
         await _set_moisture(hass, 45)
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
 
         await _start_care_tasks_late(hass, plant, {CARE_WATER})
 
@@ -2754,7 +2753,7 @@ class TestLeadDays:
         entry = await _setup_plant(
             hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
         )
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         plant.care_tasks.async_stop()
         plant.care_tasks = None
         await _recompute_with(hass, _forecast(hours_ahead=12))
@@ -2814,7 +2813,7 @@ class TestConductivityInDrySoil:
         entry = await _setup_plant(
             hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
         )
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         await _set_moisture(hass, 45)
         await _set_conductivity(hass, 900)
 
@@ -2832,7 +2831,7 @@ class TestConductivityInDrySoil:
         entry = await _setup_plant(
             hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
         )
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         await _set_moisture(hass, 45)
         await _set_conductivity(hass, 900)
         await _set_moisture(hass, 25)
@@ -2852,7 +2851,7 @@ class TestConductivityInDrySoil:
         entry = await _setup_plant(
             hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
         )
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         await _set_moisture(hass, 45)
         await _set_conductivity(hass, 300)
         assert plant.conductivity_status == STATE_LOW
@@ -2881,7 +2880,7 @@ class TestConductivityInDrySoil:
             create_plant_config_data(moisture_sensor=None),
             {FLOW_CARE_TODO: TODO_ENTITY_ID},
         )
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
 
         await _set_conductivity(hass, 300)
 
@@ -2933,7 +2932,7 @@ class TestWebsocketCareBlock:
                 FLOW_CONDUCTIVITY_TRIGGER: False,
             },
         )
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         registry = er.async_get(hass)
 
         care = await self._get_care(hass, hass_ws_client, plant)
@@ -2988,7 +2987,7 @@ class TestWebsocketCareBlock:
             plant_config_data,
             {FLOW_CARE_TODO: TODO_ENTITY_ID, FLOW_REPOT_INTERVAL: 30},
         )
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         three_days_ago = dt_util.now().date() - timedelta(days=3)
         await _mark_cared(hass, CARE_REPOT, date=three_days_ago.isoformat())
 
@@ -3007,7 +3006,7 @@ class TestWebsocketCareBlock:
     ) -> None:
         """Without a to-do list the block still carries modes and entities."""
         entry = await _setup_plant(hass, plant_config_data, {})
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
 
         care = await self._get_care(hass, hass_ws_client, plant)
 
@@ -3032,7 +3031,7 @@ class TestWebsocketCareBlock:
         entry = await _setup_plant(
             hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
         )
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
 
         care = await self._get_care(hass, hass_ws_client, plant)
         assert care["todo_list"] is None
@@ -3127,7 +3126,7 @@ class TestListOutage:
         entry = await _setup_plant(
             hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
         )
-        care_tasks = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT].care_tasks
+        care_tasks = entry.runtime_data.plant.care_tasks
 
         _set_available(hass, todo_list, False)
         await hass.async_block_till_done()
@@ -3143,7 +3142,7 @@ class TestListOutage:
         """The list reads fine but will not take the item for soil already dry."""
         todo_list = await _setup_todo_list(hass)
         entry = await _setup_plant(hass, plant_config_data, {})
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         care_tasks = CareTasks(
             hass,
             plant_entity_id=PLANT_ENTITY_ID,
@@ -3255,7 +3254,7 @@ class TestListOutage:
         await hass.async_block_till_done()
         await _set_moisture(hass, 10)
 
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         assert plant.care_tasks.working is True
         assert [i.summary for i in _own(todo_list)] == [f"Water {TEST_PLANT_NAME}"]
         # No traceback through care tasks (HA 2026.3's DLI meter logs its own)
@@ -3279,7 +3278,7 @@ class TestLateList:
                 FLOW_FERTILIZE_INTERVAL: 30,
             },
         )
-        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        plant = entry.runtime_data.plant
         assert plant.care_tasks.working is False
 
         todo_list = await _setup_todo_list(hass)
@@ -3733,7 +3732,7 @@ async def test_stopped_while_reading_translations_does_not_follow_the_list(
     """A reload during start-up must not leave listeners behind."""
     await _setup_todo_list(hass)
     entry = await _setup_plant(hass, plant_config_data, {})
-    plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+    plant = entry.runtime_data.plant
     care_tasks = CareTasks(
         hass,
         plant_entity_id=PLANT_ENTITY_ID,
@@ -3773,7 +3772,7 @@ async def test_dry_soil_while_translations_load_waits_for_them(
 ) -> None:
     todo_list = await _setup_todo_list(hass)
     entry = await _setup_plant(hass, plant_config_data, {})
-    plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+    plant = entry.runtime_data.plant
     care_tasks = CareTasks(
         hass,
         plant_entity_id=PLANT_ENTITY_ID,
@@ -3882,7 +3881,7 @@ async def test_removing_the_plant_waits_for_an_item_being_added(
     entry = await _setup_plant(
         hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
     )
-    care_tasks = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT].care_tasks
+    care_tasks = entry.runtime_data.plant.care_tasks
     adding = asyncio.Event()
     finish_adding = asyncio.Event()
     real_create = FakeTodoList.async_create_todo_item
