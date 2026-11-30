@@ -63,6 +63,7 @@ from custom_components.plant.const import (
     FLOW_PLANT_INFO,
     FLOW_PRUNE_INTERVAL,
     FLOW_REPOT_INTERVAL,
+    FLOW_SENSOR_MOISTURE,
     FLOW_WATER_INTERVAL,
     SERVICE_REPLACE_SENSOR,
     STATE_LOW,
@@ -1472,8 +1473,13 @@ class TestCareModes:
 
         await _replace_sensor(hass, plant.sensor_moisture.entity_id, "")
 
+        plant = hass.data[DOMAIN][entry.entry_id]["plant"]
+        assert entry.data[FLOW_PLANT_INFO][FLOW_SENSOR_MOISTURE] is None
+        assert plant.care_modes[CARE_WATER] == CARE_MODE_INTERVAL
         assert sensor_item not in todo_list.todo_items
-        assert [i.due for i in _open(todo_list, CARE_WATER)] == [dt_util.now().date()]
+        assert [i.due for i in _open(todo_list, CARE_WATER)] == [
+            dt_util.now().date() + timedelta(days=7)
+        ]
 
     @pytest.mark.usefixtures("mock_external_sensors")
     async def test_plant_properties_step_keeps_the_care_options(
