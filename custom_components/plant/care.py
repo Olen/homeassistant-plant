@@ -169,9 +169,20 @@ class CareTasks:
         self._unsubscribe: list[Callable[[], None]] = []
         # Set by async_stop; queued work checks it under the lock and does nothing
         self._stopped = False
+        # True once the list has been read; until then every change retries the start
+        self._started = False
+        # True while the list fails; the first failure of an outage is a warning
+        self._list_failing = False
+        # Set before the sync task starts: it may run its first steps at once
+        self._syncing = False
+        # A list change during a sync asks for one more sync afterwards
+        self._sync_again = False
 
     async def async_start(self) -> None:
-        """Read the list once and follow its changes and the plant's name."""
+        """Follow the list and the plant's name, then read the list.
+
+        A list that cannot be read yet is read when it next changes state.
+        """
         self._unsubscribe = [
             async_track_state_change_event(
                 self._hass, [self._todo_entity_id], self._todo_changed
@@ -180,7 +191,19 @@ class CareTasks:
                 self._hass, [self._plant_entity_id], self._plant_changed
             ),
         ]
+        try:
+            await self._async_start_from_list()
+        except HomeAssistantError as err:
+            self._note_list_error("read", err)
+            return
+        self._note_list_ok()
+
+    async def _async_start_from_list(self) -> None:
+        """Read the list once, then match it to what the sensors say now."""
+        if self._stopped:
+            return
         await self._async_sync(report_completed=False)
+        self._started = True
         # The sensors may have changed before we listened: match the list to them.
         # A status still restored from before a restart reads as None; the plant
         # then catches up on its first live reading.
@@ -202,6 +225,11 @@ class CareTasks:
     def todo_entity_id(self) -> str:
         """The to-do list this plant's care items live in."""
         return self._todo_entity_id
+
+    @property
+    def working(self) -> bool:
+        """True once the list has been read; before that care tasks wait for it."""
+        return self._started
 
     @property
     def modes(self) -> dict[str, str]:
@@ -292,25 +320,27 @@ class CareTasks:
         """Add a watering item unless one is already open; only in sensor mode."""
         if self._modes[CARE_WATER] != CARE_MODE_SENSOR:
             return
-        async with self._lock:
-            if self._stopped:
-                return
-            items = await self._async_own_items()
-            if self._open_of(items, CARE_WATER):
-                return
-            await self._async_add(CARE_WATER, dt_util.now().date())
+        await self._async_add_unless_open(CARE_WATER)
 
     async def async_conductivity_low(self) -> None:
         """Add a fertilize item unless one is already open; only in sensor mode."""
         if self._modes[CARE_FERTILIZE] != CARE_MODE_SENSOR:
             return
+        await self._async_add_unless_open(CARE_FERTILIZE)
+
+    async def _async_add_unless_open(self, care: str) -> None:
         async with self._lock:
             if self._stopped:
                 return
-            items = await self._async_own_items()
-            if self._open_of(items, CARE_FERTILIZE):
+            try:
+                items = await self._async_own_items()
+                if self._open_of(items, care):
+                    return
+                await self._async_add(care, dt_util.now().date())
+            except HomeAssistantError as err:
+                self._note_list_error(f"add a {care} item", err)
                 return
-            await self._async_add(CARE_FERTILIZE, dt_util.now().date())
+            self._note_list_ok()
 
     async def async_fertilized(self) -> None:
         """Tick off the open fertilize item, or report the fertilizing directly."""
@@ -346,18 +376,36 @@ class CareTasks:
                     )
                     completed += 1
             except HomeAssistantError as err:
-                _LOGGER.warning(
-                    "Could not tick off %s for %s in %s: %s",
-                    care,
-                    self._plant_entity_id,
-                    self._todo_entity_id,
-                    err,
-                )
+                self._note_list_error(f"tick off {care}", err)
+                return completed
+            self._note_list_ok()
         return completed
 
     @callback
     def _todo_changed(self, event: Event[EventStateChangedData]) -> None:
-        self._hass.async_create_task(self._async_sync(report_completed=True))
+        if self._syncing:
+            self._sync_again = True
+            return
+        self._syncing = True
+        self._hass.async_create_task(self._async_sync_until_settled())
+
+    async def _async_sync_until_settled(self) -> None:
+        """Sync once per burst of list changes, and once more if it changed meanwhile."""
+        try:
+            self._sync_again = True
+            while self._sync_again:
+                self._sync_again = False
+                try:
+                    if self._started:
+                        await self._async_sync(report_completed=True)
+                    else:
+                        await self._async_start_from_list()
+                except HomeAssistantError as err:
+                    self._note_list_error("read", err)
+                    return
+                self._note_list_ok()
+        finally:
+            self._syncing = False
 
     @callback
     def _plant_changed(self, event: Event[EventStateChangedData]) -> None:
@@ -374,23 +422,67 @@ class CareTasks:
         async with self._lock:
             if self._stopped:
                 return
-            items = await self._async_own_items()
-            for item in items:
-                if item["status"] != STATUS_OPEN:
-                    continue
-                summary = SUMMARIES[item["care"]].format(name=self._plant_name())
-                if item["summary"] == summary:
-                    continue
-                await self._hass.services.async_call(
-                    TODO_DOMAIN,
-                    "update_item",
-                    {
-                        ATTR_ENTITY_ID: self._todo_entity_id,
-                        "item": item["uid"],
-                        "rename": summary,
-                    },
-                    blocking=True,
-                )
+            try:
+                items = await self._async_own_items()
+                for item in items:
+                    if item["status"] != STATUS_OPEN:
+                        continue
+                    summary = SUMMARIES[item["care"]].format(name=self._plant_name())
+                    if item["summary"] == summary:
+                        continue
+                    await self._hass.services.async_call(
+                        TODO_DOMAIN,
+                        "update_item",
+                        {
+                            ATTR_ENTITY_ID: self._todo_entity_id,
+                            "item": item["uid"],
+                            "rename": summary,
+                        },
+                        blocking=True,
+                    )
+            except HomeAssistantError as err:
+                self._note_list_error("rename items", err)
+                return
+            self._note_list_ok()
+
+    def _note_list_error(self, what: str, err: HomeAssistantError) -> None:
+        """Log a failing list once per outage; a list that keeps failing is debug."""
+        if self._list_failing:
+            _LOGGER.debug(
+                "Still cannot %s for %s in %s: %s",
+                what,
+                self._plant_entity_id,
+                self._todo_entity_id,
+                err,
+            )
+            return
+        self._list_failing = True
+        if self._started:
+            _LOGGER.warning(
+                "Could not %s for %s in to-do list %s: %s",
+                what,
+                self._plant_entity_id,
+                self._todo_entity_id,
+                err,
+            )
+        else:
+            _LOGGER.warning(
+                "Care tasks for %s are waiting for to-do list %s: %s",
+                self._plant_entity_id,
+                self._todo_entity_id,
+                err,
+            )
+
+    def _note_list_ok(self) -> None:
+        """Close an outage: the list answered again."""
+        if not self._list_failing:
+            return
+        self._list_failing = False
+        _LOGGER.info(
+            "To-do list %s works again for %s",
+            self._todo_entity_id,
+            self._plant_entity_id,
+        )
 
     async def _async_sync(self, report_completed: bool) -> None:
         """Report items completed since the last look, then plan interval items."""

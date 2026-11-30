@@ -459,20 +459,11 @@ async def _async_start_care_tasks(
         moisture_status=lambda: plant.live_moisture_status,
         conductivity_status=lambda: plant.live_conductivity_status,
     )
-    try:
-        await care_tasks.async_start()
-    except HomeAssistantError as err:
-        care_tasks.async_stop()
-        _LOGGER.warning(
-            "Care tasks for %s are off: cannot use to-do list %s: %s",
-            plant.entity_id,
-            settings.todo,
-            err,
-        )
-        return
     plant.care_tasks = care_tasks
-    plant.async_write_ha_state()
     entry.async_on_unload(care_tasks.async_stop)
+
+    await care_tasks.async_start()
+    plant.async_write_ha_state()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -1016,7 +1007,10 @@ class PlantDevice(RestoreEntity):
         events = {}
         for care, event in self.care_events.items():
             events[care] = event.entity_id
-        todo_list = None if self.care_tasks is None else self.care_tasks.todo_entity_id
+        # The card reads items from todo_list, so it is only set once the list answers
+        todo_list = None
+        if self.care_tasks is not None and self.care_tasks.working:
+            todo_list = self.care_tasks.todo_entity_id
         next_watering = None
         if self._config.data[FLOW_PLANT_INFO].get(FLOW_SENSOR_MOISTURE):
             next_watering = er.async_get(self.hass).async_get_entity_id(
@@ -1024,6 +1018,7 @@ class PlantDevice(RestoreEntity):
             )
         return {
             "todo_list": todo_list,
+            "todo_list_configured": self.care_settings.todo,
             "modes": self.care_modes,
             "intervals": self.care_settings.intervals,
             "events": events,

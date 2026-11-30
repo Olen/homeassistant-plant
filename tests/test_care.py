@@ -18,7 +18,13 @@ from homeassistant.components.todo import (
     TodoListEntityFeature,
 )
 from homeassistant.config_entries import ConfigEntry, ConfigFlow
-from homeassistant.const import STATE_UNKNOWN, Platform, __version__ as HA_VERSION
+from homeassistant.const import (
+    ATTR_NAME,
+    EVENT_CALL_SERVICE,
+    STATE_UNKNOWN,
+    Platform,
+    __version__ as HA_VERSION,
+)
 from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
@@ -50,6 +56,7 @@ from custom_components.plant.const import (
     FLOW_CONDUCTIVITY_TRIGGER,
     FLOW_FERTILIZE_INTERVAL,
     FLOW_MOISTURE_TRIGGER,
+    FLOW_PLANT_INFO,
     FLOW_PRUNE_INTERVAL,
     FLOW_REPOT_INTERVAL,
     FLOW_WATER_INTERVAL,
@@ -60,7 +67,7 @@ from custom_components.plant.sensor import _moisture_history
 from custom_components.plant.trigger import _has_purpose_trigger_api
 
 from .common import set_sensor_state, update_plant_sensors
-from .conftest import TEST_ENTRY_ID, TEST_PLANT_NAME
+from .conftest import TEST_ENTRY_ID, TEST_PLANT_NAME, create_plant_config_data
 from .ha_common import (
     MockConfigEntry,
     MockModule,
@@ -162,14 +169,17 @@ async def _setup_todo_list(
 
 
 async def _setup_plant(
-    hass: HomeAssistant, plant_config_data: dict[str, Any], options: dict[str, Any]
+    hass: HomeAssistant,
+    plant_config_data: dict[str, Any],
+    options: dict[str, Any],
+    entry_id: str = TEST_ENTRY_ID,
 ) -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=DOMAIN,
-        title=TEST_PLANT_NAME,
+        title=plant_config_data[FLOW_PLANT_INFO][ATTR_NAME],
         data=plant_config_data,
         options=options,
-        entry_id=TEST_ENTRY_ID,
+        entry_id=entry_id,
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -770,14 +780,14 @@ class TestSharedList:
 async def test_missing_list_leaves_the_plant_working(
     hass: HomeAssistant, plant_config_data: dict[str, Any]
 ) -> None:
-    """A to-do list that no longer exists turns care tasks off, nothing else."""
+    """A to-do list that does not exist leaves care tasks waiting, nothing else."""
     assert await async_setup_component(hass, "todo", {})
     entry = await _setup_plant(
         hass, plant_config_data, {FLOW_CARE_TODO: "todo.does_not_exist"}
     )
 
     plant = hass.data[DOMAIN][entry.entry_id]["plant"]
-    assert plant.care_tasks is None
+    assert plant.care_tasks.working is False
     assert hass.states.get(PLANT_ENTITY_ID) is not None
 
 
@@ -1860,6 +1870,7 @@ class TestWebsocketCareBlock:
         assert all(events.values())
         assert care == {
             "todo_list": TODO_ENTITY_ID,
+            "todo_list_configured": TODO_ENTITY_ID,
             "modes": {
                 "water": "sensor",
                 "fertilize": "interval",
@@ -1888,4 +1899,216 @@ class TestWebsocketCareBlock:
         care = await self._get_care(hass, hass_ws_client, plant)
 
         assert care["todo_list"] is None
+        assert care["todo_list_configured"] is None
         assert care["modes"]["water"] == "sensor"
+
+    async def test_get_info_tells_a_configured_list_from_a_working_one(
+        self,
+        hass: HomeAssistant,
+        plant_config_data: dict,
+        hass_ws_client,
+    ) -> None:
+        """A list that is configured but not there is not offered to the card."""
+        assert await async_setup_component(hass, "todo", {})
+        entry = await _setup_plant(
+            hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
+        )
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+
+        care = await self._get_care(hass, hass_ws_client, plant)
+        assert care["todo_list"] is None
+        assert care["todo_list_configured"] == TODO_ENTITY_ID
+
+        await _setup_todo_list(hass)
+        care = await self._get_care(hass, hass_ws_client, plant)
+        assert care["todo_list"] == TODO_ENTITY_ID
+
+
+def _care_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "custom_components.plant.care"
+        and record.levelname == "WARNING"
+    ]
+
+
+def _get_items_calls(events: list) -> int:
+    return len(
+        [
+            event
+            for event in events
+            if event.data["domain"] == "todo" and event.data["service"] == "get_items"
+        ]
+    )
+
+
+@pytest.mark.usefixtures("mock_external_sensors", "record_care_events")
+class TestListOutage:
+    """A list that stops answering is one warning, and care goes on when it is back."""
+
+    async def test_unavailable_list_warns_once_and_recovers(
+        self,
+        hass: HomeAssistant,
+        plant_config_data: dict[str, Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        todo_list = await _setup_todo_list(hass)
+        await _setup_plant(hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID})
+        await _set_moisture(hass, 45)
+
+        todo_list._attr_available = False
+        todo_list.async_write_ha_state()
+        await hass.async_block_till_done()
+        # Dry soil while the list is down: another failure, but no second warning
+        await _set_moisture(hass, 10)
+        await _set_moisture(hass, 9)
+
+        assert _own(todo_list) == []
+        assert len(_care_warnings(caplog)) == 1
+        assert "todo.plants" in _care_warnings(caplog)[0]
+
+        todo_list._attr_available = True
+        todo_list.async_write_ha_state()
+        await hass.async_block_till_done()
+        await _set_moisture(hass, 45)
+        await _set_moisture(hass, 10)
+
+        assert [i.summary for i in _own(todo_list)] == [f"Water {TEST_PLANT_NAME}"]
+        assert len(_care_warnings(caplog)) == 1
+        assert "works again" in caplog.text
+
+    async def test_reloaded_list_integration_keeps_care_tasks(
+        self,
+        hass: HomeAssistant,
+        plant_config_data: dict[str, Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """The list entity is removed and added again; the plant follows the new one."""
+        todo_list = await _setup_todo_list(hass)
+        entry = await _setup_plant(
+            hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
+        )
+        await _set_moisture(hass, 45)
+
+        list_entry = hass.config_entries.async_entries("test")[0]
+        await hass.config_entries.async_reload(list_entry.entry_id)
+        await hass.async_block_till_done()
+        await _set_moisture(hass, 10)
+
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        assert plant.care_tasks.working is True
+        assert [i.summary for i in _own(todo_list)] == [f"Water {TEST_PLANT_NAME}"]
+        assert "Traceback" not in caplog.text
+
+
+@pytest.mark.usefixtures("mock_external_sensors")
+class TestLateList:
+    """A list that comes up after the plant is picked up when it appears."""
+
+    async def test_list_that_appears_later_starts_care_tasks(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        assert await async_setup_component(hass, "todo", {})
+        entry = await _setup_plant(
+            hass,
+            plant_config_data,
+            {
+                FLOW_CARE_TODO: TODO_ENTITY_ID,
+                FLOW_CONDUCTIVITY_TRIGGER: False,
+                FLOW_FERTILIZE_INTERVAL: 30,
+            },
+        )
+        plant = hass.data[DOMAIN][entry.entry_id][ATTR_PLANT]
+        assert plant.care_tasks.working is False
+
+        todo_list = await _setup_todo_list(hass)
+
+        assert plant.care_tasks.working is True
+        assert [i.summary for i in _own(todo_list)] == [f"Fertilize {TEST_PLANT_NAME}"]
+
+    async def test_plant_already_dry_when_the_list_appears_gets_its_item(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        assert await async_setup_component(hass, "todo", {})
+        await _setup_plant(hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID})
+        await _set_moisture(hass, 45)
+        await _set_moisture(hass, 10)
+
+        todo_list = await _setup_todo_list(hass)
+
+        assert [i.summary for i in _own(todo_list)] == [f"Water {TEST_PLANT_NAME}"]
+
+
+class TestSharedListSyncs:
+    """Each plant reads a shared list once per burst of changes."""
+
+    async def _two_plants(self, hass: HomeAssistant) -> None:
+        for name, entry_id in ((TEST_PLANT_NAME, TEST_ENTRY_ID), ("Fern", "fern")):
+            config = create_plant_config_data(
+                name=name,
+                temperature_sensor=None,
+                moisture_sensor=None,
+                conductivity_sensor=None,
+                illuminance_sensor=None,
+                humidity_sensor=None,
+                co2_sensor=None,
+                soil_temperature_sensor=None,
+            )
+            await _setup_plant(
+                hass,
+                config,
+                {FLOW_CARE_TODO: TODO_ENTITY_ID, FLOW_WATER_INTERVAL: 7},
+                entry_id=entry_id,
+            )
+
+    async def test_a_burst_of_changes_is_one_read_per_plant(
+        self, hass: HomeAssistant
+    ) -> None:
+        """Five changes while a slow list answers: the read in flight, then one more."""
+        todo_list = await _setup_todo_list(hass)
+        await self._two_plants(hass)
+        calls = async_capture_events(hass, EVENT_CALL_SERVICE)
+        real_own_items = CareTasks._async_own_items
+
+        async def slow_own_items(care_tasks: CareTasks) -> list:
+            await asyncio.sleep(0)
+            return await real_own_items(care_tasks)
+
+        with patch.object(CareTasks, "_async_own_items", slow_own_items):
+            for number in range(5):
+                todo_list.add_existing(
+                    summary=f"Note {number}", status=TodoItemStatus.NEEDS_ACTION
+                )
+            await hass.async_block_till_done()
+
+        assert _get_items_calls(calls) == 4
+
+    async def test_a_change_during_a_sync_runs_one_more(
+        self, hass: HomeAssistant
+    ) -> None:
+        todo_list = await _setup_todo_list(hass)
+        await self._two_plants(hass)
+        await hass.config_entries.async_remove("fern")
+        await hass.async_block_till_done()
+        calls = async_capture_events(hass, EVENT_CALL_SERVICE)
+        real_own_items = CareTasks._async_own_items
+
+        async def own_items_while_the_list_changes(care_tasks: CareTasks) -> list:
+            # A read over the network suspends; nested events are queued until then
+            await asyncio.sleep(0)
+            if _get_items_calls(calls) == 0:
+                for number in range(3):
+                    todo_list.add_existing(
+                        summary=f"Note {number}", status=TodoItemStatus.NEEDS_ACTION
+                    )
+            return await real_own_items(care_tasks)
+
+        with patch.object(
+            CareTasks, "_async_own_items", own_items_while_the_list_changes
+        ):
+            todo_list.add_existing(summary="First", status=TodoItemStatus.NEEDS_ACTION)
+            await hass.async_block_till_done()
+
+        # One read for "First", during which three notes came in: one more read
+        assert _get_items_calls(calls) == 2
