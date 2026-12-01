@@ -32,7 +32,10 @@ class RiseDetector:
     def rise_from(self, when: datetime, value: float) -> float | None:
         """The lowest reading in the window if `value` rose `threshold` above it, else None."""
         if self._still_climbing_after_care(when, value):
-            self.cared(when, value)
+            # A new high keeps the care's own time, so the window still ends with it
+            care_time, _ = self._high_since_care
+            self._readings = [(when, value)]
+            self._high_since_care = (care_time, value)
             return None
 
         self._add(when, value)

@@ -298,6 +298,8 @@ class CareTasks:
         # Open items whose care was reported while the list failed; ticking them
         # off on recovery is not new care
         self._reported_uids: set[str] = set()
+        # Care reported before the first read, when the open items were not known
+        self._reported_before_first_read: set[str] = set()
         self._lock = asyncio.Lock()
         self._unsubscribe: list[Callable[[], None]] = []
         # Set by async_stop; queued work checks it under the lock and does nothing
@@ -341,7 +343,10 @@ class CareTasks:
         before a restart reads as None; the plant then catches up on its first
         live reading.
         """
-        for care in (CARE_WATER, CARE_FERTILIZE):
+        for care in self._reported_before_first_read:
+            self._mark_open_as_reported(care)
+        self._reported_before_first_read = set()
+        for care in CARE_TYPES:
             if self._care_reported_for_an_open_item(care):
                 await self._async_complete_open(care)
         if self._moisture_status() == STATE_LOW:
@@ -511,8 +516,14 @@ class CareTasks:
         if completed > 0 or self._stopped:
             return
         if self._list_failing:
-            self._mark_open_as_reported(care)
+            self._remember_reported(care)
         self._care_events[care].report()
+
+    def _remember_reported(self, care: str) -> None:
+        """Remember care reported while the list could not tick off its items."""
+        if not self._started:
+            self._reported_before_first_read.add(care)
+        self._mark_open_as_reported(care)
 
     def _mark_open_as_reported(self, care: str) -> None:
         """Remember that the care of these open items is reported already."""
@@ -532,7 +543,7 @@ class CareTasks:
                     await self._async_complete_and_plan(care, done)
                 except HomeAssistantError as err:
                     self._note_list_error(f"mark {care} as done", err)
-                    self._mark_open_as_reported(care)
+                    self._remember_reported(care)
                 else:
                     self._note_list_ok()
             self._care_events[care].report(done)

@@ -214,6 +214,35 @@ async def test_counts_and_attributes(hass: HomeAssistant) -> None:
     assert "plants" not in hass.states.get(TASKS).attributes
 
 
+async def test_counts_a_plant_without_sensors(hass: HomeAssistant) -> None:
+    """A plant without sensors is unknown but its due care counts; an unavailable one does not."""
+    today = dt_util.now().date()
+    todo_list = await _setup_todo_list(hass)
+    care = {"care_todo_list": "todo.plants", "problems": []}
+    hass.states.async_set("plant.ivy", "unknown", {"friendly_name": "Ivy", **care})
+    hass.states.async_set(
+        "plant.palm", "unavailable", {"friendly_name": "Palm", **care}
+    )
+    _add_open(
+        todo_list,
+        summary="Water Ivy",
+        due=today - timedelta(days=1),
+        description="plant.ivy · water",
+    )
+    _add_open(
+        todo_list,
+        summary="Water Palm",
+        due=today - timedelta(days=1),
+        description="plant.palm · water",
+    )
+
+    await _setup_summary(hass)
+
+    assert _counts(hass) == ["1", "1", "1", "0"]
+    plants = hass.states.get(PLANTS).attributes["plants"]
+    assert [plant["entity_id"] for plant in plants] == ["plant.ivy"]
+
+
 async def test_follows_list_plant_and_day_changes(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:

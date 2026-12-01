@@ -74,6 +74,18 @@ def test_the_next_watering_after_drying_counts_again(interval: timedelta) -> Non
     assert _waterings(first + second) == [45, 46]
 
 
+def test_a_watering_after_the_window_counts_though_the_soil_kept_rising() -> None:
+    """A slow rise after care does not stretch the window past six hours from the care."""
+    readings = [
+        (timedelta(hours=0), 30),
+        (timedelta(hours=1), 42),
+        (timedelta(hours=5), 43),
+        (timedelta(hours=8), 55),
+    ]
+
+    assert _waterings(readings) == [42, 55]
+
+
 def test_noise_is_not_a_watering() -> None:
     """A day of readings flickering 2 points either side of 40."""
     flicker = [38, 40, 42, 41, 39, 42, 38]
