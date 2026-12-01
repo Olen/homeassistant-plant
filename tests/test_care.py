@@ -3189,6 +3189,28 @@ class TestListOutage:
         assert _current(todo_list, item).status == TodoItemStatus.COMPLETED
         assert _care_events(hass, "watered") == ["watered"]
 
+    async def test_watering_before_the_list_first_answers_ticks_the_item_off(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """Watered while the list was down since startup: reported once, item done."""
+        todo_list = await _setup_todo_list(hass)
+        item = todo_list.add_existing(
+            summary=f"Water {TEST_PLANT_NAME}",
+            status=TodoItemStatus.NEEDS_ACTION,
+            description=f"{PLANT_ENTITY_ID} · water",
+        )
+        _set_available(hass, todo_list, False)
+        await _setup_plant(hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID})
+        await _set_moisture(hass, 10)
+        await _set_moisture(hass, 45)
+        assert _care_events(hass, "watered") == ["watered"]
+
+        _set_available(hass, todo_list, True)
+        await hass.async_block_till_done()
+
+        assert _current(todo_list, item).status == TodoItemStatus.COMPLETED
+        assert _care_events(hass, "watered") == ["watered"]
+
     async def test_a_change_during_a_failed_read_is_read_again(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
     ) -> None:
