@@ -71,6 +71,7 @@ The [OpenPlantbook integration](https://github.com/Olen/home-assistant-openplant
 
 ### 2. Install Plant Monitor
 
+<!-- ha-marketplace:exclude-start -->
 #### Via the Marketplace (HACS before Home Assistant 2026.11)
 
 [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Olen&repository=homeassistant-plant&category=integration)
@@ -78,13 +79,16 @@ The [OpenPlantbook integration](https://github.com/Olen/home-assistant-openplant
 1. Select the button above, or add [this repo](https://github.com/Olen/homeassistant-plant) as a custom repository with type **Integration**
 2. Click **Install** in the "Home Assistant Plant" repository. From Home Assistant 2026.11, the Marketplace asks you to confirm that it replaces the built-in `plant` integration
 3. Restart Home Assistant
+<!-- ha-marketplace:exclude-end -->
 
+<!-- ha-marketplace:exclude-start -->
 #### Manual Installation
 
 1. Copy `custom_components/plant/` to your `<config>/custom_components/` directory
 2. Restart Home Assistant
+<!-- ha-marketplace:exclude-end -->
 
-After restart, add plants via **Settings** → **Devices & Services** → **Add Integration** → **Plant Monitor**.
+After installing, restart Home Assistant and add plants via **Settings** → **Devices & Services** → **Add Integration** → **Plant Monitor**.
 
 The [Flower Card](https://github.com/Olen/lovelace-flower-card/) comes with Plant Monitor. If you installed it separately before, Home Assistant shows a repair asking you to remove that copy.
 
