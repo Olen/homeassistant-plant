@@ -18,7 +18,6 @@ from homeassistant.config_entries import SOURCE_SYSTEM, ConfigEntry
 from homeassistant.const import (
     EVENT_STATE_CHANGED,
     STATE_UNAVAILABLE,
-    STATE_UNKNOWN,
     Platform,
 )
 from homeassistant.core import (
@@ -255,7 +254,8 @@ class PlantSummaryCoordinator(DataUpdateCoordinator[SummaryData]):
     def _plant_states(self) -> list[State]:
         states = []
         for state in self.hass.states.async_all(DOMAIN):
-            if state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            # A plant without sensors is unknown, but can still have care due
+            if state.state == STATE_UNAVAILABLE:
                 continue
             states.append(state)
         return states
