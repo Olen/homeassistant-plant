@@ -171,7 +171,7 @@ actions:
                   {# A due time starts with its date #}
                   {% if item.due is defined and item.due[:10] <= last_day %}
                     {% set ns.counts = false %}
-                    {% for line in (item.description or '').splitlines() %}
+                    {% for line in item.get('description', '').splitlines() %}
                       {% set plant, separator, task = line.strip().partition(' · ') %}
                       {% set excluded = exclude_label != ''
                          and (exclude_label in labels(plant)

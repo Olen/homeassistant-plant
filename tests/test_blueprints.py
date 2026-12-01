@@ -211,7 +211,10 @@ async def _run_digest(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> No
 
 
 async def test_care_digest_lists_due_items_once(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory, installed_blueprints
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    installed_blueprints,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     todo_list, inputs = await _digest_setup(hass, freezer)
     today = dt_util.now().date()
@@ -283,6 +286,8 @@ async def test_care_digest_lists_due_items_once(
         f"PLANT_CARE_SNOOZE:{uids}",
     ]
     assert [c.data["message"] for c in entity_calls] == [message]
+    # "Buy soil" has no description, which get_items leaves out
+    assert "Template variable warning" not in caplog.text
     await _turn_off_automations(hass)
 
 
