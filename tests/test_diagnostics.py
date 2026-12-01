@@ -2,15 +2,35 @@
 
 from __future__ import annotations
 
+from homeassistant.config_entries import SOURCE_SYSTEM, ConfigEntryDisabler
 from homeassistant.core import HomeAssistant
 
+from custom_components.plant.const import DOMAIN
 from custom_components.plant.diagnostics import async_get_config_entry_diagnostics
+from custom_components.plant.summary import SUMMARY_UNIQUE_ID
 
 from .ha_common import MockConfigEntry
 
 
 class TestDiagnostics:
     """Test diagnostics."""
+
+    async def test_diagnostics_of_a_disabled_summary(self, hass: HomeAssistant):
+        """A summary entry that was never set up gives its configuration only."""
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            title="Plant summary",
+            data={},
+            unique_id=SUMMARY_UNIQUE_ID,
+            source=SOURCE_SYSTEM,
+            disabled_by=ConfigEntryDisabler.USER,
+        )
+        entry.add_to_hass(hass)
+
+        result = await async_get_config_entry_diagnostics(hass, entry)
+
+        assert result["config_entry"]["entry_id"] == entry.entry_id
+        assert "summary" not in result
 
     async def test_diagnostics_returns_data(
         self, hass: HomeAssistant, mock_config_entry: MockConfigEntry, init_integration

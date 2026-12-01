@@ -29,7 +29,9 @@ async def async_get_config_entry_diagnostics(
     }
 
     if is_summary_entry(entry):
-        data["summary"] = entry.runtime_data.data.as_dict()
+        # A disabled summary entry was never set up and has no runtime data
+        if hasattr(entry, "runtime_data"):
+            data["summary"] = entry.runtime_data.data.as_dict()
         return data
 
     if has_plant_data(entry):
