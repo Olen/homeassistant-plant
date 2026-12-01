@@ -346,7 +346,7 @@ class CareTasks:
         for care in self._reported_before_first_read:
             self._mark_open_as_reported(care)
         self._reported_before_first_read = set()
-        for care in (CARE_WATER, CARE_FERTILIZE):
+        for care in CARE_TYPES:
             if self._care_reported_for_an_open_item(care):
                 await self._async_complete_open(care)
         if self._moisture_status() == STATE_LOW:

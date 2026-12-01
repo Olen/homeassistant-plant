@@ -3211,6 +3211,27 @@ class TestListOutage:
         assert _current(todo_list, item).status == TodoItemStatus.COMPLETED
         assert _care_events(hass, "watered") == ["watered"]
 
+    async def test_repotting_before_the_list_first_answers_ticks_the_item_off(
+        self, hass: HomeAssistant, plant_config_data: dict[str, Any]
+    ) -> None:
+        """Marked as repotted while the list was down since startup: one event, item done."""
+        todo_list = await _setup_todo_list(hass)
+        item = todo_list.add_existing(
+            summary=f"Repot {TEST_PLANT_NAME}",
+            status=TodoItemStatus.NEEDS_ACTION,
+            description=f"{PLANT_ENTITY_ID} · repot",
+        )
+        _set_available(hass, todo_list, False)
+        await _setup_plant(hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID})
+        await _mark_cared(hass, CARE_REPOT)
+        assert _care_events(hass, "repotted") == ["repotted"]
+
+        _set_available(hass, todo_list, True)
+        await hass.async_block_till_done()
+
+        assert _current(todo_list, item).status == TodoItemStatus.COMPLETED
+        assert _care_events(hass, "repotted") == ["repotted"]
+
     async def test_a_change_during_a_failed_read_is_read_again(
         self, hass: HomeAssistant, plant_config_data: dict[str, Any]
     ) -> None:
