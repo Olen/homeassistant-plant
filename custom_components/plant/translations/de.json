@@ -39,7 +39,21 @@
         "name": "Dampfdruckdefizit"
       },
       "next_watering": {
-        "name": "Nächste Bewässerung"
+        "name": "Nächste Bewässerung",
+        "state_attributes": {
+          "readings": {
+            "name": "Verwendete Messwerte"
+          },
+          "fit_error": {
+            "name": "Streuung um die Austrocknungslinie"
+          },
+          "margin_hours": {
+            "name": "Unsicherheit (± Stunden)"
+          },
+          "confident": {
+            "name": "Zuverlässig genug, um das Gießen früher hinzuzufügen"
+          }
+        }
       },
       "plants_needing_attention": {
         "name": "Pflanzen, die Pflege brauchen",
@@ -116,6 +130,20 @@
       },
       "lux_to_ppfd": {
         "name": "Lux-zu-PPFD-Faktor"
+      }
+    },
+    "event": {
+      "watered": {
+        "name": "Gegossen"
+      },
+      "fertilized": {
+        "name": "Gedüngt"
+      },
+      "repotted": {
+        "name": "Umgetopft"
+      },
+      "pruned": {
+        "name": "Zurückgeschnitten"
       }
     }
   },
@@ -252,10 +280,11 @@
     "step": {
       "init": {
         "title": "Optionen",
-        "description": "**{plant_name}**",
+        "description": "**{plant_name}**\n\nPflegeaufgaben: {care_todo_list}",
         "menu_options": {
           "plant_properties": "Pflanzeneigenschaften",
-          "replace_sensor": "Sensoren ersetzen"
+          "replace_sensor": "Sensoren ersetzen",
+          "care_tasks": "Pflegeaufgaben"
         }
       },
       "plant_properties": {
@@ -272,7 +301,7 @@
           "humidity_trigger": "Luftfeuchtigkeit als Problemauslöser verwenden",
           "conductivity_trigger": "Leitfähigkeit als Problemauslöser verwenden",
           "moisture_trigger": "Bodenfeuchte als Problemauslöser verwenden",
-          "moisture_grace_period": "Moisture grace period after watering (seconds, 0-86400)",
+          "moisture_grace_period": "Karenzzeit für die Bodenfeuchte nach dem Gießen (Sekunden, 0-86400)",
           "temperature_trigger": "Temperatur als Problemauslöser verwenden",
           "co2_trigger": "CO2 als Problemauslöser verwenden",
           "soil_temperature_trigger": "Bodentemperatur als Problemauslöser verwenden",
@@ -301,7 +330,31 @@
         "data_description": {
           "source_device": "Wählen Sie ein Gerät, etwa einen Bodensensor, und senden Sie das Formular ab, um die Felder unten aus dessen Entitäten zu füllen. Das Formular öffnet sich erneut, damit Sie die Zuordnung vor dem Fortfahren prüfen können; bereits gesetzte Felder bleiben erhalten."
         }
+      },
+      "care_tasks": {
+        "title": "Pflegeaufgaben",
+        "description": "Die Pflegeaufgaben für **{plant_name}** in einer To-do-Liste führen. Wähle eine vorhandene Liste oder gib einen Namen ein, um eine neue anzulegen. Pflanzen mit derselben Liste teilen sie sich.",
+        "data": {
+          "care_todo": "Diese To-do-Liste verwenden",
+          "care_todo_new": "Oder eine neue Liste anlegen mit dem Namen",
+          "water_interval": "Gießen alle (Tage, 0 = aus)",
+          "fertilize_interval": "Düngen alle (Tage, 0 = aus)",
+          "repot_interval": "Umtopfen alle (Tage, 0 = aus)",
+          "prune_interval": "Zurückschneiden alle (Tage, 0 = aus)",
+          "water_lead_days": "Gießen vor dem vorhergesagten Trockentag hinzufügen (Tage, 0 = aus)"
+        },
+        "data_description": {
+          "care_todo": "Mit einem Feuchtesensor und eingeschaltetem Problemauslöser wird das Gießen hinzugefügt, wenn die Erde trocken wird, und abgehakt, wenn ein Gießen erkannt wird. Dasselbe gilt für das Düngen und den Leitfähigkeitssensor. Andernfalls wird ein Intervall verwendet.",
+          "care_todo_new": "Eine neue lokale To-do-Liste. Gibt es bereits eine Liste mit diesem Namen, wird sie verwendet. Lass das Feld leer, um die oben gewählte Liste zu verwenden.",
+          "water_lead_days": "Mit einem Feuchtesensor sagt die Pflanze voraus, wann die Erde trocken sein wird. Sobald eine zuverlässige Vorhersage so nah ist, wird das Gießen mit dem vorhergesagten Datum hinzugefügt. Trockene Erde fügt es weiterhin sofort hinzu."
+        }
       }
+    },
+    "error": {
+      "todo_list_not_created": "Die To-do-Liste konnte nicht angelegt werden.",
+      "todo_list_pick_or_create": "Wähle eine vorhandene Liste oder gib einen Namen für eine neue ein, nicht beides.",
+      "todo_list_missing": "Diese To-do-Liste existiert nicht.",
+      "todo_list_unsupported": "Diese To-do-Liste kann keine Pflegeeinträge aufnehmen; es fehlt: {missing}."
     }
   },
   "services": {
@@ -317,6 +370,706 @@
           "name": "Sensorentität",
           "description": "Entitäts-ID des neuen Sensors. Leer lassen, um den Sensor zu entfernen."
         }
+      }
+    },
+    "mark_cared": {
+      "name": "Als gepflegt markieren",
+      "description": "Hält fest, dass eine Pflanze gegossen, gedüngt, umgetopft oder zurückgeschnitten wurde, heute oder an einem früheren Tag. Hakt den offenen Pflegeeintrag ab und plant den nächsten ab diesem Tag.",
+      "fields": {
+        "care": {
+          "name": "Pflege",
+          "description": "Was gemacht wurde."
+        },
+        "date": {
+          "name": "Datum",
+          "description": "Der Tag, an dem es gemacht wurde. Leer lassen für heute; er darf nicht in der Zukunft liegen."
+        }
+      }
+    }
+  },
+  "triggers": {
+    "problem_detected": {
+      "name": "Problem erkannt",
+      "description": "Löst aus, wenn bei der Pflanze ein Problem auftritt (ein Messwert überschreitet seinen Grenzwert).",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "problem_cleared": {
+      "name": "Problem behoben",
+      "description": "Löst aus, wenn das letzte Problem der Pflanze behoben ist und alle Messwerte wieder normal sind.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "moisture_became_low": {
+      "name": "Bodenfeuchtigkeit zu niedrig",
+      "description": "Löst aus, wenn der Bodenfeuchtigkeit der Pflanze unter den konfigurierten Minimalwert fällt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "moisture_became_high": {
+      "name": "Bodenfeuchtigkeit zu hoch",
+      "description": "Löst aus, wenn der Bodenfeuchtigkeit der Pflanze über den konfigurierten Maximalwert steigt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "moisture_became_ok": {
+      "name": "Bodenfeuchtigkeit normal",
+      "description": "Löst aus, wenn der Bodenfeuchtigkeit der Pflanze wieder im normalen Bereich liegt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "conductivity_became_low": {
+      "name": "Leitfähigkeit zu niedrig",
+      "description": "Löst aus, wenn der Leitfähigkeit der Pflanze unter den konfigurierten Minimalwert fällt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "conductivity_became_high": {
+      "name": "Leitfähigkeit zu hoch",
+      "description": "Löst aus, wenn der Leitfähigkeit der Pflanze über den konfigurierten Maximalwert steigt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "conductivity_became_ok": {
+      "name": "Leitfähigkeit normal",
+      "description": "Löst aus, wenn der Leitfähigkeit der Pflanze wieder im normalen Bereich liegt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "temperature_became_low": {
+      "name": "Temperatur zu niedrig",
+      "description": "Löst aus, wenn der Temperatur der Pflanze unter den konfigurierten Minimalwert fällt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "temperature_became_high": {
+      "name": "Temperatur zu hoch",
+      "description": "Löst aus, wenn der Temperatur der Pflanze über den konfigurierten Maximalwert steigt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "temperature_became_ok": {
+      "name": "Temperatur normal",
+      "description": "Löst aus, wenn der Temperatur der Pflanze wieder im normalen Bereich liegt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "soil_temperature_became_low": {
+      "name": "Bodentemperatur zu niedrig",
+      "description": "Löst aus, wenn der Bodentemperatur der Pflanze unter den konfigurierten Minimalwert fällt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "soil_temperature_became_high": {
+      "name": "Bodentemperatur zu hoch",
+      "description": "Löst aus, wenn der Bodentemperatur der Pflanze über den konfigurierten Maximalwert steigt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "soil_temperature_became_ok": {
+      "name": "Bodentemperatur normal",
+      "description": "Löst aus, wenn der Bodentemperatur der Pflanze wieder im normalen Bereich liegt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "humidity_became_low": {
+      "name": "Luftfeuchtigkeit zu niedrig",
+      "description": "Löst aus, wenn der Luftfeuchtigkeit der Pflanze unter den konfigurierten Minimalwert fällt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "humidity_became_high": {
+      "name": "Luftfeuchtigkeit zu hoch",
+      "description": "Löst aus, wenn der Luftfeuchtigkeit der Pflanze über den konfigurierten Maximalwert steigt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "humidity_became_ok": {
+      "name": "Luftfeuchtigkeit normal",
+      "description": "Löst aus, wenn der Luftfeuchtigkeit der Pflanze wieder im normalen Bereich liegt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "illuminance_became_low": {
+      "name": "Beleuchtungsstärke zu niedrig",
+      "description": "Löst aus, wenn der Beleuchtungsstärke der Pflanze unter den konfigurierten Minimalwert fällt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "illuminance_became_high": {
+      "name": "Beleuchtungsstärke zu hoch",
+      "description": "Löst aus, wenn der Beleuchtungsstärke der Pflanze über den konfigurierten Maximalwert steigt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "illuminance_became_ok": {
+      "name": "Beleuchtungsstärke normal",
+      "description": "Löst aus, wenn der Beleuchtungsstärke der Pflanze wieder im normalen Bereich liegt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "co2_became_low": {
+      "name": "CO2-Wert zu niedrig",
+      "description": "Löst aus, wenn der CO2-Wert der Pflanze unter den konfigurierten Minimalwert fällt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "co2_became_high": {
+      "name": "CO2-Wert zu hoch",
+      "description": "Löst aus, wenn der CO2-Wert der Pflanze über den konfigurierten Maximalwert steigt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "co2_became_ok": {
+      "name": "CO2-Wert normal",
+      "description": "Löst aus, wenn der CO2-Wert der Pflanze wieder im normalen Bereich liegt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "dli_became_low": {
+      "name": "DLI-Wert zu niedrig",
+      "description": "Löst aus, wenn der DLI-Wert der Pflanze unter den konfigurierten Minimalwert fällt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "dli_became_high": {
+      "name": "DLI-Wert zu hoch",
+      "description": "Löst aus, wenn der DLI-Wert der Pflanze über den konfigurierten Maximalwert steigt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "dli_became_ok": {
+      "name": "DLI-Wert normal",
+      "description": "Löst aus, wenn der DLI-Wert der Pflanze wieder im normalen Bereich liegt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "vpd_became_low": {
+      "name": "VPD-Wert zu niedrig",
+      "description": "Löst aus, wenn der VPD-Wert der Pflanze unter den konfigurierten Minimalwert fällt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "vpd_became_high": {
+      "name": "VPD-Wert zu hoch",
+      "description": "Löst aus, wenn der VPD-Wert der Pflanze über den konfigurierten Maximalwert steigt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "vpd_became_ok": {
+      "name": "VPD-Wert normal",
+      "description": "Löst aus, wenn der VPD-Wert der Pflanze wieder im normalen Bereich liegt.",
+      "fields": {
+        "behavior": {
+          "name": "Auslösen, sobald",
+          "description": "Legt fest, ob der Auslöser für jede ausgewählte Pflanze einzeln oder nur einmal für die Gruppe ausgelöst wird."
+        }
+      }
+    },
+    "moisture_sensor_became_stale": {
+      "name": "Bodenfeuchtigkeitssensor liefert keine Daten mehr",
+      "description": "Löst aus, wenn der Bodenfeuchtigkeitssensor der Pflanze keine Updates mehr sendet.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange in diesem Zustand bleiben, bevor der Auslöser ausgelöst wird."
+        }
+      }
+    },
+    "moisture_sensor_became_fresh": {
+      "name": "Bodenfeuchtigkeitssensor liefert wieder Daten",
+      "description": "Löst aus, wenn der Bodenfeuchtigkeitssensor der Pflanze wieder Updates sendet.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange in diesem Zustand bleiben, bevor der Auslöser ausgelöst wird."
+        }
+      }
+    },
+    "conductivity_sensor_became_stale": {
+      "name": "Leitfähigkeitssensor liefert keine Daten mehr",
+      "description": "Löst aus, wenn der Leitfähigkeitssensor der Pflanze keine Updates mehr sendet.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange in diesem Zustand bleiben, bevor der Auslöser ausgelöst wird."
+        }
+      }
+    },
+    "conductivity_sensor_became_fresh": {
+      "name": "Leitfähigkeitssensor liefert wieder Daten",
+      "description": "Löst aus, wenn der Leitfähigkeitssensor der Pflanze wieder Updates sendet.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange in diesem Zustand bleiben, bevor der Auslöser ausgelöst wird."
+        }
+      }
+    },
+    "temperature_sensor_became_stale": {
+      "name": "Temperatursensor liefert keine Daten mehr",
+      "description": "Löst aus, wenn der Temperatursensor der Pflanze keine Updates mehr sendet.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange in diesem Zustand bleiben, bevor der Auslöser ausgelöst wird."
+        }
+      }
+    },
+    "temperature_sensor_became_fresh": {
+      "name": "Temperatursensor liefert wieder Daten",
+      "description": "Löst aus, wenn der Temperatursensor der Pflanze wieder Updates sendet.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange in diesem Zustand bleiben, bevor der Auslöser ausgelöst wird."
+        }
+      }
+    },
+    "soil_temperature_sensor_became_stale": {
+      "name": "Bodentemperatursensor liefert keine Daten mehr",
+      "description": "Löst aus, wenn der Bodentemperatursensor der Pflanze keine Updates mehr sendet.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange in diesem Zustand bleiben, bevor der Auslöser ausgelöst wird."
+        }
+      }
+    },
+    "soil_temperature_sensor_became_fresh": {
+      "name": "Bodentemperatursensor liefert wieder Daten",
+      "description": "Löst aus, wenn der Bodentemperatursensor der Pflanze wieder Updates sendet.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange in diesem Zustand bleiben, bevor der Auslöser ausgelöst wird."
+        }
+      }
+    },
+    "humidity_sensor_became_stale": {
+      "name": "Luftfeuchtigkeitssensor liefert keine Daten mehr",
+      "description": "Löst aus, wenn der Luftfeuchtigkeitssensor der Pflanze keine Updates mehr sendet.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange in diesem Zustand bleiben, bevor der Auslöser ausgelöst wird."
+        }
+      }
+    },
+    "humidity_sensor_became_fresh": {
+      "name": "Luftfeuchtigkeitssensor liefert wieder Daten",
+      "description": "Löst aus, wenn der Luftfeuchtigkeitssensor der Pflanze wieder Updates sendet.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange in diesem Zustand bleiben, bevor der Auslöser ausgelöst wird."
+        }
+      }
+    },
+    "illuminance_sensor_became_stale": {
+      "name": "Beleuchtungsstärkesensor liefert keine Daten mehr",
+      "description": "Löst aus, wenn der Beleuchtungsstärkesensor der Pflanze keine Updates mehr sendet.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange in diesem Zustand bleiben, bevor der Auslöser ausgelöst wird."
+        }
+      }
+    },
+    "illuminance_sensor_became_fresh": {
+      "name": "Beleuchtungsstärkesensor liefert wieder Daten",
+      "description": "Löst aus, wenn der Beleuchtungsstärkesensor der Pflanze wieder Updates sendet.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange in diesem Zustand bleiben, bevor der Auslöser ausgelöst wird."
+        }
+      }
+    },
+    "co2_sensor_became_stale": {
+      "name": "CO2-Sensor liefert keine Daten mehr",
+      "description": "Löst aus, wenn der CO2-Sensor der Pflanze keine Updates mehr sendet.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange in diesem Zustand bleiben, bevor der Auslöser ausgelöst wird."
+        }
+      }
+    },
+    "co2_sensor_became_fresh": {
+      "name": "CO2-Sensor liefert wieder Daten",
+      "description": "Löst aus, wenn der CO2-Sensor der Pflanze wieder Updates sendet.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange in diesem Zustand bleiben, bevor der Auslöser ausgelöst wird."
+        }
+      }
+    },
+    "watered": {
+      "name": "Pflanze gegossen",
+      "description": "Löst aus, wenn die Pflanze gegossen wird: erkannt an einem schnellen Anstieg der Bodenfeuchtigkeit oder an einem Gieß-Eintrag, der in ihrer To-do-Liste abgehakt wird."
+    },
+    "fertilized": {
+      "name": "Pflanze gedüngt",
+      "description": "Löst aus, wenn ein Dünge-Eintrag der Pflanze in ihrer To-do-Liste abgehakt wird."
+    },
+    "repotted": {
+      "name": "Pflanze umgetopft",
+      "description": "Löst aus, wenn ein Umtopf-Eintrag der Pflanze in ihrer To-do-Liste abgehakt wird."
+    },
+    "pruned": {
+      "name": "Pflanze zurückgeschnitten",
+      "description": "Löst aus, wenn ein Rückschnitt-Eintrag der Pflanze in ihrer To-do-Liste abgehakt wird."
+    }
+  },
+  "conditions": {
+    "has_problem": {
+      "name": "Hat ein Problem",
+      "description": "Ist erfüllt, solange die Pflanze ein aktives Problem hat."
+    },
+    "moisture_is_low": {
+      "name": "Bodenfeuchtigkeit ist zu niedrig",
+      "description": "Ist erfüllt, solange der Bodenfeuchtigkeit der Pflanze unter dem konfigurierten Minimalwert liegt."
+    },
+    "moisture_is_high": {
+      "name": "Bodenfeuchtigkeit ist zu hoch",
+      "description": "Ist erfüllt, solange der Bodenfeuchtigkeit der Pflanze über dem konfigurierten Maximalwert liegt."
+    },
+    "moisture_is_ok": {
+      "name": "Bodenfeuchtigkeit ist normal",
+      "description": "Ist erfüllt, solange der Bodenfeuchtigkeit der Pflanze im normalen Bereich liegt."
+    },
+    "conductivity_is_low": {
+      "name": "Leitfähigkeit ist zu niedrig",
+      "description": "Ist erfüllt, solange der Leitfähigkeit der Pflanze unter dem konfigurierten Minimalwert liegt."
+    },
+    "conductivity_is_high": {
+      "name": "Leitfähigkeit ist zu hoch",
+      "description": "Ist erfüllt, solange der Leitfähigkeit der Pflanze über dem konfigurierten Maximalwert liegt."
+    },
+    "conductivity_is_ok": {
+      "name": "Leitfähigkeit ist normal",
+      "description": "Ist erfüllt, solange der Leitfähigkeit der Pflanze im normalen Bereich liegt."
+    },
+    "temperature_is_low": {
+      "name": "Temperatur ist zu niedrig",
+      "description": "Ist erfüllt, solange der Temperatur der Pflanze unter dem konfigurierten Minimalwert liegt."
+    },
+    "temperature_is_high": {
+      "name": "Temperatur ist zu hoch",
+      "description": "Ist erfüllt, solange der Temperatur der Pflanze über dem konfigurierten Maximalwert liegt."
+    },
+    "temperature_is_ok": {
+      "name": "Temperatur ist normal",
+      "description": "Ist erfüllt, solange der Temperatur der Pflanze im normalen Bereich liegt."
+    },
+    "soil_temperature_is_low": {
+      "name": "Bodentemperatur ist zu niedrig",
+      "description": "Ist erfüllt, solange der Bodentemperatur der Pflanze unter dem konfigurierten Minimalwert liegt."
+    },
+    "soil_temperature_is_high": {
+      "name": "Bodentemperatur ist zu hoch",
+      "description": "Ist erfüllt, solange der Bodentemperatur der Pflanze über dem konfigurierten Maximalwert liegt."
+    },
+    "soil_temperature_is_ok": {
+      "name": "Bodentemperatur ist normal",
+      "description": "Ist erfüllt, solange der Bodentemperatur der Pflanze im normalen Bereich liegt."
+    },
+    "humidity_is_low": {
+      "name": "Luftfeuchtigkeit ist zu niedrig",
+      "description": "Ist erfüllt, solange der Luftfeuchtigkeit der Pflanze unter dem konfigurierten Minimalwert liegt."
+    },
+    "humidity_is_high": {
+      "name": "Luftfeuchtigkeit ist zu hoch",
+      "description": "Ist erfüllt, solange der Luftfeuchtigkeit der Pflanze über dem konfigurierten Maximalwert liegt."
+    },
+    "humidity_is_ok": {
+      "name": "Luftfeuchtigkeit ist normal",
+      "description": "Ist erfüllt, solange der Luftfeuchtigkeit der Pflanze im normalen Bereich liegt."
+    },
+    "illuminance_is_low": {
+      "name": "Beleuchtungsstärke ist zu niedrig",
+      "description": "Ist erfüllt, solange der Beleuchtungsstärke der Pflanze unter dem konfigurierten Minimalwert liegt."
+    },
+    "illuminance_is_high": {
+      "name": "Beleuchtungsstärke ist zu hoch",
+      "description": "Ist erfüllt, solange der Beleuchtungsstärke der Pflanze über dem konfigurierten Maximalwert liegt."
+    },
+    "illuminance_is_ok": {
+      "name": "Beleuchtungsstärke ist normal",
+      "description": "Ist erfüllt, solange der Beleuchtungsstärke der Pflanze im normalen Bereich liegt."
+    },
+    "co2_is_low": {
+      "name": "CO2-Wert ist zu niedrig",
+      "description": "Ist erfüllt, solange der CO2-Wert der Pflanze unter dem konfigurierten Minimalwert liegt."
+    },
+    "co2_is_high": {
+      "name": "CO2-Wert ist zu hoch",
+      "description": "Ist erfüllt, solange der CO2-Wert der Pflanze über dem konfigurierten Maximalwert liegt."
+    },
+    "co2_is_ok": {
+      "name": "CO2-Wert ist normal",
+      "description": "Ist erfüllt, solange der CO2-Wert der Pflanze im normalen Bereich liegt."
+    },
+    "dli_is_low": {
+      "name": "DLI-Wert ist zu niedrig",
+      "description": "Ist erfüllt, solange der DLI-Wert der Pflanze unter dem konfigurierten Minimalwert liegt."
+    },
+    "dli_is_high": {
+      "name": "DLI-Wert ist zu hoch",
+      "description": "Ist erfüllt, solange der DLI-Wert der Pflanze über dem konfigurierten Maximalwert liegt."
+    },
+    "dli_is_ok": {
+      "name": "DLI-Wert ist normal",
+      "description": "Ist erfüllt, solange der DLI-Wert der Pflanze im normalen Bereich liegt."
+    },
+    "vpd_is_low": {
+      "name": "VPD-Wert ist zu niedrig",
+      "description": "Ist erfüllt, solange der VPD-Wert der Pflanze unter dem konfigurierten Minimalwert liegt."
+    },
+    "vpd_is_high": {
+      "name": "VPD-Wert ist zu hoch",
+      "description": "Ist erfüllt, solange der VPD-Wert der Pflanze über dem konfigurierten Maximalwert liegt."
+    },
+    "vpd_is_ok": {
+      "name": "VPD-Wert ist normal",
+      "description": "Ist erfüllt, solange der VPD-Wert der Pflanze im normalen Bereich liegt."
+    },
+    "moisture_sensor_is_stale": {
+      "name": "Bodenfeuchtigkeitssensor liefert keine Daten",
+      "description": "Ist erfüllt, solange der Bodenfeuchtigkeitssensor der Pflanze für die konfigurierte Zeit keine Updates gesendet hat.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange keine Daten geliefert haben, damit die Bedingung erfüllt ist."
+        }
+      }
+    },
+    "conductivity_sensor_is_stale": {
+      "name": "Leitfähigkeitssensor liefert keine Daten",
+      "description": "Ist erfüllt, solange der Leitfähigkeitssensor der Pflanze für die konfigurierte Zeit keine Updates gesendet hat.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange keine Daten geliefert haben, damit die Bedingung erfüllt ist."
+        }
+      }
+    },
+    "temperature_sensor_is_stale": {
+      "name": "Temperatursensor liefert keine Daten",
+      "description": "Ist erfüllt, solange der Temperatursensor der Pflanze für die konfigurierte Zeit keine Updates gesendet hat.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange keine Daten geliefert haben, damit die Bedingung erfüllt ist."
+        }
+      }
+    },
+    "soil_temperature_sensor_is_stale": {
+      "name": "Bodentemperatursensor liefert keine Daten",
+      "description": "Ist erfüllt, solange der Bodentemperatursensor der Pflanze für die konfigurierte Zeit keine Updates gesendet hat.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange keine Daten geliefert haben, damit die Bedingung erfüllt ist."
+        }
+      }
+    },
+    "humidity_sensor_is_stale": {
+      "name": "Luftfeuchtigkeitssensor liefert keine Daten",
+      "description": "Ist erfüllt, solange der Luftfeuchtigkeitssensor der Pflanze für die konfigurierte Zeit keine Updates gesendet hat.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange keine Daten geliefert haben, damit die Bedingung erfüllt ist."
+        }
+      }
+    },
+    "illuminance_sensor_is_stale": {
+      "name": "Beleuchtungsstärkesensor liefert keine Daten",
+      "description": "Ist erfüllt, solange der Beleuchtungsstärkesensor der Pflanze für die konfigurierte Zeit keine Updates gesendet hat.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange keine Daten geliefert haben, damit die Bedingung erfüllt ist."
+        }
+      }
+    },
+    "co2_sensor_is_stale": {
+      "name": "CO2-Sensor liefert keine Daten",
+      "description": "Ist erfüllt, solange der CO2-Sensor der Pflanze für die konfigurierte Zeit keine Updates gesendet hat.",
+      "fields": {
+        "for": {
+          "name": "Für mindestens",
+          "description": "Der Sensor muss mindestens so lange keine Daten geliefert haben, damit die Bedingung erfüllt ist."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "platform_setup_failed": {
+      "message": "Die Pflanzen-Entitätsplattform konnte nicht eingerichtet werden."
+    },
+    "plant_entity_not_added": {
+      "message": "Die Pflanzenentität {entity_id} wurde nicht zu Home Assistant hinzugefügt, möglicherweise weil ihre eindeutige ID bereits verwendet wird."
+    },
+    "care_date_in_future": {
+      "message": "Das Pflegedatum {date} liegt in der Zukunft."
+    },
+    "plant_not_found": {
+      "message": "{entity_id} ist keine eingerichtete Pflanze."
+    },
+    "no_plant_targeted": {
+      "message": "Es wurde keine Pflanze ausgewählt."
+    },
+    "care_tasks_starting": {
+      "message": "Die Pflegeaufgaben von {entity_id} werden noch gestartet; versuche es gleich noch einmal."
+    }
+  },
+  "issues": {
+    "other_flower_card": {
+      "title": "Flower Card ist doppelt installiert",
+      "description": "Die Flower Card wird jetzt mit der Integration Plant Monitor mitgeliefert. Deine Dashboards laden außerdem eine weitere Kopie: {urls}\n\nEntferne diese Kopie: Deinstalliere Flower Card im Marketplace (vor Home Assistant 2026.11 in HACS) oder lösche die Ressource, die du selbst hinzugefügt hast (unter Einstellungen → Dashboards → Ressourcen oder in den `lovelace`-Ressourcen deiner YAML-Konfiguration). Deine Dashboards funktionieren in der Zwischenzeit weiter. Plant Monitor übernimmt, sobald die andere Kopie entfernt ist; wenn deine Ressourcen in YAML stehen, starte Home Assistant zuerst neu. Lade den Browser anschließend neu."
+    },
+    "missing_flower_card": {
+      "title": "Eine Dashboard-Ressource verweist auf eine entfernte Flower Card",
+      "description": "Deine Dashboard-Ressourcen führen noch eine Flower Card auf, deren Datei nicht mehr existiert: {urls}\n\nDieser Eintrag zählt nicht mehr als installierte Karte und hindert Plant Monitor daher nicht daran, die eigene zu laden. Lösche die übrig gebliebene Ressource unter Einstellungen → Dashboards → Ressourcen oder in den `lovelace`-Ressourcen deiner YAML-Konfiguration, damit der Browser nicht mehr nach der fehlenden Datei fragt."
+    },
+    "care_todo_list_missing": {
+      "title": "Die To-do-Liste für {plant_name} ist verschwunden",
+      "description": "Die Pflegeaufgaben von **{plant_name}** werden in `{todo_list}` geführt, die es nicht mehr gibt. Wähle eine andere Liste oder schalte die Pflegeaufgaben aus unter Einstellungen → Geräte & Dienste → Plant Monitor → {plant_name} → Konfigurieren → Pflegeaufgaben."
+    },
+    "care_todo_list_unsupported": {
+      "title": "Die To-do-Liste für {plant_name} kann keine Pflegeeinträge aufnehmen",
+      "description": "Die Pflegeaufgaben von **{plant_name}** werden in `{todo_list}` geführt, der Folgendes fehlt: {missing}. Wähle eine andere Liste oder schalte die Pflegeaufgaben aus unter Einstellungen → Geräte & Dienste → Plant Monitor → {plant_name} → Konfigurieren → Pflegeaufgaben."
+    }
+  },
+  "common": {
+    "care_item_water": "{name} gießen",
+    "care_item_fertilize": "{name} düngen",
+    "care_item_repot": "{name} umtopfen",
+    "care_item_prune": "{name} zurückschneiden"
+  },
+  "selector": {
+    "care_type": {
+      "options": {
+        "water": "Gießen",
+        "fertilize": "Düngen",
+        "repot": "Umtopfen",
+        "prune": "Zurückschneiden"
       }
     }
   },

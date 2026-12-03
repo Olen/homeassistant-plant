@@ -39,7 +39,21 @@
         "name": "Damptryksdeficit"
       },
       "next_watering": {
-        "name": "Næste vanding"
+        "name": "Næste vanding",
+        "state_attributes": {
+          "readings": {
+            "name": "Anvendte målinger"
+          },
+          "fit_error": {
+            "name": "Spredning omkring udtørringslinjen"
+          },
+          "margin_hours": {
+            "name": "Usikkerhed (± timer)"
+          },
+          "confident": {
+            "name": "Pålidelig nok til at tilføje vanding tidligt"
+          }
+        }
       },
       "plants_needing_attention": {
         "name": "Planter der kræver pleje",
@@ -116,6 +130,20 @@
       },
       "lux_to_ppfd": {
         "name": "Lux til PPFD faktor"
+      }
+    },
+    "event": {
+      "watered": {
+        "name": "Vandet"
+      },
+      "fertilized": {
+        "name": "Gødet"
+      },
+      "repotted": {
+        "name": "Omplantet"
+      },
+      "pruned": {
+        "name": "Beskåret"
       }
     }
   },
@@ -252,10 +280,11 @@
     "step": {
       "init": {
         "title": "Indstillinger",
-        "description": "**{plant_name}**",
+        "description": "**{plant_name}**\n\nPlejeopgaver: {care_todo_list}",
         "menu_options": {
           "plant_properties": "Planteegenskaber",
-          "replace_sensor": "Erstat sensorer"
+          "replace_sensor": "Erstat sensorer",
+          "care_tasks": "Plejeopgaver"
         }
       },
       "plant_properties": {
@@ -272,7 +301,7 @@
           "humidity_trigger": "Brug luftfugtighed som problemudløser",
           "conductivity_trigger": "Brug ledningsevne som problemudløser",
           "moisture_trigger": "Brug jordfugtighed som problemudløser",
-          "moisture_grace_period": "Moisture grace period after watering (seconds, 0-86400)",
+          "moisture_grace_period": "Respitperiode for jordfugtighed efter vanding (sekunder, 0-86400)",
           "temperature_trigger": "Brug temperatur som problemudløser",
           "co2_trigger": "Brug CO2 som problemudløser",
           "soil_temperature_trigger": "Brug jordtemperatur som problemudløser",
@@ -287,7 +316,7 @@
       },
       "replace_sensor": {
         "title": "Erstat sensorer",
-        "description": "Replace external sensors for **{plant_name}**. Clear a field to remove that sensor.",
+        "description": "Erstat eksterne sensorer for **{plant_name}**. Ryd et felt for at fjerne den sensor.",
         "data": {
           "source_device": "Udfyld sensorer fra enhed",
           "temperature_sensor": "Temperatursensor",
@@ -301,7 +330,31 @@
         "data_description": {
           "source_device": "Vælg en enhed, f.eks. en jordsensor, og send formularen for at udfylde felterne nedenfor ud fra dens entiteter. Formularen åbner igen, så du kan gennemse dem, før du fortsætter; felter, du allerede har udfyldt, bevares."
         }
+      },
+      "care_tasks": {
+        "title": "Plejeopgaver",
+        "description": "Hold plejeopgaverne for **{plant_name}** i en opgaveliste. Vælg en eksisterende liste, eller skriv et navn for at oprette en ny. Planter, der bruger den samme liste, deler den.",
+        "data": {
+          "care_todo": "Brug denne opgaveliste",
+          "care_todo_new": "Eller opret en ny liste med navnet",
+          "water_interval": "Vand hver (dage, 0 = fra)",
+          "fertilize_interval": "Gød hver (dage, 0 = fra)",
+          "repot_interval": "Omplant hver (dage, 0 = fra)",
+          "prune_interval": "Beskær hver (dage, 0 = fra)",
+          "water_lead_days": "Tilføj vanding før den forudsagte tørre dag (dage, 0 = fra)"
+        },
+        "data_description": {
+          "care_todo": "Med en jordfugtighedssensor og dens problemudløser slået til tilføjes vanding, når jorden bliver tør, og krydses af, når vanding registreres. Det samme gælder gødning og ledningsevnesensoren. Ellers bruges et interval.",
+          "care_todo_new": "En ny lokal opgaveliste. Findes der allerede en liste med dette navn, bruges den. Lad feltet stå tomt for at bruge listen valgt ovenfor.",
+          "water_lead_days": "Med en jordfugtighedssensor forudsiger planten, hvornår jorden bliver tør. Når en pålidelig forudsigelse er så tæt på, tilføjes vandingen med den forudsagte dato. Tør jord tilføjer den stadig med det samme."
+        }
       }
+    },
+    "error": {
+      "todo_list_not_created": "Opgavelisten kunne ikke oprettes.",
+      "todo_list_pick_or_create": "Vælg en eksisterende liste, eller skriv et navn til en ny, ikke begge dele.",
+      "todo_list_missing": "Denne opgaveliste findes ikke.",
+      "todo_list_unsupported": "Denne opgaveliste kan ikke indeholde plejeopgaver; den mangler: {missing}."
     }
   },
   "services": {
@@ -317,6 +370,706 @@
           "name": "Sensorentitet",
           "description": "Entitets-ID for den nye sensor. Lad være tom for at fjerne sensoren."
         }
+      }
+    },
+    "mark_cared": {
+      "name": "Markér som plejet",
+      "description": "Registrerer, at en plante er blevet vandet, gødet, omplantet eller beskåret, i dag eller på en tidligere dag. Krydser den åbne plejeopgave af og planlægger den næste ud fra den dag.",
+      "fields": {
+        "care": {
+          "name": "Pleje",
+          "description": "Hvad der blev gjort."
+        },
+        "date": {
+          "name": "Dato",
+          "description": "Dagen, det blev gjort. Lad feltet stå tomt for i dag; den kan ikke ligge i fremtiden."
+        }
+      }
+    }
+  },
+  "triggers": {
+    "problem_detected": {
+      "name": "Problem registreret",
+      "description": "Udløses, når planten får et problem (en måling krydser sin grænseværdi).",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "problem_cleared": {
+      "name": "Problem løst",
+      "description": "Udløses, når plantens sidste problem er løst, og alle målinger er normale igen.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "moisture_became_low": {
+      "name": "Jordfugtighed blev lav",
+      "description": "Udløses, når plantens jordfugtighed falder under det konfigurerede minimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "moisture_became_high": {
+      "name": "Jordfugtighed blev høj",
+      "description": "Udløses, når plantens jordfugtighed stiger over det konfigurerede maksimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "moisture_became_ok": {
+      "name": "Jordfugtighed blev normal",
+      "description": "Udløses, når plantens jordfugtighed vender tilbage til det normale område.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "conductivity_became_low": {
+      "name": "Ledningsevne blev lav",
+      "description": "Udløses, når plantens ledningsevne falder under det konfigurerede minimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "conductivity_became_high": {
+      "name": "Ledningsevne blev høj",
+      "description": "Udløses, når plantens ledningsevne stiger over det konfigurerede maksimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "conductivity_became_ok": {
+      "name": "Ledningsevne blev normal",
+      "description": "Udløses, når plantens ledningsevne vender tilbage til det normale område.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "temperature_became_low": {
+      "name": "Temperatur blev lav",
+      "description": "Udløses, når plantens temperatur falder under det konfigurerede minimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "temperature_became_high": {
+      "name": "Temperatur blev høj",
+      "description": "Udløses, når plantens temperatur stiger over det konfigurerede maksimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "temperature_became_ok": {
+      "name": "Temperatur blev normal",
+      "description": "Udløses, når plantens temperatur vender tilbage til det normale område.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "soil_temperature_became_low": {
+      "name": "Jordtemperatur blev lav",
+      "description": "Udløses, når plantens jordtemperatur falder under det konfigurerede minimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "soil_temperature_became_high": {
+      "name": "Jordtemperatur blev høj",
+      "description": "Udløses, når plantens jordtemperatur stiger over det konfigurerede maksimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "soil_temperature_became_ok": {
+      "name": "Jordtemperatur blev normal",
+      "description": "Udløses, når plantens jordtemperatur vender tilbage til det normale område.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "humidity_became_low": {
+      "name": "Luftfugtighed blev lav",
+      "description": "Udløses, når plantens luftfugtighed falder under det konfigurerede minimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "humidity_became_high": {
+      "name": "Luftfugtighed blev høj",
+      "description": "Udløses, når plantens luftfugtighed stiger over det konfigurerede maksimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "humidity_became_ok": {
+      "name": "Luftfugtighed blev normal",
+      "description": "Udløses, når plantens luftfugtighed vender tilbage til det normale område.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "illuminance_became_low": {
+      "name": "Belysningsstyrke blev lav",
+      "description": "Udløses, når plantens belysningsstyrke falder under det konfigurerede minimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "illuminance_became_high": {
+      "name": "Belysningsstyrke blev høj",
+      "description": "Udløses, når plantens belysningsstyrke stiger over det konfigurerede maksimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "illuminance_became_ok": {
+      "name": "Belysningsstyrke blev normal",
+      "description": "Udløses, når plantens belysningsstyrke vender tilbage til det normale område.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "co2_became_low": {
+      "name": "CO2-niveau blev lavt",
+      "description": "Udløses, når plantens CO2-niveau falder under det konfigurerede minimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "co2_became_high": {
+      "name": "CO2-niveau blev højt",
+      "description": "Udløses, når plantens CO2-niveau stiger over det konfigurerede maksimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "co2_became_ok": {
+      "name": "CO2-niveau blev normalt",
+      "description": "Udløses, når plantens CO2-niveau vender tilbage til det normale område.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "dli_became_low": {
+      "name": "DLI blev lav",
+      "description": "Udløses, når plantens DLI falder under det konfigurerede minimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "dli_became_high": {
+      "name": "DLI blev høj",
+      "description": "Udløses, når plantens DLI stiger over det konfigurerede maksimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "dli_became_ok": {
+      "name": "DLI blev normal",
+      "description": "Udløses, når plantens DLI vender tilbage til det normale område.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "vpd_became_low": {
+      "name": "VPD blev lav",
+      "description": "Udløses, når plantens VPD falder under det konfigurerede minimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "vpd_became_high": {
+      "name": "VPD blev høj",
+      "description": "Udløses, når plantens VPD stiger over det konfigurerede maksimum.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "vpd_became_ok": {
+      "name": "VPD blev normal",
+      "description": "Udløses, når plantens VPD vender tilbage til det normale område.",
+      "fields": {
+        "behavior": {
+          "name": "Udløs når",
+          "description": "Om udløseren aktiveres for hver valgt plante eller kun én gang for gruppen."
+        }
+      }
+    },
+    "moisture_sensor_became_stale": {
+      "name": "Jordfugtighedsensor blev forældet",
+      "description": "Udløses, når plantens jordfugtighedsensor holder op med at sende opdateringer.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været i denne tilstand i mindst så lang tid, før udløseren aktiveres."
+        }
+      }
+    },
+    "moisture_sensor_became_fresh": {
+      "name": "Jordfugtighedsensor blev aktiv",
+      "description": "Udløses, når plantens jordfugtighedsensor begynder at sende opdateringer igen.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været i denne tilstand i mindst så lang tid, før udløseren aktiveres."
+        }
+      }
+    },
+    "conductivity_sensor_became_stale": {
+      "name": "Ledningsevnesensor blev forældet",
+      "description": "Udløses, når plantens ledningsevnesensor holder op med at sende opdateringer.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været i denne tilstand i mindst så lang tid, før udløseren aktiveres."
+        }
+      }
+    },
+    "conductivity_sensor_became_fresh": {
+      "name": "Ledningsevnesensor blev aktiv",
+      "description": "Udløses, når plantens ledningsevnesensor begynder at sende opdateringer igen.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været i denne tilstand i mindst så lang tid, før udløseren aktiveres."
+        }
+      }
+    },
+    "temperature_sensor_became_stale": {
+      "name": "Temperatursensor blev forældet",
+      "description": "Udløses, når plantens temperatursensor holder op med at sende opdateringer.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været i denne tilstand i mindst så lang tid, før udløseren aktiveres."
+        }
+      }
+    },
+    "temperature_sensor_became_fresh": {
+      "name": "Temperatursensor blev aktiv",
+      "description": "Udløses, når plantens temperatursensor begynder at sende opdateringer igen.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været i denne tilstand i mindst så lang tid, før udløseren aktiveres."
+        }
+      }
+    },
+    "soil_temperature_sensor_became_stale": {
+      "name": "Jordtemperatursensor blev forældet",
+      "description": "Udløses, når plantens jordtemperatursensor holder op med at sende opdateringer.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været i denne tilstand i mindst så lang tid, før udløseren aktiveres."
+        }
+      }
+    },
+    "soil_temperature_sensor_became_fresh": {
+      "name": "Jordtemperatursensor blev aktiv",
+      "description": "Udløses, når plantens jordtemperatursensor begynder at sende opdateringer igen.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været i denne tilstand i mindst så lang tid, før udløseren aktiveres."
+        }
+      }
+    },
+    "humidity_sensor_became_stale": {
+      "name": "Luftfugtighedsensor blev forældet",
+      "description": "Udløses, når plantens luftfugtighedsensor holder op med at sende opdateringer.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været i denne tilstand i mindst så lang tid, før udløseren aktiveres."
+        }
+      }
+    },
+    "humidity_sensor_became_fresh": {
+      "name": "Luftfugtighedsensor blev aktiv",
+      "description": "Udløses, når plantens luftfugtighedsensor begynder at sende opdateringer igen.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været i denne tilstand i mindst så lang tid, før udløseren aktiveres."
+        }
+      }
+    },
+    "illuminance_sensor_became_stale": {
+      "name": "Belysningsstyrkesensor blev forældet",
+      "description": "Udløses, når plantens belysningsstyrkesensor holder op med at sende opdateringer.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været i denne tilstand i mindst så lang tid, før udløseren aktiveres."
+        }
+      }
+    },
+    "illuminance_sensor_became_fresh": {
+      "name": "Belysningsstyrkesensor blev aktiv",
+      "description": "Udløses, når plantens belysningsstyrkesensor begynder at sende opdateringer igen.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været i denne tilstand i mindst så lang tid, før udløseren aktiveres."
+        }
+      }
+    },
+    "co2_sensor_became_stale": {
+      "name": "CO2-sensor blev forældet",
+      "description": "Udløses, når plantens CO2-sensor holder op med at sende opdateringer.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været i denne tilstand i mindst så lang tid, før udløseren aktiveres."
+        }
+      }
+    },
+    "co2_sensor_became_fresh": {
+      "name": "CO2-sensor blev aktiv",
+      "description": "Udløses, når plantens CO2-sensor begynder at sende opdateringer igen.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været i denne tilstand i mindst så lang tid, før udløseren aktiveres."
+        }
+      }
+    },
+    "watered": {
+      "name": "Plante vandet",
+      "description": "Udløses, når planten vandes: registreret ud fra en hurtig stigning i jordfugtigheden eller en vandingsopgave, der krydses af i dens opgaveliste."
+    },
+    "fertilized": {
+      "name": "Plante gødet",
+      "description": "Udløses, når en gødningsopgave for planten krydses af i dens opgaveliste."
+    },
+    "repotted": {
+      "name": "Plante omplantet",
+      "description": "Udløses, når en omplantningsopgave for planten krydses af i dens opgaveliste."
+    },
+    "pruned": {
+      "name": "Plante beskåret",
+      "description": "Udløses, når en beskæringsopgave for planten krydses af i dens opgaveliste."
+    }
+  },
+  "conditions": {
+    "has_problem": {
+      "name": "Har et problem",
+      "description": "Er opfyldt, så længe planten har et aktivt problem."
+    },
+    "moisture_is_low": {
+      "name": "Jordfugtighed er lav",
+      "description": "Er opfyldt, så længe plantens jordfugtighed er under det konfigurerede minimum."
+    },
+    "moisture_is_high": {
+      "name": "Jordfugtighed er høj",
+      "description": "Er opfyldt, så længe plantens jordfugtighed er over det konfigurerede maksimum."
+    },
+    "moisture_is_ok": {
+      "name": "Jordfugtighed er normal",
+      "description": "Er opfyldt, så længe plantens jordfugtighed er inden for det normale område."
+    },
+    "conductivity_is_low": {
+      "name": "Ledningsevne er lav",
+      "description": "Er opfyldt, så længe plantens ledningsevne er under det konfigurerede minimum."
+    },
+    "conductivity_is_high": {
+      "name": "Ledningsevne er høj",
+      "description": "Er opfyldt, så længe plantens ledningsevne er over det konfigurerede maksimum."
+    },
+    "conductivity_is_ok": {
+      "name": "Ledningsevne er normal",
+      "description": "Er opfyldt, så længe plantens ledningsevne er inden for det normale område."
+    },
+    "temperature_is_low": {
+      "name": "Temperatur er lav",
+      "description": "Er opfyldt, så længe plantens temperatur er under det konfigurerede minimum."
+    },
+    "temperature_is_high": {
+      "name": "Temperatur er høj",
+      "description": "Er opfyldt, så længe plantens temperatur er over det konfigurerede maksimum."
+    },
+    "temperature_is_ok": {
+      "name": "Temperatur er normal",
+      "description": "Er opfyldt, så længe plantens temperatur er inden for det normale område."
+    },
+    "soil_temperature_is_low": {
+      "name": "Jordtemperatur er lav",
+      "description": "Er opfyldt, så længe plantens jordtemperatur er under det konfigurerede minimum."
+    },
+    "soil_temperature_is_high": {
+      "name": "Jordtemperatur er høj",
+      "description": "Er opfyldt, så længe plantens jordtemperatur er over det konfigurerede maksimum."
+    },
+    "soil_temperature_is_ok": {
+      "name": "Jordtemperatur er normal",
+      "description": "Er opfyldt, så længe plantens jordtemperatur er inden for det normale område."
+    },
+    "humidity_is_low": {
+      "name": "Luftfugtighed er lav",
+      "description": "Er opfyldt, så længe plantens luftfugtighed er under det konfigurerede minimum."
+    },
+    "humidity_is_high": {
+      "name": "Luftfugtighed er høj",
+      "description": "Er opfyldt, så længe plantens luftfugtighed er over det konfigurerede maksimum."
+    },
+    "humidity_is_ok": {
+      "name": "Luftfugtighed er normal",
+      "description": "Er opfyldt, så længe plantens luftfugtighed er inden for det normale område."
+    },
+    "illuminance_is_low": {
+      "name": "Belysningsstyrke er lav",
+      "description": "Er opfyldt, så længe plantens belysningsstyrke er under det konfigurerede minimum."
+    },
+    "illuminance_is_high": {
+      "name": "Belysningsstyrke er høj",
+      "description": "Er opfyldt, så længe plantens belysningsstyrke er over det konfigurerede maksimum."
+    },
+    "illuminance_is_ok": {
+      "name": "Belysningsstyrke er normal",
+      "description": "Er opfyldt, så længe plantens belysningsstyrke er inden for det normale område."
+    },
+    "co2_is_low": {
+      "name": "CO2-niveau er lavt",
+      "description": "Er opfyldt, så længe plantens CO2-niveau er under det konfigurerede minimum."
+    },
+    "co2_is_high": {
+      "name": "CO2-niveau er højt",
+      "description": "Er opfyldt, så længe plantens CO2-niveau er over det konfigurerede maksimum."
+    },
+    "co2_is_ok": {
+      "name": "CO2-niveau er normalt",
+      "description": "Er opfyldt, så længe plantens CO2-niveau er inden for det normale område."
+    },
+    "dli_is_low": {
+      "name": "DLI er lav",
+      "description": "Er opfyldt, så længe plantens DLI er under det konfigurerede minimum."
+    },
+    "dli_is_high": {
+      "name": "DLI er høj",
+      "description": "Er opfyldt, så længe plantens DLI er over det konfigurerede maksimum."
+    },
+    "dli_is_ok": {
+      "name": "DLI er normal",
+      "description": "Er opfyldt, så længe plantens DLI er inden for det normale område."
+    },
+    "vpd_is_low": {
+      "name": "VPD er lav",
+      "description": "Er opfyldt, så længe plantens VPD er under det konfigurerede minimum."
+    },
+    "vpd_is_high": {
+      "name": "VPD er høj",
+      "description": "Er opfyldt, så længe plantens VPD er over det konfigurerede maksimum."
+    },
+    "vpd_is_ok": {
+      "name": "VPD er normal",
+      "description": "Er opfyldt, så længe plantens VPD er inden for det normale område."
+    },
+    "moisture_sensor_is_stale": {
+      "name": "Jordfugtighedsensor er forældet",
+      "description": "Er opfyldt, så længe plantens jordfugtighedsensor ikke har sendt opdateringer i den konfigurerede tid.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været forældet i mindst så lang tid, for at betingelsen er opfyldt."
+        }
+      }
+    },
+    "conductivity_sensor_is_stale": {
+      "name": "Ledningsevnesensor er forældet",
+      "description": "Er opfyldt, så længe plantens ledningsevnesensor ikke har sendt opdateringer i den konfigurerede tid.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været forældet i mindst så lang tid, for at betingelsen er opfyldt."
+        }
+      }
+    },
+    "temperature_sensor_is_stale": {
+      "name": "Temperatursensor er forældet",
+      "description": "Er opfyldt, så længe plantens temperatursensor ikke har sendt opdateringer i den konfigurerede tid.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været forældet i mindst så lang tid, for at betingelsen er opfyldt."
+        }
+      }
+    },
+    "soil_temperature_sensor_is_stale": {
+      "name": "Jordtemperatursensor er forældet",
+      "description": "Er opfyldt, så længe plantens jordtemperatursensor ikke har sendt opdateringer i den konfigurerede tid.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været forældet i mindst så lang tid, for at betingelsen er opfyldt."
+        }
+      }
+    },
+    "humidity_sensor_is_stale": {
+      "name": "Luftfugtighedsensor er forældet",
+      "description": "Er opfyldt, så længe plantens luftfugtighedsensor ikke har sendt opdateringer i den konfigurerede tid.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været forældet i mindst så lang tid, for at betingelsen er opfyldt."
+        }
+      }
+    },
+    "illuminance_sensor_is_stale": {
+      "name": "Belysningsstyrkesensor er forældet",
+      "description": "Er opfyldt, så længe plantens belysningsstyrkesensor ikke har sendt opdateringer i den konfigurerede tid.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været forældet i mindst så lang tid, for at betingelsen er opfyldt."
+        }
+      }
+    },
+    "co2_sensor_is_stale": {
+      "name": "CO2-sensor er forældet",
+      "description": "Er opfyldt, så længe plantens CO2-sensor ikke har sendt opdateringer i den konfigurerede tid.",
+      "fields": {
+        "for": {
+          "name": "I mindst",
+          "description": "Sensoren skal have været forældet i mindst så lang tid, for at betingelsen er opfyldt."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "platform_setup_failed": {
+      "message": "Plante-entitetsplatformen kunne ikke sættes op."
+    },
+    "plant_entity_not_added": {
+      "message": "Plante-entiteten {entity_id} blev ikke føjet til Home Assistant, muligvis fordi dens unikke ID allerede er i brug."
+    },
+    "care_date_in_future": {
+      "message": "Plejedatoen {date} ligger i fremtiden."
+    },
+    "plant_not_found": {
+      "message": "{entity_id} er ikke en plante, der er sat op."
+    },
+    "no_plant_targeted": {
+      "message": "Der blev ikke valgt nogen plante."
+    },
+    "care_tasks_starting": {
+      "message": "Plejeopgaverne for {entity_id} er stadig ved at starte; prøv igen om et øjeblik."
+    }
+  },
+  "issues": {
+    "other_flower_card": {
+      "title": "Flower card er installeret to gange",
+      "description": "Flower card følger nu med Plant Monitor-integrationen. Dine dashboards indlæser også en anden kopi: {urls}\n\nFjern den kopi: afinstaller Flower Card i Marketplace (HACS før Home Assistant 2026.11), eller slet den ressource, du selv har tilføjet (under Indstillinger → Dashboards → Ressourcer, eller fra `lovelace`-ressourcerne i din YAML-konfiguration). Dine dashboards fortsætter med at virke i mellemtiden. Plant Monitor overtager, så snart den anden kopi er væk; hvis dine ressourcer ligger i YAML, skal du først genstarte Home Assistant. Opdater browseren bagefter."
+    },
+    "missing_flower_card": {
+      "title": "En dashboard-ressource peger på et fjernet flower card",
+      "description": "Dine dashboard-ressourcer angiver stadig et flower card, hvis fil er væk: {urls}\n\nDen post tæller ikke længere som et installeret kort, så den forhindrer ikke Plant Monitor i at indlæse sit eget. Slet den efterladte ressource under Indstillinger → Dashboards → Ressourcer, eller fra `lovelace`-ressourcerne i din YAML-konfiguration, så browseren holder op med at bede om den manglende fil."
+    },
+    "care_todo_list_missing": {
+      "title": "Opgavelisten for {plant_name} er væk",
+      "description": "Plejeopgaverne for **{plant_name}** ligger i `{todo_list}`, som ikke længere findes. Vælg en anden liste, eller slå plejeopgaver fra under Indstillinger → Enheder og tjenester → Plant Monitor → {plant_name} → Konfigurer → Plejeopgaver."
+    },
+    "care_todo_list_unsupported": {
+      "title": "Opgavelisten for {plant_name} kan ikke indeholde plejeopgaver",
+      "description": "Plejeopgaverne for **{plant_name}** ligger i `{todo_list}`, som mangler: {missing}. Vælg en anden liste, eller slå plejeopgaver fra under Indstillinger → Enheder og tjenester → Plant Monitor → {plant_name} → Konfigurer → Plejeopgaver."
+    }
+  },
+  "common": {
+    "care_item_water": "Vand {name}",
+    "care_item_fertilize": "Gød {name}",
+    "care_item_repot": "Omplant {name}",
+    "care_item_prune": "Beskær {name}"
+  },
+  "selector": {
+    "care_type": {
+      "options": {
+        "water": "Vanding",
+        "fertilize": "Gødning",
+        "repot": "Omplantning",
+        "prune": "Beskæring"
       }
     }
   },

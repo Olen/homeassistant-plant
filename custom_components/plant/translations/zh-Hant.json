@@ -39,7 +39,21 @@
         "name": "飽和水氣壓差"
       },
       "next_watering": {
-        "name": "下次澆水"
+        "name": "下次澆水",
+        "state_attributes": {
+          "readings": {
+            "name": "使用的讀數"
+          },
+          "fit_error": {
+            "name": "乾燥趨勢線周圍的離散程度"
+          },
+          "margin_hours": {
+            "name": "不確定度（± 小時）"
+          },
+          "confident": {
+            "name": "足夠可靠，可提前加入澆水"
+          }
+        }
       },
       "plants_needing_attention": {
         "name": "需要照料的植物",
@@ -116,6 +130,20 @@
       },
       "lux_to_ppfd": {
         "name": "照度轉 PPFD 係數"
+      }
+    },
+    "event": {
+      "watered": {
+        "name": "已澆水"
+      },
+      "fertilized": {
+        "name": "已施肥"
+      },
+      "repotted": {
+        "name": "已換盆"
+      },
+      "pruned": {
+        "name": "已修剪"
       }
     }
   },
@@ -252,10 +280,11 @@
     "step": {
       "init": {
         "title": "選項",
-        "description": "設定 **{plant_name}** 的選項",
+        "description": "設定 **{plant_name}** 的選項\n\n養護任務：{care_todo_list}",
         "menu_options": {
           "plant_properties": "植物屬性",
-          "replace_sensor": "更換感測器"
+          "replace_sensor": "更換感測器",
+          "care_tasks": "養護任務"
         }
       },
       "plant_properties": {
@@ -277,6 +306,12 @@
           "co2_trigger": "以 CO2 作為問題觸發條件",
           "soil_temperature_trigger": "以土壤溫度作為問題觸發條件",
           "vpd_trigger": "以 VPD 作為問題觸發條件"
+        },
+        "data_description": {
+          "moisture_trigger": "同時決定澆水任務：勾選時，由濕度感測器建立和關閉澆水任務；未勾選時，澆水依照澆水間隔進行。",
+          "conductivity_trigger": "同時決定施肥任務：勾選時，由導電度感測器建立和關閉施肥任務；未勾選時，施肥依照施肥間隔進行。",
+          "illuminance_trigger": "光照問題也會標示植物養護卡片上的「光照與土壤」一列。",
+          "dli_trigger": "光照問題也會標示植物養護卡片上的「光照與土壤」一列。"
         }
       },
       "replace_sensor": {
@@ -295,7 +330,31 @@
         "data_description": {
           "source_device": "選擇一個裝置（例如土壤感測器）並送出表單，即可用它的實體填入下方欄位。表單會再次開啟，讓您在繼續之前檢查；已經設定的欄位會保留。"
         }
+      },
+      "care_tasks": {
+        "title": "養護任務",
+        "description": "將 **{plant_name}** 的養護任務保存在待辦清單中。選擇現有的清單，或輸入名稱以建立新清單。使用同一清單的植物會共用它。",
+        "data": {
+          "care_todo": "使用這個待辦清單",
+          "care_todo_new": "或建立新清單，名稱為",
+          "water_interval": "澆水間隔（天，0 = 關閉）",
+          "fertilize_interval": "施肥間隔（天，0 = 關閉）",
+          "repot_interval": "換盆間隔（天，0 = 關閉）",
+          "prune_interval": "修剪間隔（天，0 = 關閉）",
+          "water_lead_days": "在預測土壤變乾的日子之前先加入澆水（天，0 = 關閉）"
+        },
+        "data_description": {
+          "care_todo": "如果有濕度感測器且開啟了它的問題觸發條件，土壤變乾時會加入澆水任務，偵測到澆水後自動勾選完成。施肥與導電度感測器也是一樣。否則依照間隔進行。",
+          "care_todo_new": "新的 Local To-do 清單。如果已有同名清單，就會使用該清單。留空則使用上方選擇的清單。",
+          "water_lead_days": "有濕度感測器時，植物會預測土壤何時變乾。當可靠的預測距今不超過這個天數時，會以預測日期加入澆水任務。土壤已乾時仍會立即加入。"
+        }
       }
+    },
+    "error": {
+      "todo_list_not_created": "無法建立待辦清單。",
+      "todo_list_pick_or_create": "請選擇現有清單或輸入新清單的名稱，不能兩者都填。",
+      "todo_list_missing": "這個待辦清單不存在。",
+      "todo_list_unsupported": "這個待辦清單無法保存養護項目；它缺少：{missing}。"
     }
   },
   "services": {
@@ -310,6 +369,20 @@
         "new_sensor": {
           "name": "感測器實體",
           "description": "新感測器的實體 ID。留空即移除感測器。"
+        }
+      }
+    },
+    "mark_cared": {
+      "name": "標記為已養護",
+      "description": "記錄植物在今天或之前某天已澆水、施肥、換盆或修剪。勾選完成未完成的養護項目，並從那天起安排下一次。",
+      "fields": {
+        "care": {
+          "name": "養護",
+          "description": "做了什麼。"
+        },
+        "date": {
+          "name": "日期",
+          "description": "完成的日期。留空表示今天；不能是未來的日期。"
         }
       }
     }
@@ -610,7 +683,7 @@
       "description": "植物的土壤濕度感測器停止傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -620,7 +693,7 @@
       "description": "植物的土壤濕度感測器重新開始傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -630,7 +703,7 @@
       "description": "植物的導電度感測器停止傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -640,7 +713,7 @@
       "description": "植物的導電度感測器重新開始傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -650,7 +723,7 @@
       "description": "植物的溫度感測器停止傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -660,7 +733,7 @@
       "description": "植物的溫度感測器重新開始傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -670,7 +743,7 @@
       "description": "植物的土壤溫度感測器停止傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -680,7 +753,7 @@
       "description": "植物的土壤溫度感測器重新開始傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -690,7 +763,7 @@
       "description": "植物的空氣濕度感測器停止傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -700,7 +773,7 @@
       "description": "植物的空氣濕度感測器重新開始傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -710,7 +783,7 @@
       "description": "植物的照度感測器停止傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -720,7 +793,7 @@
       "description": "植物的照度感測器重新開始傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -730,7 +803,7 @@
       "description": "植物的 CO2 感測器停止傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
@@ -740,10 +813,26 @@
       "description": "植物的 CO2 感測器重新開始傳送更新時觸發。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須維持這個狀態至少這段時間，觸發器才會觸發。"
         }
       }
+    },
+    "watered": {
+      "name": "植物已澆水",
+      "description": "植物澆水時觸發：由土壤濕度快速上升偵測到，或其待辦清單中的澆水項目被勾選完成。"
+    },
+    "fertilized": {
+      "name": "植物已施肥",
+      "description": "植物待辦清單中的施肥項目被勾選完成時觸發。"
+    },
+    "repotted": {
+      "name": "植物已換盆",
+      "description": "植物待辦清單中的換盆項目被勾選完成時觸發。"
+    },
+    "pruned": {
+      "name": "植物已修剪",
+      "description": "植物待辦清單中的修剪項目被勾選完成時觸發。"
     }
   },
   "conditions": {
@@ -864,7 +953,7 @@
       "description": "植物的土壤濕度感測器超過設定時間未傳送更新時成立。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須停止更新至少這段時間，條件才會成立。"
         }
       }
@@ -874,7 +963,7 @@
       "description": "植物的導電度感測器超過設定時間未傳送更新時成立。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須停止更新至少這段時間，條件才會成立。"
         }
       }
@@ -884,7 +973,7 @@
       "description": "植物的溫度感測器超過設定時間未傳送更新時成立。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須停止更新至少這段時間，條件才會成立。"
         }
       }
@@ -894,7 +983,7 @@
       "description": "植物的土壤溫度感測器超過設定時間未傳送更新時成立。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須停止更新至少這段時間，條件才會成立。"
         }
       }
@@ -904,7 +993,7 @@
       "description": "植物的空氣濕度感測器超過設定時間未傳送更新時成立。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須停止更新至少這段時間，條件才會成立。"
         }
       }
@@ -914,7 +1003,7 @@
       "description": "植物的照度感測器超過設定時間未傳送更新時成立。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須停止更新至少這段時間，條件才會成立。"
         }
       }
@@ -924,7 +1013,7 @@
       "description": "植物的 CO2 感測器超過設定時間未傳送更新時成立。",
       "fields": {
         "for": {
-          "name": "持續",
+          "name": "至少持續",
           "description": "感測器必須停止更新至少這段時間，條件才會成立。"
         }
       }
@@ -936,6 +1025,18 @@
     },
     "plant_entity_not_added": {
       "message": "植物實體 {entity_id} 未加入 Home Assistant，可能是因為它的唯一 ID 已被使用。"
+    },
+    "care_date_in_future": {
+      "message": "養護日期 {date} 在未來。"
+    },
+    "plant_not_found": {
+      "message": "{entity_id} 不是已設定的植物。"
+    },
+    "no_plant_targeted": {
+      "message": "未選擇任何植物。"
+    },
+    "care_tasks_starting": {
+      "message": "{entity_id} 的養護任務仍在啟動中；請稍後再試。"
     }
   },
   "issues": {
@@ -946,6 +1047,30 @@
     "missing_flower_card": {
       "title": "儀表板資源指向已移除的 flower card",
       "description": "您的儀表板資源仍列著一個檔案已不存在的 flower card：{urls}\n\n這個項目已不算是已安裝的卡片，所以不會影響 Plant Monitor 載入自己的卡片。請在「設定 → 儀表板 → 資源」或 YAML 設定中的 `lovelace` 資源刪除這個殘留項目，瀏覽器就不會再去要求那個不存在的檔案。"
+    },
+    "care_todo_list_missing": {
+      "title": "{plant_name} 的待辦清單已不存在",
+      "description": "**{plant_name}** 的養護任務保存在 `{todo_list}` 中，但這個清單已不存在。請在「設定 → 裝置與服務 → Plant Monitor → {plant_name} → 設定 → 養護任務」中選擇其他清單或關閉養護任務。"
+    },
+    "care_todo_list_unsupported": {
+      "title": "{plant_name} 的待辦清單無法保存養護項目",
+      "description": "**{plant_name}** 的養護任務保存在 `{todo_list}` 中，但這個清單缺少：{missing}。請在「設定 → 裝置與服務 → Plant Monitor → {plant_name} → 設定 → 養護任務」中選擇其他清單或關閉養護任務。"
+    }
+  },
+  "common": {
+    "care_item_water": "替{name}澆水",
+    "care_item_fertilize": "替{name}施肥",
+    "care_item_repot": "替{name}換盆",
+    "care_item_prune": "修剪{name}"
+  },
+  "selector": {
+    "care_type": {
+      "options": {
+        "water": "澆水",
+        "fertilize": "施肥",
+        "repot": "換盆",
+        "prune": "修剪"
+      }
     }
   },
   "device": {

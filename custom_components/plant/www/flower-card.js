@@ -1,5 +1,5 @@
 /*! For license information please see flower-card.js.LICENSE.txt */
-(()=>{"use strict";const t=globalThis,e=t.ShadowRoot&&(void 0===t.ShadyCSS||t.ShadyCSS.nativeShadow)&&"adoptedStyleSheets"in Document.prototype&&"replace"in CSSStyleSheet.prototype,i=Symbol(),s=new WeakMap;class n{constructor(t,e,s){if(this._$cssResult$=!0,s!==i)throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");this.cssText=t,this.t=e}get styleSheet(){let t=this.o;const i=this.t;if(e&&void 0===t){const e=void 0!==i&&1===i.length;e&&(t=s.get(i)),void 0===t&&((this.o=t=new CSSStyleSheet).replaceSync(this.cssText),e&&s.set(i,t))}return t}toString(){return this.cssText}}const a=(i,s)=>{if(e)i.adoptedStyleSheets=s.map(t=>t instanceof CSSStyleSheet?t:t.styleSheet);else for(const e of s){const s=document.createElement("style"),n=t.litNonce;void 0!==n&&s.setAttribute("nonce",n),s.textContent=e.cssText,i.appendChild(s)}},o=e?t=>t:t=>t instanceof CSSStyleSheet?(t=>{let e="";for(const i of t.cssRules)e+=i.cssText;return(t=>new n("string"==typeof t?t:t+"",void 0,i))(e)})(t):t,{is:r,defineProperty:l,getOwnPropertyDescriptor:c,getOwnPropertyNames:d,getOwnPropertySymbols:h,getPrototypeOf:u}=Object,p=globalThis,g=p.trustedTypes,m=g?g.emptyScript:"",_=p.reactiveElementPolyfillSupport,f=(t,e)=>t,y={toAttribute(t,e){switch(e){case Boolean:t=t?m:null;break;case Object:case Array:t=null==t?t:JSON.stringify(t)}return t},fromAttribute(t,e){let i=t;switch(e){case Boolean:i=null!==t;break;case Number:i=null===t?null:Number(t);break;case Object:case Array:try{i=JSON.parse(t)}catch(t){i=null}}return i}},v=(t,e)=>!r(t,e),b={attribute:!0,type:String,converter:y,reflect:!1,useDefault:!1,hasChanged:v};Symbol.metadata??=Symbol("metadata"),p.litPropertyMetadata??=new WeakMap;class w extends HTMLElement{static addInitializer(t){this._$Ei(),(this.l??=[]).push(t)}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(t,e=b){if(e.state&&(e.attribute=!1),this._$Ei(),this.prototype.hasOwnProperty(t)&&((e=Object.create(e)).wrapped=!0),this.elementProperties.set(t,e),!e.noAccessor){const i=Symbol(),s=this.getPropertyDescriptor(t,i,e);void 0!==s&&l(this.prototype,t,s)}}static getPropertyDescriptor(t,e,i){const{get:s,set:n}=c(this.prototype,t)??{get(){return this[e]},set(t){this[e]=t}};return{get:s,set(e){const a=s?.call(this);n?.call(this,e),this.requestUpdate(t,a,i)},configurable:!0,enumerable:!0}}static getPropertyOptions(t){return this.elementProperties.get(t)??b}static _$Ei(){if(this.hasOwnProperty(f("elementProperties")))return;const t=u(this);t.finalize(),void 0!==t.l&&(this.l=[...t.l]),this.elementProperties=new Map(t.elementProperties)}static finalize(){if(this.hasOwnProperty(f("finalized")))return;if(this.finalized=!0,this._$Ei(),this.hasOwnProperty(f("properties"))){const t=this.properties,e=[...d(t),...h(t)];for(const i of e)this.createProperty(i,t[i])}const t=this[Symbol.metadata];if(null!==t){const e=litPropertyMetadata.get(t);if(void 0!==e)for(const[t,i]of e)this.elementProperties.set(t,i)}this._$Eh=new Map;for(const[t,e]of this.elementProperties){const i=this._$Eu(t,e);void 0!==i&&this._$Eh.set(i,t)}this.elementStyles=this.finalizeStyles(this.styles)}static finalizeStyles(t){const e=[];if(Array.isArray(t)){const i=new Set(t.flat(1/0).reverse());for(const t of i)e.unshift(o(t))}else void 0!==t&&e.push(o(t));return e}static _$Eu(t,e){const i=e.attribute;return!1===i?void 0:"string"==typeof i?i:"string"==typeof t?t.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=!1,this.hasUpdated=!1,this._$Em=null,this._$Ev()}_$Ev(){this._$ES=new Promise(t=>this.enableUpdating=t),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(t=>t(this))}addController(t){(this._$EO??=new Set).add(t),void 0!==this.renderRoot&&this.isConnected&&t.hostConnected?.()}removeController(t){this._$EO?.delete(t)}_$E_(){const t=new Map,e=this.constructor.elementProperties;for(const i of e.keys())this.hasOwnProperty(i)&&(t.set(i,this[i]),delete this[i]);t.size>0&&(this._$Ep=t)}createRenderRoot(){const t=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return a(t,this.constructor.elementStyles),t}connectedCallback(){this.renderRoot??=this.createRenderRoot(),this.enableUpdating(!0),this._$EO?.forEach(t=>t.hostConnected?.())}enableUpdating(t){}disconnectedCallback(){this._$EO?.forEach(t=>t.hostDisconnected?.())}attributeChangedCallback(t,e,i){this._$AK(t,i)}_$ET(t,e){const i=this.constructor.elementProperties.get(t),s=this.constructor._$Eu(t,i);if(void 0!==s&&!0===i.reflect){const n=(void 0!==i.converter?.toAttribute?i.converter:y).toAttribute(e,i.type);this._$Em=t,null==n?this.removeAttribute(s):this.setAttribute(s,n),this._$Em=null}}_$AK(t,e){const i=this.constructor,s=i._$Eh.get(t);if(void 0!==s&&this._$Em!==s){const t=i.getPropertyOptions(s),n="function"==typeof t.converter?{fromAttribute:t.converter}:void 0!==t.converter?.fromAttribute?t.converter:y;this._$Em=s;const a=n.fromAttribute(e,t.type);this[s]=a??this._$Ej?.get(s)??a,this._$Em=null}}requestUpdate(t,e,i,s=!1,n){if(void 0!==t){const a=this.constructor;if(!1===s&&(n=this[t]),i??=a.getPropertyOptions(t),!((i.hasChanged??v)(n,e)||i.useDefault&&i.reflect&&n===this._$Ej?.get(t)&&!this.hasAttribute(a._$Eu(t,i))))return;this.C(t,e,i)}!1===this.isUpdatePending&&(this._$ES=this._$EP())}C(t,e,{useDefault:i,reflect:s,wrapped:n},a){i&&!(this._$Ej??=new Map).has(t)&&(this._$Ej.set(t,a??e??this[t]),!0!==n||void 0!==a)||(this._$AL.has(t)||(this.hasUpdated||i||(e=void 0),this._$AL.set(t,e)),!0===s&&this._$Em!==t&&(this._$Eq??=new Set).add(t))}async _$EP(){this.isUpdatePending=!0;try{await this._$ES}catch(t){Promise.reject(t)}const t=this.scheduleUpdate();return null!=t&&await t,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??=this.createRenderRoot(),this._$Ep){for(const[t,e]of this._$Ep)this[t]=e;this._$Ep=void 0}const t=this.constructor.elementProperties;if(t.size>0)for(const[e,i]of t){const{wrapped:t}=i,s=this[e];!0!==t||this._$AL.has(e)||void 0===s||this.C(e,void 0,i,s)}}let t=!1;const e=this._$AL;try{t=this.shouldUpdate(e),t?(this.willUpdate(e),this._$EO?.forEach(t=>t.hostUpdate?.()),this.update(e)):this._$EM()}catch(e){throw t=!1,this._$EM(),e}t&&this._$AE(e)}willUpdate(t){}_$AE(t){this._$EO?.forEach(t=>t.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=!0,this.firstUpdated(t)),this.updated(t)}_$EM(){this._$AL=new Map,this.isUpdatePending=!1}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(t){return!0}update(t){this._$Eq&&=this._$Eq.forEach(t=>this._$ET(t,this[t])),this._$EM()}updated(t){}firstUpdated(t){}}w.elementStyles=[],w.shadowRootOptions={mode:"open"},w[f("elementProperties")]=new Map,w[f("finalized")]=new Map,_?.({ReactiveElement:w}),(p.reactiveElementVersions??=[]).push("2.1.2");const $=globalThis,x=t=>t,A=$.trustedTypes,M=A?A.createPolicy("lit-html",{createHTML:t=>t}):void 0,S="$lit$",D=`lit$${Math.random().toFixed(9).slice(2)}$`,E="?"+D,C=`<${E}>`,N=document,L=()=>N.createComment(""),I=t=>null===t||"object"!=typeof t&&"function"!=typeof t,k=Array.isArray,O="[ \t\n\f\r]",j=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,U=/-->/g,P=/>/g,T=RegExp(`>|${O}(?:([^\\s"'>=/]+)(${O}*=${O}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`,"g"),z=/'/g,H=/"/g,R=/^(?:script|style|textarea|title)$/i,B=t=>(e,...i)=>({_$litType$:t,strings:e,values:i}),F=B(1),W=(B(2),B(3),Symbol.for("lit-noChange")),V=Symbol.for("lit-nothing"),Q=new WeakMap,Y=N.createTreeWalker(N,129);function Z(t,e){if(!k(t)||!t.hasOwnProperty("raw"))throw Error("invalid template strings array");return void 0!==M?M.createHTML(e):e}const q=(t,e)=>{const i=t.length-1,s=[];let n,a=2===e?"<svg>":3===e?"<math>":"",o=j;for(let e=0;e<i;e++){const i=t[e];let r,l,c=-1,d=0;for(;d<i.length&&(o.lastIndex=d,l=o.exec(i),null!==l);)d=o.lastIndex,o===j?"!--"===l[1]?o=U:void 0!==l[1]?o=P:void 0!==l[2]?(R.test(l[2])&&(n=RegExp("</"+l[2],"g")),o=T):void 0!==l[3]&&(o=T):o===T?">"===l[0]?(o=n??j,c=-1):void 0===l[1]?c=-2:(c=o.lastIndex-l[2].length,r=l[1],o=void 0===l[3]?T:'"'===l[3]?H:z):o===H||o===z?o=T:o===U||o===P?o=j:(o=T,n=void 0);const h=o===T&&t[e+1].startsWith("/>")?" ":"";a+=o===j?i+C:c>=0?(s.push(r),i.slice(0,c)+S+i.slice(c)+D+h):i+D+(-2===c?e:h)}return[Z(t,a+(t[i]||"<?>")+(2===e?"</svg>":3===e?"</math>":"")),s]};class X{constructor({strings:t,_$litType$:e},i){let s;this.parts=[];let n=0,a=0;const o=t.length-1,r=this.parts,[l,c]=q(t,e);if(this.el=X.createElement(l,i),Y.currentNode=this.el.content,2===e||3===e){const t=this.el.content.firstChild;t.replaceWith(...t.childNodes)}for(;null!==(s=Y.nextNode())&&r.length<o;){if(1===s.nodeType){if(s.hasAttributes())for(const t of s.getAttributeNames())if(t.endsWith(S)){const e=c[a++],i=s.getAttribute(t).split(D),o=/([.?@])?(.*)/.exec(e);r.push({type:1,index:n,name:o[2],strings:i,ctor:"."===o[1]?et:"?"===o[1]?it:"@"===o[1]?st:tt}),s.removeAttribute(t)}else t.startsWith(D)&&(r.push({type:6,index:n}),s.removeAttribute(t));if(R.test(s.tagName)){const t=s.textContent.split(D),e=t.length-1;if(e>0){s.textContent=A?A.emptyScript:"";for(let i=0;i<e;i++)s.append(t[i],L()),Y.nextNode(),r.push({type:2,index:++n});s.append(t[e],L())}}}else if(8===s.nodeType)if(s.data===E)r.push({type:2,index:n});else{let t=-1;for(;-1!==(t=s.data.indexOf(D,t+1));)r.push({type:7,index:n}),t+=D.length-1}n++}}static createElement(t,e){const i=N.createElement("template");return i.innerHTML=t,i}}function J(t,e,i=t,s){if(e===W)return e;let n=void 0!==s?i._$Co?.[s]:i._$Cl;const a=I(e)?void 0:e._$litDirective$;return n?.constructor!==a&&(n?._$AO?.(!1),void 0===a?n=void 0:(n=new a(t),n._$AT(t,i,s)),void 0!==s?(i._$Co??=[])[s]=n:i._$Cl=n),void 0!==n&&(e=J(t,n._$AS(t,e.values),n,s)),e}class G{constructor(t,e){this._$AV=[],this._$AN=void 0,this._$AD=t,this._$AM=e}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(t){const{el:{content:e},parts:i}=this._$AD,s=(t?.creationScope??N).importNode(e,!0);Y.currentNode=s;let n=Y.nextNode(),a=0,o=0,r=i[0];for(;void 0!==r;){if(a===r.index){let e;2===r.type?e=new K(n,n.nextSibling,this,t):1===r.type?e=new r.ctor(n,r.name,r.strings,this,t):6===r.type&&(e=new nt(n,this,t)),this._$AV.push(e),r=i[++o]}a!==r?.index&&(n=Y.nextNode(),a++)}return Y.currentNode=N,s}p(t){let e=0;for(const i of this._$AV)void 0!==i&&(void 0!==i.strings?(i._$AI(t,i,e),e+=i.strings.length-2):i._$AI(t[e])),e++}}class K{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(t,e,i,s){this.type=2,this._$AH=V,this._$AN=void 0,this._$AA=t,this._$AB=e,this._$AM=i,this.options=s,this._$Cv=s?.isConnected??!0}get parentNode(){let t=this._$AA.parentNode;const e=this._$AM;return void 0!==e&&11===t?.nodeType&&(t=e.parentNode),t}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(t,e=this){t=J(this,t,e),I(t)?t===V||null==t||""===t?(this._$AH!==V&&this._$AR(),this._$AH=V):t!==this._$AH&&t!==W&&this._(t):void 0!==t._$litType$?this.$(t):void 0!==t.nodeType?this.T(t):(t=>k(t)||"function"==typeof t?.[Symbol.iterator])(t)?this.k(t):this._(t)}O(t){return this._$AA.parentNode.insertBefore(t,this._$AB)}T(t){this._$AH!==t&&(this._$AR(),this._$AH=this.O(t))}_(t){this._$AH!==V&&I(this._$AH)?this._$AA.nextSibling.data=t:this.T(N.createTextNode(t)),this._$AH=t}$(t){const{values:e,_$litType$:i}=t,s="number"==typeof i?this._$AC(t):(void 0===i.el&&(i.el=X.createElement(Z(i.h,i.h[0]),this.options)),i);if(this._$AH?._$AD===s)this._$AH.p(e);else{const t=new G(s,this),i=t.u(this.options);t.p(e),this.T(i),this._$AH=t}}_$AC(t){let e=Q.get(t.strings);return void 0===e&&Q.set(t.strings,e=new X(t)),e}k(t){k(this._$AH)||(this._$AH=[],this._$AR());const e=this._$AH;let i,s=0;for(const n of t)s===e.length?e.push(i=new K(this.O(L()),this.O(L()),this,this.options)):i=e[s],i._$AI(n),s++;s<e.length&&(this._$AR(i&&i._$AB.nextSibling,s),e.length=s)}_$AR(t=this._$AA.nextSibling,e){for(this._$AP?.(!1,!0,e);t!==this._$AB;){const e=x(t).nextSibling;x(t).remove(),t=e}}setConnected(t){void 0===this._$AM&&(this._$Cv=t,this._$AP?.(t))}}class tt{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(t,e,i,s,n){this.type=1,this._$AH=V,this._$AN=void 0,this.element=t,this.name=e,this._$AM=s,this.options=n,i.length>2||""!==i[0]||""!==i[1]?(this._$AH=Array(i.length-1).fill(new String),this.strings=i):this._$AH=V}_$AI(t,e=this,i,s){const n=this.strings;let a=!1;if(void 0===n)t=J(this,t,e,0),a=!I(t)||t!==this._$AH&&t!==W,a&&(this._$AH=t);else{const s=t;let o,r;for(t=n[0],o=0;o<n.length-1;o++)r=J(this,s[i+o],e,o),r===W&&(r=this._$AH[o]),a||=!I(r)||r!==this._$AH[o],r===V?t=V:t!==V&&(t+=(r??"")+n[o+1]),this._$AH[o]=r}a&&!s&&this.j(t)}j(t){t===V?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,t??"")}}class et extends tt{constructor(){super(...arguments),this.type=3}j(t){this.element[this.name]=t===V?void 0:t}}class it extends tt{constructor(){super(...arguments),this.type=4}j(t){this.element.toggleAttribute(this.name,!!t&&t!==V)}}class st extends tt{constructor(t,e,i,s,n){super(t,e,i,s,n),this.type=5}_$AI(t,e=this){if((t=J(this,t,e,0)??V)===W)return;const i=this._$AH,s=t===V&&i!==V||t.capture!==i.capture||t.once!==i.once||t.passive!==i.passive,n=t!==V&&(i===V||s);s&&this.element.removeEventListener(this.name,this,i),n&&this.element.addEventListener(this.name,this,t),this._$AH=t}handleEvent(t){"function"==typeof this._$AH?this._$AH.call(this.options?.host??this.element,t):this._$AH.handleEvent(t)}}class nt{constructor(t,e,i){this.element=t,this.type=6,this._$AN=void 0,this._$AM=e,this.options=i}get _$AU(){return this._$AM._$AU}_$AI(t){J(this,t)}}const at=$.litHtmlPolyfillSupport;at?.(X,K),($.litHtmlVersions??=[]).push("3.3.3");const ot=globalThis;class rt extends w{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0}createRenderRoot(){const t=super.createRenderRoot();return this.renderOptions.renderBefore??=t.firstChild,t}update(t){const e=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(t),this._$Do=((t,e,i)=>{const s=i?.renderBefore??e;let n=s._$litPart$;if(void 0===n){const t=i?.renderBefore??null;s._$litPart$=n=new K(e.insertBefore(L(),t),t,void 0,i??{})}return n._$AI(t),n})(e,this.renderRoot,this.renderOptions)}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(!0)}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(!1)}render(){return W}}rt._$litElement$=!0,rt.finalized=!0,ot.litElementHydrateSupport?.({LitElement:rt});const lt=ot.litElementPolyfillSupport;lt?.({LitElement:rt}),(ot.litElementVersions??=[]).push("4.2.2");const ct={attribute:!0,type:String,converter:y,reflect:!1,hasChanged:v},dt=(t=ct,e,i)=>{const{kind:s,metadata:n}=i;let a=globalThis.litPropertyMetadata.get(n);if(void 0===a&&globalThis.litPropertyMetadata.set(n,a=new Map),"setter"===s&&((t=Object.create(t)).wrapped=!0),a.set(i.name,t),"accessor"===s){const{name:s}=i;return{set(i){const n=e.get.call(this);e.set.call(this,i),this.requestUpdate(s,n,t,!0,i)},init(e){return void 0!==e&&this.C(s,void 0,t,e),e}}}if("setter"===s){const{name:s}=i;return function(i){const n=this[s];e.call(this,i),this.requestUpdate(s,n,t,!0,i)}}throw Error("Unsupported decorator location: "+s)};function ht(t){return(e,i)=>"object"==typeof i?dt(t,e,i):((t,e,i)=>{const s=e.hasOwnProperty(i);return e.constructor.createProperty(i,t),s?Object.getOwnPropertyDescriptor(e,i):void 0})(t,e,i)}function ut(t){return ht({...t,state:!0,attribute:!1})}const pt=((t,...e)=>{const s=1===t.length?t[0]:e.reduce((e,i,s)=>e+(t=>{if(!0===t._$cssResult$)return t.cssText;if("number"==typeof t)return t;throw Error("Value passed to 'css' function must be a 'css' function result: "+t+". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.")})(i)+t[s+1],t[0]);return new n(s,t,i)})`
+(()=>{"use strict";const e=globalThis,t=e.ShadowRoot&&(void 0===e.ShadyCSS||e.ShadyCSS.nativeShadow)&&"adoptedStyleSheets"in Document.prototype&&"replace"in CSSStyleSheet.prototype,n=Symbol(),a=new WeakMap;class i{constructor(e,t,a){if(this._$cssResult$=!0,a!==n)throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");this.cssText=e,this.t=t}get styleSheet(){let e=this.o;const n=this.t;if(t&&void 0===e){const t=void 0!==n&&1===n.length;t&&(e=a.get(n)),void 0===e&&((this.o=e=new CSSStyleSheet).replaceSync(this.cssText),t&&a.set(n,e))}return e}toString(){return this.cssText}}const s=(e,...t)=>{const a=1===e.length?e[0]:t.reduce((t,n,a)=>t+(e=>{if(!0===e._$cssResult$)return e.cssText;if("number"==typeof e)return e;throw Error("Value passed to 'css' function must be a 'css' function result: "+e+". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.")})(n)+e[a+1],e[0]);return new i(a,e,n)},r=(n,a)=>{if(t)n.adoptedStyleSheets=a.map(e=>e instanceof CSSStyleSheet?e:e.styleSheet);else for(const t of a){const a=document.createElement("style"),i=e.litNonce;void 0!==i&&a.setAttribute("nonce",i),a.textContent=t.cssText,n.appendChild(a)}},o=t?e=>e:e=>e instanceof CSSStyleSheet?(e=>{let t="";for(const n of e.cssRules)t+=n.cssText;return(e=>new i("string"==typeof e?e:e+"",void 0,n))(t)})(e):e,{is:l,defineProperty:c,getOwnPropertyDescriptor:d,getOwnPropertyNames:u,getOwnPropertySymbols:h,getPrototypeOf:g}=Object,p=globalThis,m=p.trustedTypes,_=m?m.emptyScript:"",f=p.reactiveElementPolyfillSupport,y=(e,t)=>e,w={toAttribute(e,t){switch(t){case Boolean:e=e?_:null;break;case Object:case Array:e=null==e?e:JSON.stringify(e)}return e},fromAttribute(e,t){let n=e;switch(t){case Boolean:n=null!==e;break;case Number:n=null===e?null:Number(e);break;case Object:case Array:try{n=JSON.parse(e)}catch(e){n=null}}return n}},b=(e,t)=>!l(e,t),v={attribute:!0,type:String,converter:w,reflect:!1,useDefault:!1,hasChanged:b};Symbol.metadata??=Symbol("metadata"),p.litPropertyMetadata??=new WeakMap;class $ extends HTMLElement{static addInitializer(e){this._$Ei(),(this.l??=[]).push(e)}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(e,t=v){if(t.state&&(t.attribute=!1),this._$Ei(),this.prototype.hasOwnProperty(e)&&((t=Object.create(t)).wrapped=!0),this.elementProperties.set(e,t),!t.noAccessor){const n=Symbol(),a=this.getPropertyDescriptor(e,n,t);void 0!==a&&c(this.prototype,e,a)}}static getPropertyDescriptor(e,t,n){const{get:a,set:i}=d(this.prototype,e)??{get(){return this[t]},set(e){this[t]=e}};return{get:a,set(t){const s=a?.call(this);i?.call(this,t),this.requestUpdate(e,s,n)},configurable:!0,enumerable:!0}}static getPropertyOptions(e){return this.elementProperties.get(e)??v}static _$Ei(){if(this.hasOwnProperty(y("elementProperties")))return;const e=g(this);e.finalize(),void 0!==e.l&&(this.l=[...e.l]),this.elementProperties=new Map(e.elementProperties)}static finalize(){if(this.hasOwnProperty(y("finalized")))return;if(this.finalized=!0,this._$Ei(),this.hasOwnProperty(y("properties"))){const e=this.properties,t=[...u(e),...h(e)];for(const n of t)this.createProperty(n,e[n])}const e=this[Symbol.metadata];if(null!==e){const t=litPropertyMetadata.get(e);if(void 0!==t)for(const[e,n]of t)this.elementProperties.set(e,n)}this._$Eh=new Map;for(const[e,t]of this.elementProperties){const n=this._$Eu(e,t);void 0!==n&&this._$Eh.set(n,e)}this.elementStyles=this.finalizeStyles(this.styles)}static finalizeStyles(e){const t=[];if(Array.isArray(e)){const n=new Set(e.flat(1/0).reverse());for(const e of n)t.unshift(o(e))}else void 0!==e&&t.push(o(e));return t}static _$Eu(e,t){const n=t.attribute;return!1===n?void 0:"string"==typeof n?n:"string"==typeof e?e.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=!1,this.hasUpdated=!1,this._$Em=null,this._$Ev()}_$Ev(){this._$ES=new Promise(e=>this.enableUpdating=e),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(e=>e(this))}addController(e){(this._$EO??=new Set).add(e),void 0!==this.renderRoot&&this.isConnected&&e.hostConnected?.()}removeController(e){this._$EO?.delete(e)}_$E_(){const e=new Map,t=this.constructor.elementProperties;for(const n of t.keys())this.hasOwnProperty(n)&&(e.set(n,this[n]),delete this[n]);e.size>0&&(this._$Ep=e)}createRenderRoot(){const e=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return r(e,this.constructor.elementStyles),e}connectedCallback(){this.renderRoot??=this.createRenderRoot(),this.enableUpdating(!0),this._$EO?.forEach(e=>e.hostConnected?.())}enableUpdating(e){}disconnectedCallback(){this._$EO?.forEach(e=>e.hostDisconnected?.())}attributeChangedCallback(e,t,n){this._$AK(e,n)}_$ET(e,t){const n=this.constructor.elementProperties.get(e),a=this.constructor._$Eu(e,n);if(void 0!==a&&!0===n.reflect){const i=(void 0!==n.converter?.toAttribute?n.converter:w).toAttribute(t,n.type);this._$Em=e,null==i?this.removeAttribute(a):this.setAttribute(a,i),this._$Em=null}}_$AK(e,t){const n=this.constructor,a=n._$Eh.get(e);if(void 0!==a&&this._$Em!==a){const e=n.getPropertyOptions(a),i="function"==typeof e.converter?{fromAttribute:e.converter}:void 0!==e.converter?.fromAttribute?e.converter:w;this._$Em=a;const s=i.fromAttribute(t,e.type);this[a]=s??this._$Ej?.get(a)??s,this._$Em=null}}requestUpdate(e,t,n,a=!1,i){if(void 0!==e){const s=this.constructor;if(!1===a&&(i=this[e]),n??=s.getPropertyOptions(e),!((n.hasChanged??b)(i,t)||n.useDefault&&n.reflect&&i===this._$Ej?.get(e)&&!this.hasAttribute(s._$Eu(e,n))))return;this.C(e,t,n)}!1===this.isUpdatePending&&(this._$ES=this._$EP())}C(e,t,{useDefault:n,reflect:a,wrapped:i},s){n&&!(this._$Ej??=new Map).has(e)&&(this._$Ej.set(e,s??t??this[e]),!0!==i||void 0!==s)||(this._$AL.has(e)||(this.hasUpdated||n||(t=void 0),this._$AL.set(e,t)),!0===a&&this._$Em!==e&&(this._$Eq??=new Set).add(e))}async _$EP(){this.isUpdatePending=!0;try{await this._$ES}catch(e){Promise.reject(e)}const e=this.scheduleUpdate();return null!=e&&await e,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??=this.createRenderRoot(),this._$Ep){for(const[e,t]of this._$Ep)this[e]=t;this._$Ep=void 0}const e=this.constructor.elementProperties;if(e.size>0)for(const[t,n]of e){const{wrapped:e}=n,a=this[t];!0!==e||this._$AL.has(t)||void 0===a||this.C(t,void 0,n,a)}}let e=!1;const t=this._$AL;try{e=this.shouldUpdate(t),e?(this.willUpdate(t),this._$EO?.forEach(e=>e.hostUpdate?.()),this.update(t)):this._$EM()}catch(t){throw e=!1,this._$EM(),t}e&&this._$AE(t)}willUpdate(e){}_$AE(e){this._$EO?.forEach(e=>e.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=!0,this.firstUpdated(e)),this.updated(e)}_$EM(){this._$AL=new Map,this.isUpdatePending=!1}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(e){return!0}update(e){this._$Eq&&=this._$Eq.forEach(e=>this._$ET(e,this[e])),this._$EM()}updated(e){}firstUpdated(e){}}$.elementStyles=[],$.shadowRootOptions={mode:"open"},$[y("elementProperties")]=new Map,$[y("finalized")]=new Map,f?.({ReactiveElement:$}),(p.reactiveElementVersions??=[]).push("2.1.2");const x=globalThis,k=e=>e,D=x.trustedTypes,z=D?D.createPolicy("lit-html",{createHTML:e=>e}):void 0,C="$lit$",A=`lit$${Math.random().toFixed(9).slice(2)}$`,M="?"+A,S=`<${M}>`,E=document,N=()=>E.createComment(""),T=e=>null===e||"object"!=typeof e&&"function"!=typeof e,I=Array.isArray,O="[ \t\n\f\r]",P=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,L=/-->/g,j=/>/g,U=RegExp(`>|${O}(?:([^\\s"'>=/]+)(${O}*=${O}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`,"g"),F=/'/g,B=/"/g,R=/^(?:script|style|textarea|title)$/i,H=e=>(t,...n)=>({_$litType$:e,strings:t,values:n}),Z=H(1),W=(H(2),H(3),Symbol.for("lit-noChange")),q=Symbol.for("lit-nothing"),V=new WeakMap,G=E.createTreeWalker(E,129);function Q(e,t){if(!I(e)||!e.hasOwnProperty("raw"))throw Error("invalid template strings array");return void 0!==z?z.createHTML(t):t}const Y=(e,t)=>{const n=e.length-1,a=[];let i,s=2===t?"<svg>":3===t?"<math>":"",r=P;for(let t=0;t<n;t++){const n=e[t];let o,l,c=-1,d=0;for(;d<n.length&&(r.lastIndex=d,l=r.exec(n),null!==l);)d=r.lastIndex,r===P?"!--"===l[1]?r=L:void 0!==l[1]?r=j:void 0!==l[2]?(R.test(l[2])&&(i=RegExp("</"+l[2],"g")),r=U):void 0!==l[3]&&(r=U):r===U?">"===l[0]?(r=i??P,c=-1):void 0===l[1]?c=-2:(c=r.lastIndex-l[2].length,o=l[1],r=void 0===l[3]?U:'"'===l[3]?B:F):r===B||r===F?r=U:r===L||r===j?r=P:(r=U,i=void 0);const u=r===U&&e[t+1].startsWith("/>")?" ":"";s+=r===P?n+S:c>=0?(a.push(o),n.slice(0,c)+C+n.slice(c)+A+u):n+A+(-2===c?t:u)}return[Q(e,s+(e[n]||"<?>")+(2===t?"</svg>":3===t?"</math>":"")),a]};class K{constructor({strings:e,_$litType$:t},n){let a;this.parts=[];let i=0,s=0;const r=e.length-1,o=this.parts,[l,c]=Y(e,t);if(this.el=K.createElement(l,n),G.currentNode=this.el.content,2===t||3===t){const e=this.el.content.firstChild;e.replaceWith(...e.childNodes)}for(;null!==(a=G.nextNode())&&o.length<r;){if(1===a.nodeType){if(a.hasAttributes())for(const e of a.getAttributeNames())if(e.endsWith(C)){const t=c[s++],n=a.getAttribute(e).split(A),r=/([.?@])?(.*)/.exec(t);o.push({type:1,index:i,name:r[2],strings:n,ctor:"."===r[1]?ne:"?"===r[1]?ae:"@"===r[1]?ie:te}),a.removeAttribute(e)}else e.startsWith(A)&&(o.push({type:6,index:i}),a.removeAttribute(e));if(R.test(a.tagName)){const e=a.textContent.split(A),t=e.length-1;if(t>0){a.textContent=D?D.emptyScript:"";for(let n=0;n<t;n++)a.append(e[n],N()),G.nextNode(),o.push({type:2,index:++i});a.append(e[t],N())}}}else if(8===a.nodeType)if(a.data===M)o.push({type:2,index:i});else{let e=-1;for(;-1!==(e=a.data.indexOf(A,e+1));)o.push({type:7,index:i}),e+=A.length-1}i++}}static createElement(e,t){const n=E.createElement("template");return n.innerHTML=e,n}}function X(e,t,n=e,a){if(t===W)return t;let i=void 0!==a?n._$Co?.[a]:n._$Cl;const s=T(t)?void 0:t._$litDirective$;return i?.constructor!==s&&(i?._$AO?.(!1),void 0===s?i=void 0:(i=new s(e),i._$AT(e,n,a)),void 0!==a?(n._$Co??=[])[a]=i:n._$Cl=i),void 0!==i&&(t=X(e,i._$AS(e,t.values),i,a)),t}class J{constructor(e,t){this._$AV=[],this._$AN=void 0,this._$AD=e,this._$AM=t}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(e){const{el:{content:t},parts:n}=this._$AD,a=(e?.creationScope??E).importNode(t,!0);G.currentNode=a;let i=G.nextNode(),s=0,r=0,o=n[0];for(;void 0!==o;){if(s===o.index){let t;2===o.type?t=new ee(i,i.nextSibling,this,e):1===o.type?t=new o.ctor(i,o.name,o.strings,this,e):6===o.type&&(t=new se(i,this,e)),this._$AV.push(t),o=n[++r]}s!==o?.index&&(i=G.nextNode(),s++)}return G.currentNode=E,a}p(e){let t=0;for(const n of this._$AV)void 0!==n&&(void 0!==n.strings?(n._$AI(e,n,t),t+=n.strings.length-2):n._$AI(e[t])),t++}}class ee{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(e,t,n,a){this.type=2,this._$AH=q,this._$AN=void 0,this._$AA=e,this._$AB=t,this._$AM=n,this.options=a,this._$Cv=a?.isConnected??!0}get parentNode(){let e=this._$AA.parentNode;const t=this._$AM;return void 0!==t&&11===e?.nodeType&&(e=t.parentNode),e}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(e,t=this){e=X(this,e,t),T(e)?e===q||null==e||""===e?(this._$AH!==q&&this._$AR(),this._$AH=q):e!==this._$AH&&e!==W&&this._(e):void 0!==e._$litType$?this.$(e):void 0!==e.nodeType?this.T(e):(e=>I(e)||"function"==typeof e?.[Symbol.iterator])(e)?this.k(e):this._(e)}O(e){return this._$AA.parentNode.insertBefore(e,this._$AB)}T(e){this._$AH!==e&&(this._$AR(),this._$AH=this.O(e))}_(e){this._$AH!==q&&T(this._$AH)?this._$AA.nextSibling.data=e:this.T(E.createTextNode(e)),this._$AH=e}$(e){const{values:t,_$litType$:n}=e,a="number"==typeof n?this._$AC(e):(void 0===n.el&&(n.el=K.createElement(Q(n.h,n.h[0]),this.options)),n);if(this._$AH?._$AD===a)this._$AH.p(t);else{const e=new J(a,this),n=e.u(this.options);e.p(t),this.T(n),this._$AH=e}}_$AC(e){let t=V.get(e.strings);return void 0===t&&V.set(e.strings,t=new K(e)),t}k(e){I(this._$AH)||(this._$AH=[],this._$AR());const t=this._$AH;let n,a=0;for(const i of e)a===t.length?t.push(n=new ee(this.O(N()),this.O(N()),this,this.options)):n=t[a],n._$AI(i),a++;a<t.length&&(this._$AR(n&&n._$AB.nextSibling,a),t.length=a)}_$AR(e=this._$AA.nextSibling,t){for(this._$AP?.(!1,!0,t);e!==this._$AB;){const t=k(e).nextSibling;k(e).remove(),e=t}}setConnected(e){void 0===this._$AM&&(this._$Cv=e,this._$AP?.(e))}}class te{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(e,t,n,a,i){this.type=1,this._$AH=q,this._$AN=void 0,this.element=e,this.name=t,this._$AM=a,this.options=i,n.length>2||""!==n[0]||""!==n[1]?(this._$AH=Array(n.length-1).fill(new String),this.strings=n):this._$AH=q}_$AI(e,t=this,n,a){const i=this.strings;let s=!1;if(void 0===i)e=X(this,e,t,0),s=!T(e)||e!==this._$AH&&e!==W,s&&(this._$AH=e);else{const a=e;let r,o;for(e=i[0],r=0;r<i.length-1;r++)o=X(this,a[n+r],t,r),o===W&&(o=this._$AH[r]),s||=!T(o)||o!==this._$AH[r],o===q?e=q:e!==q&&(e+=(o??"")+i[r+1]),this._$AH[r]=o}s&&!a&&this.j(e)}j(e){e===q?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,e??"")}}class ne extends te{constructor(){super(...arguments),this.type=3}j(e){this.element[this.name]=e===q?void 0:e}}class ae extends te{constructor(){super(...arguments),this.type=4}j(e){this.element.toggleAttribute(this.name,!!e&&e!==q)}}class ie extends te{constructor(e,t,n,a,i){super(e,t,n,a,i),this.type=5}_$AI(e,t=this){if((e=X(this,e,t,0)??q)===W)return;const n=this._$AH,a=e===q&&n!==q||e.capture!==n.capture||e.once!==n.once||e.passive!==n.passive,i=e!==q&&(n===q||a);a&&this.element.removeEventListener(this.name,this,n),i&&this.element.addEventListener(this.name,this,e),this._$AH=e}handleEvent(e){"function"==typeof this._$AH?this._$AH.call(this.options?.host??this.element,e):this._$AH.handleEvent(e)}}class se{constructor(e,t,n){this.element=e,this.type=6,this._$AN=void 0,this._$AM=t,this.options=n}get _$AU(){return this._$AM._$AU}_$AI(e){X(this,e)}}const re=x.litHtmlPolyfillSupport;re?.(K,ee),(x.litHtmlVersions??=[]).push("3.3.3");const oe=globalThis;class le extends ${constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0}createRenderRoot(){const e=super.createRenderRoot();return this.renderOptions.renderBefore??=e.firstChild,e}update(e){const t=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(e),this._$Do=((e,t,n)=>{const a=n?.renderBefore??t;let i=a._$litPart$;if(void 0===i){const e=n?.renderBefore??null;a._$litPart$=i=new ee(t.insertBefore(N(),e),e,void 0,n??{})}return i._$AI(e),i})(t,this.renderRoot,this.renderOptions)}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(!0)}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(!1)}render(){return W}}le._$litElement$=!0,le.finalized=!0,oe.litElementHydrateSupport?.({LitElement:le});const ce=oe.litElementPolyfillSupport;ce?.({LitElement:le}),(oe.litElementVersions??=[]).push("4.2.2");const de={attribute:!0,type:String,converter:w,reflect:!1,hasChanged:b},ue=(e=de,t,n)=>{const{kind:a,metadata:i}=n;let s=globalThis.litPropertyMetadata.get(i);if(void 0===s&&globalThis.litPropertyMetadata.set(i,s=new Map),"setter"===a&&((e=Object.create(e)).wrapped=!0),s.set(n.name,e),"accessor"===a){const{name:a}=n;return{set(n){const i=t.get.call(this);t.set.call(this,n),this.requestUpdate(a,i,e,!0,n)},init(t){return void 0!==t&&this.C(a,void 0,e,t),t}}}if("setter"===a){const{name:a}=n;return function(n){const i=this[a];t.call(this,n),this.requestUpdate(a,i,e,!0,n)}}throw Error("Unsupported decorator location: "+a)};function he(e){return(t,n)=>"object"==typeof n?ue(e,t,n):((e,t,n)=>{const a=t.hasOwnProperty(n);return t.constructor.createProperty(n,e),a?Object.getOwnPropertyDescriptor(t,n):void 0})(e,t,n)}function ge(e){return he({...e,state:!0,attribute:!1})}const pe=s`
 .card-margin-top {
   margin-top: 32px;
 }
@@ -94,10 +94,10 @@
   white-space: nowrap;
 }
 #name ha-icon {
-    color: rgb(240, 163, 163);
+    color: var(--error-color, #db4437);
 }
 .header > #species {
-  color: #8c96a5;
+  color: var(--secondary-text-color);
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -105,7 +105,7 @@
 }
 .header-compact > #species {
   line-height: 85%;
-  color: #8c96a5;
+  color: var(--secondary-text-color);
   font-size: 0.8em;
   margin-top: 0px;
   margin-right: 4px;
@@ -163,10 +163,10 @@
   height: 100%;
 }
 .meter > .good {
-  background-color: rgba(43,194,83,1);
+  background-color: var(--success-color, #43a047);
 }
 .meter > .bad {
-  background-color: rgba(240,163,163);
+  background-color: var(--error-color, #db4437);
 }
 .meter > .unavailable {
   background-color: rgba(158,158,158,1);
@@ -278,111 +278,698 @@
   max-height: 80vh;
   object-fit: contain;
 }
-.image-dialog-caption {
-  margin-top: 8px;
-  text-align: center;
-  color: var(--primary-text-color);
-  font-weight: 500;
+`,me=s`
+.care-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
-`;var gt,mt,_t,ft,yt,vt;!function(t){t.Full="full",t.Compact="compact"}(gt||(gt={})),function(t){t.language="language",t.system="system",t.comma_decimal="comma_decimal",t.decimal_comma="decimal_comma",t.space_comma="space_comma",t.none="none"}(mt||(mt={})),function(t){t.language="language",t.system="system",t.am_pm="12",t.twenty_four="24"}(_t||(_t={})),function(t){t.local="local",t.server="server"}(ft||(ft={})),function(t){t.language="language",t.system="system",t.DMY="DMY",t.MDY="MDY",t.YMD="YMD"}(yt||(yt={})),function(t){t.language="language",t.monday="monday",t.tuesday="tuesday",t.wednesday="wednesday",t.thursday="thursday",t.friday="friday",t.saturday="saturday",t.sunday="sunday"}(vt||(vt={}));const bt=(t,e)=>{const i=Object.assign({maximumFractionDigits:2},e);if("string"!=typeof t)return i;if(!e||!e.minimumFractionDigits&&!e.maximumFractionDigits){const e=t.indexOf(".")>-1?t.split(".")[1].length:0;i.minimumFractionDigits=e,i.maximumFractionDigits=e}return i},wt=(new Set(["fan","input_boolean","light","switch","group","automation"]),(t,e,i,s)=>{s=s||{},i=i??{};const n=new Event(e,{bubbles:void 0===s.bubbles||s.bubbles,cancelable:Boolean(s.cancelable),composed:void 0===s.composed||s.composed});return n.detail=i,t.dispatchEvent(n),n});new Set(["call-service","divider","section","weblink","cast","select"]);const $t={en:JSON.parse('{"moisture":"Soil moisture","conductivity":"Conductivity","temperature":"Temperature","illuminance":"Illuminance","humidity":"Air humidity","dli":"Daily light integral","dli_24h":"DLI (24h rolling)","co2":"CO2","soil_temperature":"Soil temperature","vpd":"Vapour pressure deficit","care":"Care","care_watering":"Watering","care_sunlight":"Sunlight","care_soil":"Soil","care_pruning":"Pruning","care_fertilization":"Fertilization","no_care_info":"No care information available.","settings_bars":"Bars","settings_care_info":"Care Info","settings_appearance":"Appearance","settings_entity":"Entity","settings_display_name":"Display Name","settings_display_type":"Display Type","settings_battery_sensor":"Battery Sensor","settings_show_bars":"Show Bars","settings_show_care_info":"Show Care Info","settings_hide_species":"Hide Species","settings_hide_image":"Hide Image","settings_hide_units":"Hide Units","settings_show_limits":"Show Min/Max Values","settings_full":"Full","settings_compact":"Compact"}'),de:JSON.parse('{"moisture":"Bodenfeuchtigkeit","conductivity":"Leitfähigkeit","temperature":"Temperatur","illuminance":"Beleuchtungsstärke","humidity":"Luftfeuchtigkeit","dli":"Tägliches Lichtintegral","dli_24h":"DLI (24h rollierend)","co2":"CO2","soil_temperature":"Bodentemperatur","vpd":"Dampfdruckdefizit","care":"Pflege","care_watering":"Bewässerung","care_sunlight":"Sonnenlicht","care_soil":"Erde","care_pruning":"Rückschnitt","care_fertilization":"Düngung","no_care_info":"Keine Pflegeinformationen verfügbar.","settings_bars":"Balken","settings_care_info":"Pflegeinfo","settings_appearance":"Darstellung","settings_entity":"Entität","settings_display_name":"Anzeigename","settings_display_type":"Darstellungstyp","settings_battery_sensor":"Batteriesensor","settings_show_bars":"Balken anzeigen","settings_show_care_info":"Pflegeinfos anzeigen","settings_hide_species":"Spezies ausblenden","settings_hide_image":"Bild ausblenden","settings_hide_units":"Einheiten ausblenden","settings_show_limits":"Min/Max-Werte anzeigen","settings_full":"Voll","settings_compact":"Kompakt"}'),nl:JSON.parse('{"moisture":"Bodemvochtigheid","conductivity":"Geleidbaarheid","temperature":"Temperatuur","illuminance":"Verlichtingssterkte","humidity":"Luchtvochtigheid","dli":"Dagelijkse lichtintegraal","dli_24h":"DLI (24u voortschrijdend)","co2":"CO2","soil_temperature":"Bodemtemperatuur","vpd":"Dampdrukdeficit","care":"Verzorging","care_watering":"Water geven","care_sunlight":"Zonlicht","care_soil":"Grond","care_pruning":"Snoeien","care_fertilization":"Bemesting","no_care_info":"Geen verzorgingsinformatie beschikbaar.","settings_bars":"Balken","settings_care_info":"Verzorgingsinfo","settings_appearance":"Weergave","settings_entity":"Entiteit","settings_display_name":"Weergavenaam","settings_display_type":"Weergavetype","settings_battery_sensor":"Batterijsensor","settings_show_bars":"Balken tonen","settings_show_care_info":"Verzorgingsinfo tonen","settings_hide_species":"Soortnaam verbergen","settings_hide_image":"Afbeelding verbergen","settings_hide_units":"Eenheden verbergen","settings_show_limits":"Min/Max-waarden tonen","settings_full":"Volledig","settings_compact":"Compact"}')},xt=(t,e="en")=>{var i;return(null===(i=null==t?void 0:t.locale)||void 0===i?void 0:i.language)||(null==t?void 0:t.language)||e},At=(t,e)=>{var i;const s=xt(t).toLowerCase().replace("_","-").split("-")[0];return(null===(i=$t[s])||void 0===i?void 0:i[e])||$t.en[e]||e},Mt="flower-card",St=["moisture","conductivity","temperature","illuminance","humidity","dli"],Dt=(t="en")=>[{label:At({language:t},"moisture"),value:"moisture"},{label:At({language:t},"conductivity"),value:"conductivity"},{label:At({language:t},"temperature"),value:"temperature"},{label:At({language:t},"illuminance"),value:"illuminance"},{label:At({language:t},"humidity"),value:"humidity"},{label:At({language:t},"dli"),value:"dli"},{label:At({language:t},"dli_24h"),value:"dli_24h"},{label:At({language:t},"co2"),value:"co2"},{label:At({language:t},"soil_temperature"),value:"soil_temperature"},{label:At({language:t},"vpd"),value:"vpd"}],Et=(Dt("en"),(t="en")=>[{label:At({language:t},"care_watering"),value:"care_watering"},{label:At({language:t},"care_sunlight"),value:"care_sunlight"},{label:At({language:t},"care_soil"),value:"care_soil"},{label:At({language:t},"care_pruning"),value:"care_pruning"},{label:At({language:t},"care_fertilization"),value:"care_fertilization"}]),Ct=Et("en"),Nt={care_watering:"mdi:watering-can-outline",care_sunlight:"mdi:white-balance-sunny",care_soil:"mdi:shovel",care_pruning:"mdi:content-cut",care_fertilization:"mdi:bottle-tonic-outline"};const Lt=(t,e)=>{wt(t,"hass-more-info",{entityId:e},{bubbles:!1,composed:!0})},It=t=>{var e;return null!==(e=null==t?void 0:t.startsWith("media-source://"))&&void 0!==e&&e},kt=t=>{if(!t)return!1;const[e,i]=t.split(".").map(Number);return e>2025||2025===e&&i>=11},Ot=(t,e,i)=>{var s;if("string"==typeof i&&i)return i;const n=t.formatEntityName;return"function"!=typeof n?e.attributes.friendly_name||e.entity_id:"object"==typeof i&&null!==i&&kt(null===(s=t.config)||void 0===s?void 0:s.version)?n(e,i):n(e)},jt=(t,e,i="en")=>t&&e&&0!==e.length?Et(i).filter(t=>e.includes(t.value)).map(e=>({key:e.value,label:e.label,icon:Nt[e.value],text:t[e.value]})).filter(t=>"string"==typeof t.text&&""!==t.text.trim()):[],Ut=t=>F`
-    ${t.map(t=>F`
+.care-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.care-icon-button {
+  background: none;
+  border: none;
+  padding: 4px;
+  cursor: pointer;
+  color: var(--secondary-text-color);
+}
+.care-snooze-menu {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 4px;
+}
+.care-snooze-date {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+.care-done-on {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.care-snooze-date input,
+.care-done-on input {
+  font: inherit;
+  font-size: 0.9em;
+  padding: 2px 6px;
+  color: var(--primary-text-color);
+  background: var(--card-background-color);
+  border: 1px solid var(--divider-color);
+  border-radius: 8px;
+}
+`,_e=s`
+.next-care {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 0 8px 8px;
+}
+.next-care-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--secondary-text-color);
+}
+.next-care-item ha-icon {
+  --mdc-icon-size: 20px;
+  margin-left: 5px;
+}
+.next-care-item.alert {
+  color: var(--error-color, #db4437);
+}
+.next-care-item.alert.warning {
+  color: var(--warning-color, #ffa600);
+}
+`,fe=s`
+:host {
+  display: block;
+}
+.care-body {
+  container-type: inline-size;
+}
+.care-rows {
+  display: grid;
+  grid-template-columns: 1fr;
+  padding: 4px 8px 8px;
+}
+@container (min-width: 460px) {
+  .care-rows {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 28px;
+  }
+  /* Keeps Light | Soil paired when Prune or Light is hidden */
+  .care-row-light {
+    grid-column: 1;
+  }
+  .care-row-soil {
+    grid-column: 2;
+  }
+}
+.care-row {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--divider-color, rgba(114, 114, 114, 0.25));
+}
+.care-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+.care-row-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.care-row-head ha-icon {
+  color: var(--secondary-text-color);
+  flex: none;
+}
+.care-row-title {
+  font-weight: 500;
+  flex: none;
+}
+.care-row-status {
+  color: var(--secondary-text-color);
+  flex: 1;
+  min-width: 0;
+}
+.care-row.alert {
+  background: rgba(var(--rgb-error-color, 219, 68, 55), 0.12);
+  border-bottom-color: transparent;
+  border-radius: 6px;
+  padding: 8px;
+  margin: 2px 0;
+}
+/* Folded rows sit as tight as the flower card's bars, so the two cards line up */
+.care-row.folded {
+  padding: 3px 4px;
+}
+.care-row.folded .care-row-head {
+  min-height: 28px;
+}
+.care-row.alert.folded {
+  padding: 3px 8px;
+  margin: 1px 0;
+}
+.care-row.alert .care-row-head ha-icon,
+.care-row.alert .care-row-title,
+.care-row.alert .care-row-status {
+  color: var(--error-color, #db4437);
+}
+.care-row.alert.warning {
+  background: rgba(var(--rgb-warning-color, 255, 166, 0), 0.12);
+}
+.care-row.alert.warning .care-row-head ha-icon,
+.care-row.alert.warning .care-row-title,
+.care-row.alert.warning .care-row-status {
+  color: var(--warning-color, #ffa600);
+}
+.care-row-sub {
+  color: var(--secondary-text-color);
+  font-size: 0.9em;
+  margin: 2px 0 0 32px;
+}
+.care-row .care-text {
+  margin: 4px 0 0 32px;
+}
+.care-progress {
+  height: 4px;
+  margin: 4px 0 0 32px;
+  border-radius: 2px;
+  background-color: var(--divider-color, rgba(114, 114, 114, 0.25));
+  overflow: hidden;
+}
+.care-progress > div {
+  height: 100%;
+  background-color: var(--primary-color);
+}
+.care-progress > div.moisture {
+  background-color: var(--info-color, #039be5);
+}
+.care-progress > div.overdue {
+  background-color: var(--error-color, #db4437);
+}
+.care-hint {
+  grid-column: 1 / -1;
+  padding: 8px 4px;
+  color: var(--secondary-text-color);
+}
+.care-all-good {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 0;
+  color: var(--secondary-text-color);
+}
+.care-all-good ha-icon {
+  --mdc-icon-size: 18px;
+  color: var(--success-color, #43a047);
+}
+`,ye=["water","fertilize","repot","prune"];function we(e){return ye.includes(e)}const be=[{value:"care_watering",row:"water"},{value:"care_fertilization",row:"fertilize"},{value:"care_repotting",row:"repot"},{value:"care_pruning",row:"prune"},{value:"care_sunlight",row:"light"},{value:"care_soil",row:"soil"}];function ve(e){const t=be.find(t=>t.row===e);if(void 0===t)throw new Error(`No show_care value selects the ${e} row`);return t.value}const $e={water:"care_watering",fertilize:"care_fertilization",repot:null,prune:"care_pruning",light:"care_sunlight",soil:"care_soil"},xe={moisture:"water",conductivity:"fertilize",illuminance:"light",dli:"light"},ke={water:"moisture",fertilize:"conductivity"},De=/^\d{4}-\d{2}-\d{2}$/,ze=864e5,Ce=new Map;function Ae(e,t){const n={};for(const a of function(e){let t=Ce.get(e);return void 0===t&&(t=new Intl.DateTimeFormat("en-US",{timeZone:e,hourCycle:"h23",year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric",second:"numeric"}),Ce.set(e,t)),t}(t).formatToParts(e))"literal"!==a.type&&(n[a.type]=Number(a.value));return{year:n.year,month:n.month,day:n.day,hour:n.hour,minute:n.minute,second:n.second}}function Me(e,t){if(De.test(e)){const[t,n,a]=e.split("-").map(Number);return{year:t,month:n,day:a}}const n=new Date(e);if(isNaN(n.getTime()))throw new Error(`Invalid date: ${e}`);return Ae(n,t)}function Se(e){return De.test(e)||!isNaN(new Date(e).getTime())}function Ee(e){const t={...e};return void 0===t.due||Se(t.due)||(console.warn(`Ignoring unparsable due date on to-do item ${e.uid}: ${e.due}`),delete t.due),void 0===t.completed||Se(t.completed)||(console.warn(`Ignoring unparsable completed date on to-do item ${e.uid}: ${e.completed}`),delete t.completed),t}function Ne(e){return Math.round(Date.UTC(e.year,e.month-1,e.day)/ze)}function Te(e){return Ae(e.now,e.timeZone)}function Ie(e,t){return Ne(Me(e,t))}function Oe(e){return new Date(e*ze).toISOString().slice(0,10)}function Pe(e,t){const n=Ae(e,t);return Date.UTC(n.year,n.month-1,n.day,n.hour,n.minute,n.second)-1e3*Math.floor(e.getTime()/1e3)}function Le(e,t,n){if(!e.description)return null;const a=e.description.split("\n").map(e=>e.trim());for(const e of ye)if(a.includes(`${t}${n}${e}`))return e;return null}function je(e,t){return Ie(e,t.timeZone)-Ne(Te(t))}function Ue(e,t,n){if(null===e||null===t)return null;const a=Ie(e,n.timeZone),i=Ie(t,n.timeZone),s=Ne(Te(n));return s>=i||i<=a?1:Math.max(0,(s-a)/(i-a))}function Fe(e,t){const n=Date.UTC(e.year,e.month-1,e.day,e.hour,e.minute,e.second),a=n-Pe(new Date(n),t);return new Date(n-Pe(new Date(a),t))}function Be(e,t,n){if(!De.test(t))throw new Error(`Not a date: ${t}`);if(null===e||De.test(e))return{due_date:t};const[a,i,s]=t.split("-").map(Number);return{due_datetime:Fe({...Ae(new Date(e),n.timeZone),year:a,month:i,day:s},n.timeZone).toISOString()}}function Re(e){return null===e.snooze||null===e.intervalDays||e.intervalDays<=0?null:e.intervalDays}function He(e,t,n){const a=Me(e,n);return new Date(a.year,a.month-1,a.day).toLocaleDateString(t,{day:"numeric",month:"short"})}function Ze(e,t){return Math.max(0,je(e,t))}function We(e,t){if(null===t)return null;const n=e[t]?.state;return void 0!==n&&Se(n)?n:null}function qe(e,t){const n={lastDone:{},nextWatering:null};if(null===e)return n;for(const a of ye){const i=We(t,e.events[a]);null!==i&&(n.lastDone[a]=i)}return n.nextWatering=We(t,e.next_watering),n}const Ve=be.map(e=>e.row);function Ge(e,t=Ve){const n=t.map(ve).join(", ");if(null==e||Array.isArray(e)&&0===e.length)return new Set(t);if(!Array.isArray(e))throw new Error(`show_care must be a list of: ${n}`);const a=new Set;for(const i of e){const e=be.find(e=>e.value===i);if(void 0===e||!t.includes(e.row))throw new Error(`Unknown show_care value "${i}". Valid values: ${n}`);a.add(e.row)}return a}function Qe(e){return"compact"===e?"compact":"full"}function Ye(e,t){const n=$e[e];if(null===n)return[];const a=t[n];return"string"==typeof a&&""!==a.trim()?[a]:[]}function Ke(e){let t=null;for(const n of e)n.completed&&(null===t||new Date(n.completed).getTime()>new Date(t).getTime())&&(t=n.completed);return t}function Xe(e,t){const n=je(e,t);return n<0?{kind:"overdue",days:-n}:0===n?{kind:"due_today"}:{kind:"due",days:n,date:De.test(e)?e:Oe(Ie(e,t.timeZone))}}function Je(e){return"overdue"===e.kind||"due_today"===e.kind?"error":"snoozed"===e.kind||"awaiting_sensor"===e.kind?"warning":null}function et(e){return null===e.alert?"":`alert ${e.alert}`}function tt(e){return{uid:e.uid,due:e.due??null}}function nt(e,t){return je(e,t)<=2}function at(e,t){let n=null;for(const a of e){const e=a.due??Oe(Ne(Te(t)));(null===n||Ie(e,t.timeZone)<Ie(n,t.timeZone))&&(n=e)}return n}function it(e){if("number"!=typeof e&&"string"!=typeof e)return null;if("string"==typeof e&&""===e.trim())return null;const t=Number(e);return Number.isFinite(t)?t:null}function st(e){if("object"!=typeof e||null===e)return null;const t=e,n=it(t.current),a=it(t.min),i=it(t.max);return null===n||null===a||null===i?null:{current:n,min:a,max:i,unit:"string"==typeof t.unit_of_measurement?t.unit_of_measurement:""}}function rt(e,t){const n=ke[e];if(void 0===n)return null;const a=t[n];if(void 0===a)return null;let i=null;if(a.max>a.min){const e=(a.current-a.min)/(a.max-a.min);i=Math.min(1,Math.max(0,e))}return{value:a.current,min:a.min,unit:a.unit,barFraction:i}}function ot(e){return null===e.due||Se(e.due)?e:(console.warn(`Ignoring unparsable due date on to-do item ${e.uid}: ${e.due}`),{uid:e.uid,due:null})}function lt(e,t){const n=t.care;return null===n?{openItems:[],lastDone:null}:function(e,t){return void 0===t.open_items||void 0===t.last_done?null:{openItems:(t.open_items[e]??[]).map(ot),lastDone:t.last_done[e]}}(e,n)??function(e,t,n){const a=null===n.todo_list?[]:t.items.filter(a=>Le(a,t.plantEntityId,n.marker_separator)===e).map(Ee),i=a.filter(e=>"needs_action"===e.status).map(tt),s=a.filter(e=>"completed"===e.status);return{openItems:i,lastDone:t.lastDone[e]??Ke(s)}}(e,t,n)}function ct(e,t,n,a){const i=t.care,s=null!==i&&null!==i.todo_list,r=null===i?"none":i.modes[e],{openItems:o,lastDone:l}=lt(e,t),c=at(o,a);let d={kind:"none"};null!==c?(d=Xe(c,a),"due"===d.kind&&n.has(e)&&(d={kind:"snoozed",days:d.days,date:d.date})):n.has(e)?d=function(e,t,n){const a=lt(e,t).lastDone;if(null===a)return{kind:"due_today"};const i=Ie(a,n.timeZone),s={kind:"awaiting_sensor",date:Oe(i)};let r=i;if("fertilize"===e){const e=lt("water",t).lastDone,a=null===e?null:Ie(e,n.timeZone);if(null===a||a<i)return s;r=a}return Ne(Te(n))-r>1?{kind:"due_today"}:s}(e,t,a):"water"===e&&null!==t.nextWatering&&(d={kind:"prediction",at:t.nextWatering});const u="overdue"===d.kind||"due_today"===d.kind,h=o.length>0,g=o.map(e=>e.uid);let p=null;s&&h&&"interval"===r?p={uids:g,emphasis:u?"solid":"outlined",sensor:!1}:s&&h&&"sensor"===r&&(p={uids:g,emphasis:"outlined",sensor:!0});let m=null;return s&&null!==c&&nt(c,a)&&(m={items:o,due:c}),{row:{key:e,alert:Je(d),status:d,lastDone:l,intervalDays:null!==i&&"interval"===r?i.intervals[e]:null,texts:Ye(e,t.attributes),done:p,snooze:m,progress:"interval"===r?Ue(l,c,a):null,reading:rt(e,t.readings)},hasOpenItems:h}}function dt(e,t,n){return{key:e,alert:"light"===e&&n.has("light")?"error":null,status:{kind:"none"},lastDone:null,intervalDays:null,texts:Ye(e,t.attributes),done:null,snooze:null,progress:null,reading:null}}function ut(e,t,n){return e.texts.length>0||n||"interval"===t||null!==e.lastDone}function ht(e,t){const n=function(e){const t=new Set,n=e.problems;if(!Array.isArray(n))return t;for(const e of n){const n=xe[e.sensor_type??""];n&&t.add(n)}return t}(e.attributes),a=[];for(const i of ye){const{row:s,hasOpenItems:r}=ct(i,e,n,t);("prune"!==i||ut(s,null===e.care?"none":e.care.modes.prune,r))&&a.push(s)}const i=dt("light",e,n);(i.texts.length>0||null!==i.alert)&&a.push(i);const s=dt("soil",e,n);return s.texts.length>0&&a.push(s),a}function gt(e,t){switch(e.status.kind){case"overdue":return-e.status.days;case"due_today":return 0;case"due":case"snoozed":return e.status.days;case"prediction":return Ze(e.status.at,t);case"awaiting_sensor":case"none":return null}}const pt="task:";function mt(e){return e.startsWith(pt)}function _t(e,t){if(!e.description||""===t)return null;let n=null;const a=[];for(const i of e.description.split("\n")){const e=i.trim(),s=e.indexOf(t);if(s<=0)continue;const r=e.slice(0,s),o=e.slice(s+t.length);if(!r.startsWith("plant.")||!o.startsWith(pt)||o===pt)continue;const l=o.slice(5);null===n&&(n=l),l!==n||a.includes(r)||a.push(r)}return null===n?null:{slug:n,plants:a}}function ft(e,t){return(e.find(e=>e.due===t)??e[0]).summary}function yt(e,t){const n=[];for(const a of function(e){const t=e.care;if(null===t||null===t.todo_list)return[];const n=new Map;for(const a of e.items){const i=_t(a,t.marker_separator);if(null===i||!i.plants.includes(e.plantEntityId))continue;const s=Ee(a),r=n.get(i.slug)??{slug:i.slug,open:[],completed:[],plants:[]};if("needs_action"===s.status){r.open.push(s);for(const e of i.plants)r.plants.includes(e)||r.plants.push(e)}else r.completed.push(s);n.set(i.slug,r)}return[...n.values()].filter(e=>e.open.length>0)}(e)){const e=a.open.map(tt),i=at(e,t),s=Xe(i,t),r="overdue"===s.kind||"due_today"===s.kind,o=a.open.map(e=>e.uid);n.push({key:`${pt}${a.slug}`,alert:Je(s),status:s,lastDone:Ke(a.completed),intervalDays:null,texts:[],done:{uids:o,emphasis:r?"solid":"outlined",sensor:!1},snooze:nt(i,t)?{items:e,due:i}:null,progress:null,reading:null,task:{slug:a.slug,summary:ft(a.open,i),plants:a.plants}})}return n.sort((e,n)=>(gt(e,t)??0)-(gt(n,t)??0))}function wt(e,t,n){const a=Le(e,t,n);if(null!==a)return a;const i=_t(e,n);return null!==i&&i.plants.includes(t)?`${pt}${i.slug}`:null}function bt(e,t){const n=e.care;if(null===n)return[];const a=Ne(Te(t)),i=n.last_done,s=void 0===i?[]:function(e,t,n,a){const i=[];for(const s of ye){const r=t[s];null!==r&&Ie(r,a)===n&&i.push({id:`${e}|${s}`,key:s,summary:null})}return i}(e.plantEntityId,i,a,t.timeZone);if(null===n.todo_list)return s;for(const r of e.items){if("completed"!==r.status)continue;const o=Ee(r);if(void 0===o.completed||Ie(o.completed,t.timeZone)!==a)continue;const l=wt(o,e.plantEntityId,n.marker_separator);null===l||void 0!==i&&we(l)||s.push({id:o.uid,key:l,summary:mt(l)?o.summary:null})}return s}const vt={en:JSON.parse('{"moisture":"Soil moisture","conductivity":"Conductivity","temperature":"Temperature","illuminance":"Illuminance","humidity":"Air humidity","dli":"Daily light integral","dli_24h":"DLI (24h rolling)","co2":"CO2","soil_temperature":"Soil temperature","vpd":"Vapour pressure deficit","care":"Care","care_watering":"Watering","care_sunlight":"Sunlight","care_soil":"Soil","care_pruning":"Pruning","care_repotting":"Repotting","care_fertilization":"Fertilization","no_care_info":"No care information available.","card_name":"Flower card","settings_bars":"Bars","settings_care_info":"Care Info","settings_appearance":"Appearance","settings_display_type":"Display Type","settings_battery_sensor":"Battery Sensor","settings_battery_warn_level":"Battery critical below","settings_battery_ok_level":"Battery OK from","settings_show_bars":"Show Bars","settings_show_care_info":"Show Care Info","settings_show_next_care":"Show next care tasks","settings_hide_species":"Hide Species","settings_hide_image":"Hide Image","settings_hide_units":"Hide Units","settings_show_limits":"Show Min/Max Values","settings_full":"Full","settings_compact":"Compact","settings_folded":"Folded","care_row_water":"Water","care_row_fertilize":"Fertilize","care_row_repot":"Repot","care_row_prune":"Prune","care_row_light":"Light","care_row_soil":"Soil","care_status_prediction":"~{n} days at this rate ({date})","care_status_prediction_today":"dry today at this rate","care_status_prediction_one":"~1 day at this rate ({date})","care_status_due":"due in {n} days ({date})","care_status_due_tomorrow":"due tomorrow ({date})","care_status_due_today":"due today","care_status_snoozed":"snoozed until {date}","care_status_awaiting_sensor":"done {date} · waiting for the sensor","care_status_overdue":"{n} days late","care_status_overdue_one":"1 day late","care_last":"Last {date}","care_not_recorded":"Not recorded yet","care_every":"every {n} days","care_done":"Done","care_no_list":"Choose a to-do list under Configure → Care tasks to track care.","care_error":"Could not read care data from Plant Monitor.","care_needs_plant":"Update the Plant integration to see care tasks.","care_card_name":"Flower care card","care_confirm_early":"Not due until {date}. Mark as done now?","care_confirm_sensor_water":"The sensor has not seen a watering. Mark as done anyway?","care_confirm_sensor_fertilize":"The sensor has not seen a fertilizing. Mark as done anyway?","care_confirm_done":"Mark as done","care_done_on":"Done on","care_cancel":"Cancel","care_snooze":"Snooze","care_snooze_1d":"1 day","care_snooze_3d":"3 days","care_snooze_1w":"1 week","care_snooze_pick":"Pick a date…","care_snooze_set":"Set","care_skip":"Skip","care_skip_hint":"Plan the next one {n} days after this due date","care_all_good":"All good, nothing to do right now","care_reading_moisture":"Moisture {value} {unit}","care_reading_conductivity":"Conductivity {value} {unit}","care_reading_min":"min {min}","agenda_card_name":"Flower care agenda","agenda_title_default":"Plants","agenda_group_today":"Today","agenda_group_tomorrow":"Tomorrow","agenda_group_week":"This week","agenda_no_area":"No area","agenda_summary":"{n} to do","agenda_summary_overdue":"{n} overdue","agenda_water_all":"Water all {n}","agenda_later":"{n} more later","agenda_completed_today":"Completed today ({n})","agenda_show":"show","agenda_hide":"hide","agenda_empty":"Nothing to do the next {n} days","agenda_sensor":"sensor","settings_scope":"Plants","settings_area":"Area","settings_floor":"Floor","settings_label":"Label","settings_exclude_label":"Leave out plants with label","settings_group_by":"Group by","settings_group_by_due":"Due date","settings_group_by_area":"Area","settings_days":"Days ahead","settings_show_predictions":"Show predicted watering","settings_show_filters":"Show filter chips","settings_show_tasks":"Show extra tasks","agenda_tasks":"Tasks"}'),de:JSON.parse('{"moisture":"Bodenfeuchtigkeit","conductivity":"Leitfähigkeit","temperature":"Temperatur","illuminance":"Beleuchtungsstärke","humidity":"Luftfeuchtigkeit","dli":"Tägliches Lichtintegral","dli_24h":"DLI (24h rollierend)","co2":"CO2","soil_temperature":"Bodentemperatur","vpd":"Dampfdruckdefizit","care":"Pflege","care_watering":"Bewässerung","care_sunlight":"Sonnenlicht","care_soil":"Erde","care_pruning":"Rückschnitt","care_repotting":"Umtopfen","care_fertilization":"Düngung","no_care_info":"Keine Pflegeinformationen verfügbar.","card_name":"Flower-Karte","settings_bars":"Balken","settings_care_info":"Pflegeinfo","settings_appearance":"Darstellung","settings_display_type":"Darstellungstyp","settings_battery_sensor":"Batteriesensor","settings_battery_warn_level":"Batterie kritisch unter","settings_battery_ok_level":"Batterie OK ab","settings_show_bars":"Balken anzeigen","settings_show_care_info":"Pflegeinfos anzeigen","settings_show_next_care":"Nächste Pflegeaufgaben anzeigen","settings_hide_species":"Spezies ausblenden","settings_hide_image":"Bild ausblenden","settings_hide_units":"Einheiten ausblenden","settings_show_limits":"Min/Max-Werte anzeigen","settings_full":"Voll","settings_compact":"Kompakt","settings_folded":"Eingeklappt","care_row_water":"Gießen","care_row_fertilize":"Düngen","care_row_repot":"Umtopfen","care_row_prune":"Schneiden","care_row_light":"Licht","care_row_soil":"Erde","care_status_prediction":"~{n} Tage bei diesem Tempo ({date})","care_status_prediction_today":"heute trocken bei diesem Tempo","care_status_prediction_one":"~1 Tag bei diesem Tempo ({date})","care_status_due":"fällig in {n} Tagen ({date})","care_status_due_tomorrow":"morgen fällig ({date})","care_status_due_today":"heute fällig","care_status_snoozed":"zurückgestellt bis {date}","care_status_awaiting_sensor":"erledigt am {date} · wartet auf den Sensor","care_status_overdue":"{n} Tage überfällig","care_status_overdue_one":"1 Tag überfällig","care_last":"Zuletzt {date}","care_not_recorded":"Noch nicht erfasst","care_every":"alle {n} Tage","care_done":"Erledigt","care_no_list":"Wähle unter Konfigurieren → Pflegeaufgaben eine To-do-Liste, um die Pflege zu verfolgen.","care_error":"Pflegedaten konnten nicht von Plant Monitor gelesen werden.","care_needs_plant":"Aktualisiere die Plant-Integration, um Pflegeaufgaben zu sehen.","care_card_name":"Flower-Care-Karte","care_confirm_early":"Erst am {date} fällig. Jetzt als erledigt markieren?","care_confirm_sensor_water":"Der Sensor hat kein Gießen erkannt. Trotzdem als erledigt markieren?","care_confirm_sensor_fertilize":"Der Sensor hat kein Düngen erkannt. Trotzdem als erledigt markieren?","care_confirm_done":"Als erledigt markieren","care_done_on":"Erledigt am","care_cancel":"Abbrechen","care_snooze":"Verschieben","care_snooze_1d":"1 Tag","care_snooze_3d":"3 Tage","care_snooze_1w":"1 Woche","care_snooze_pick":"Datum wählen…","care_snooze_set":"Festlegen","care_skip":"Überspringen","care_skip_hint":"Die nächste {n} Tage nach diesem Fälligkeitsdatum planen","care_all_good":"Alles in Ordnung, gerade nichts zu tun","care_reading_moisture":"Bodenfeuchtigkeit {value} {unit}","care_reading_conductivity":"Leitfähigkeit {value} {unit}","care_reading_min":"min. {min}","agenda_card_name":"Flower-Care-Agenda","agenda_title_default":"Pflanzen","agenda_group_today":"Heute","agenda_group_tomorrow":"Morgen","agenda_group_week":"Diese Woche","agenda_no_area":"Kein Bereich","agenda_summary":"{n} zu tun","agenda_summary_overdue":"{n} überfällig","agenda_water_all":"Alle {n} gießen","agenda_later":"{n} weitere später","agenda_completed_today":"Heute erledigt ({n})","agenda_show":"anzeigen","agenda_hide":"ausblenden","agenda_empty":"Nichts zu tun in den nächsten {n} Tagen","agenda_sensor":"Sensor","settings_scope":"Pflanzen","settings_area":"Bereich","settings_floor":"Etage","settings_label":"Label","settings_exclude_label":"Pflanzen mit Label ausblenden","settings_group_by":"Gruppieren nach","settings_group_by_due":"Fälligkeit","settings_group_by_area":"Bereich","settings_days":"Tage voraus","settings_show_predictions":"Vorhergesagtes Gießen anzeigen","settings_show_filters":"Filter-Chips anzeigen","settings_show_tasks":"Zusätzliche Aufgaben anzeigen","agenda_tasks":"Aufgaben"}'),nl:JSON.parse('{"moisture":"Bodemvochtigheid","conductivity":"Geleidbaarheid","temperature":"Temperatuur","illuminance":"Verlichtingssterkte","humidity":"Luchtvochtigheid","dli":"Dagelijkse lichtintegraal","dli_24h":"DLI (24u voortschrijdend)","co2":"CO2","soil_temperature":"Bodemtemperatuur","vpd":"Dampdrukdeficit","care":"Verzorging","care_watering":"Water geven","care_sunlight":"Zonlicht","care_soil":"Grond","care_pruning":"Snoeien","care_repotting":"Verpotten","care_fertilization":"Bemesting","no_care_info":"Geen verzorgingsinformatie beschikbaar.","card_name":"Flower-kaart","settings_bars":"Balken","settings_care_info":"Verzorgingsinfo","settings_appearance":"Weergave","settings_display_type":"Weergavetype","settings_battery_sensor":"Batterijsensor","settings_battery_warn_level":"Batterij kritiek onder","settings_battery_ok_level":"Batterij OK vanaf","settings_show_bars":"Balken tonen","settings_show_care_info":"Verzorgingsinfo tonen","settings_show_next_care":"Volgende verzorgingstaken tonen","settings_hide_species":"Soortnaam verbergen","settings_hide_image":"Afbeelding verbergen","settings_hide_units":"Eenheden verbergen","settings_show_limits":"Min/Max-waarden tonen","settings_full":"Volledig","settings_compact":"Compact","settings_folded":"Ingeklapt","care_row_water":"Water geven","care_row_fertilize":"Bemesten","care_row_repot":"Verpotten","care_row_prune":"Snoeien","care_row_light":"Licht","care_row_soil":"Grond","care_status_prediction":"~{n} dagen in dit tempo ({date})","care_status_prediction_today":"vandaag droog in dit tempo","care_status_prediction_one":"~1 dag in dit tempo ({date})","care_status_due":"over {n} dagen ({date})","care_status_due_tomorrow":"morgen ({date})","care_status_due_today":"vandaag","care_status_snoozed":"uitgesteld tot {date}","care_status_awaiting_sensor":"gedaan op {date} · wacht op de sensor","care_status_overdue":"{n} dagen te laat","care_status_overdue_one":"1 dag te laat","care_last":"Laatst {date}","care_not_recorded":"Nog niet geregistreerd","care_every":"elke {n} dagen","care_done":"Gedaan","care_no_list":"Kies een takenlijst onder Configureren → Verzorgingstaken om de verzorging bij te houden.","care_error":"Kon de verzorgingsgegevens niet van Plant Monitor lezen.","care_needs_plant":"Werk de Plant-integratie bij om verzorgingstaken te zien.","care_card_name":"Flower-care-kaart","care_confirm_early":"Pas op {date} aan de beurt. Nu als gedaan markeren?","care_confirm_sensor_water":"De sensor heeft geen watergift gezien. Toch als gedaan markeren?","care_confirm_sensor_fertilize":"De sensor heeft geen bemesting gezien. Toch als gedaan markeren?","care_confirm_done":"Markeren als gedaan","care_done_on":"Gedaan op","care_cancel":"Annuleren","care_snooze":"Uitstellen","care_snooze_1d":"1 dag","care_snooze_3d":"3 dagen","care_snooze_1w":"1 week","care_snooze_pick":"Kies een datum…","care_snooze_set":"Instellen","care_skip":"Overslaan","care_skip_hint":"De volgende {n} dagen na deze vervaldatum plannen","care_all_good":"Alles in orde, nu niets te doen","care_reading_moisture":"Bodemvochtigheid {value} {unit}","care_reading_conductivity":"Geleidbaarheid {value} {unit}","care_reading_min":"min. {min}","agenda_card_name":"Flower-care-agenda","agenda_title_default":"Planten","agenda_group_today":"Vandaag","agenda_group_tomorrow":"Morgen","agenda_group_week":"Deze week","agenda_no_area":"Geen ruimte","agenda_summary":"{n} te doen","agenda_summary_overdue":"{n} achterstallig","agenda_water_all":"Alle {n} water geven","agenda_later":"nog {n} later","agenda_completed_today":"Vandaag gedaan ({n})","agenda_show":"tonen","agenda_hide":"verbergen","agenda_empty":"Niets te doen de komende {n} dagen","agenda_sensor":"sensor","settings_scope":"Planten","settings_area":"Ruimte","settings_floor":"Verdieping","settings_label":"Label","settings_exclude_label":"Planten met label weglaten","settings_group_by":"Groeperen op","settings_group_by_due":"Vervaldatum","settings_group_by_area":"Ruimte","settings_days":"Dagen vooruit","settings_show_predictions":"Voorspelde watergift tonen","settings_show_filters":"Filterchips tonen","settings_show_tasks":"Extra taken tonen","agenda_tasks":"Taken"}')},$t=(e,t="en")=>e?.locale?.language||e?.language||t,xt=(e,t)=>{const n=$t(e).toLowerCase().replace("_","-").split("-")[0];return vt[n]?.[t]||vt.en[t]||t},kt=(e,t,n)=>{let a=xt(e,t);for(const[e,t]of Object.entries(n))a=a.split(`{${e}}`).join(String(t));return a},Dt="flower-card",zt="flower-care-card",Ct="flower-care-agenda",At="https://github.com/Olen/lovelace-flower-card",Mt=At,St=`${At}#-flower-care-card`,Et=`${At}#️-flower-care-agenda`,Nt=["moisture","conductivity","temperature","illuminance","humidity","dli"],Tt=(e="en")=>[{label:xt({language:e},"moisture"),value:"moisture"},{label:xt({language:e},"conductivity"),value:"conductivity"},{label:xt({language:e},"temperature"),value:"temperature"},{label:xt({language:e},"illuminance"),value:"illuminance"},{label:xt({language:e},"humidity"),value:"humidity"},{label:xt({language:e},"dli"),value:"dli"},{label:xt({language:e},"dli_24h"),value:"dli_24h"},{label:xt({language:e},"co2"),value:"co2"},{label:xt({language:e},"soil_temperature"),value:"soil_temperature"},{label:xt({language:e},"vpd"),value:"vpd"}],It=(Tt("en"),(e="en")=>[{label:xt({language:e},"care_watering"),value:"care_watering"},{label:xt({language:e},"care_sunlight"),value:"care_sunlight"},{label:xt({language:e},"care_soil"),value:"care_soil"},{label:xt({language:e},"care_pruning"),value:"care_pruning"},{label:xt({language:e},"care_fertilization"),value:"care_fertilization"}]),Ot=It("en"),Pt=(e="en")=>be.map(t=>({label:xt({language:e},t.value),value:t.value})),Lt={care_watering:"mdi:watering-can-outline",care_sunlight:"mdi:white-balance-sunny",care_soil:"mdi:shovel",care_pruning:"mdi:content-cut",care_fertilization:"mdi:bottle-tonic-outline"},jt="mdi:clipboard-check-outline",Ut={water:Lt.care_watering,fertilize:Lt.care_fertilization,repot:"mdi:pot-mix-outline",prune:Lt.care_pruning,light:Lt.care_sunlight,soil:Lt.care_soil};function Ft(e){const t=e.config.time_zone;if(!t)throw new Error("hass.config.time_zone is missing");return{now:new Date,timeZone:t}}const Bt=new Map,Rt=new Set;function Ht(e,t,n,a){n.failed=!1;let i=!0;const s=e.connection.subscribeMessage(r=>{if(Bt.get(t)===n&&n.unsubscribe===s){Rt.delete(t),n.items=r.items,i||qt.listChanged(e,t,a),i=!1;for(const e of n.listeners)e()}},{type:"todo/item/subscribe",entity_id:t});n.unsubscribe=s,s.catch(e=>{Rt.has(t)||(Rt.add(t),console.warn(`${a}: Failed to subscribe to ${t}:`,e)),n.unsubscribe===s&&(n.failed=!0)})}class Zt{constructor(e,t){this.lists=new Set,this.cardName=e,this.onChange=t}items(e){return Bt.get(e)?.items??[]}sync(e,t){for(const e of[...this.lists])t.has(e)||this.release(e);for(const n of t)this.acquire(e,n)}close(){for(const e of[...this.lists])this.release(e)}acquire(e,t){this.lists.add(t);let n=Bt.get(t);void 0===n?n=function(e,t,n){const a={items:[],listeners:new Set,unsubscribe:Promise.resolve(()=>{}),failed:!1};return Bt.set(t,a),Ht(e,t,a,n),a}(e,t,this.cardName):n.failed&&Ht(e,t,n,this.cardName),n.listeners.add(this.onChange)}release(e){this.lists.delete(e);const t=Bt.get(e);void 0!==t&&(t.listeners.delete(this.onChange),0===t.listeners.size&&function(e,t){Bt.delete(e),t.unsubscribe.then(e=>e(),()=>{})}(e,t))}}function Wt(e){const t=e?.care;return t?.todo_list??null}const qt=new class{constructor(){this.entries=new Map}listen(e,t){const n=this.entry(e);n.listeners.add(t),(void 0!==n.result||n.failed)&&t({result:n.result,failed:n.failed})}unlisten(e,t){const n=this.entries.get(e);void 0!==n&&(n.listeners.delete(t),0===n.listeners.size&&this.entries.delete(e))}refresh(e,t,n,a=6e4){const i=this.entries.get(t);void 0!==i&&(i.fetching||Date.now()<=i.fetchedAt+a||this.fetch(e,t,i,n))}listChanged(e,t,n){for(const[a,i]of this.entries)Wt(i.result)===t&&this.fetch(e,a,i,n)}fetch(e,t,n,a){n.fetching?n.stale=!0:(n.fetching=!0,n.fetchedAt=Date.now(),e.callWS({type:"plant/get_info",entity_id:t}).then(i=>{n.result=i.result,this.answered(e,t,n,!1,a)},i=>{console.warn(`${a}: Failed to fetch data for ${t}:`,i),this.answered(e,t,n,!0,a)}))}answered(e,t,n,a,i){n.fetching=!1,this.announce(t,n,a),n.stale&&this.entries.get(t)===n&&(n.stale=!1,this.fetch(e,t,n,i))}announce(e,t,n){if(this.entries.get(e)===t){t.failed=n;for(const e of t.listeners)e({result:t.result,failed:n})}}entry(e){let t=this.entries.get(e);return void 0===t&&(t={result:void 0,failed:!1,fetchedAt:0,fetching:!1,stale:!1,listeners:new Set},this.entries.set(e,t)),t}};class Vt{constructor(e){this.connected=!1,this.host=e,e.addController(this)}setTimeZone(e){e!==this.timeZone&&(this.timeZone=e,this.arm())}hostConnected(){this.connected=!0,this.arm()}hostDisconnected(){this.connected=!1,this.disarm()}arm(){if(this.disarm(),!this.connected||void 0===this.timeZone)return;const e={now:new Date,timeZone:this.timeZone};this.timer=setTimeout(()=>{this.host.requestUpdate(),this.arm()},function(e){return function(e){const t=Te(e),n=Ne(t)+1,a=Date.UTC(t.year,t.month-1,t.day+1),i=a-Pe(new Date(a),e.timeZone),s=[i,a-Pe(new Date(i),e.timeZone)].sort((e,t)=>e-t).map(e=>new Date(e)),r=s.filter(t=>Ne(Ae(t,e.timeZone))===n),o=r.find(t=>{const n=Ae(t,e.timeZone);return 0===n.hour&&0===n.minute})??r[0];if(void 0===o)throw new Error(`No day after ${e.now.toISOString()} in ${e.timeZone}`);return o}(e).getTime()-e.now.getTime()}(e))}disarm(){clearTimeout(this.timer),this.timer=void 0}}class Gt{constructor(e){this.text="",this.onConfirm=null,this.today=null,this.date="",this.host=e}ask(e,t,n=null){this.text=e,this.onConfirm=t,this.today=n,this.date=n??"",this.host.requestUpdate()}setDate(e){this.date=e}close(){null!==this.onConfirm&&(this.onConfirm=null,this.host.requestUpdate())}confirm(){const e=this.onConfirm;if(null===e)throw new Error("No action to confirm");if(null===this.today)e(null);else{if(t=this.date,n=this.today,!(De.test(t)&&t<=n))return;e(this.date)}var t,n;this.close()}renderDateField(e){return null===this.today?q:Z`
+            <label class="care-done-on">
+                ${xt(e,"care_done_on")}
+                <input type="date" required max="${this.today}" .value="${this.date}"
+                    @input="${e=>this.setDate(e.target.value)}">
+            </label>`}render(e){if(null===this.onConfirm)return Z``;const t=xt(e,"care_confirm_done");return Z`
+            <ha-dialog
+                open
+                type="alert"
+                width="small"
+                header-title="${t}"
+                @closed="${()=>this.close()}"
+            >
+                <div>${this.text}</div>
+                ${this.renderDateField(e)}
+                <div slot="footer" class="care-confirm-actions">
+                    <ha-button appearance="plain" @click="${()=>this.close()}">
+                        ${xt(e,"care_cancel")}
+                    </ha-button>
+                    <ha-button appearance="accent" @click="${()=>this.confirm()}">
+                        ${xt(e,"care_confirm_done")}
+                    </ha-button>
+                </div>
+            </ha-dialog>
+        `}}function Qt(e){return mt(e.key)?jt:Ut[e.key]}function Yt(e,t){return void 0!==t.task?t.task.summary:xt(e,`care_row_${t.key}`)}function Kt(e,t,n){const a=function(e,t){switch(e.kind){case"none":return null;case"prediction":{const n=Ze(e.at,t);return 0===n?{key:"care_status_prediction_today"}:1===n?{key:"care_status_prediction_one",date:e.at}:{key:"care_status_prediction",n,date:e.at}}case"due":return 1===e.days?{key:"care_status_due_tomorrow",date:e.date}:{key:"care_status_due",n:e.days,date:e.date};case"snoozed":return{key:"care_status_snoozed",date:e.date};case"awaiting_sensor":return{key:"care_status_awaiting_sensor",date:e.date};case"due_today":return{key:"care_status_due_today"};case"overdue":return 1===e.days?{key:"care_status_overdue_one"}:{key:"care_status_overdue",n:e.days}}}(t.status,n);if(null===a)return"";const i={};return void 0!==a.n&&(i.n=a.n),void 0!==a.date&&(i.date=He(a.date,$t(e),n.timeZone)),kt(e,a.key,i)}function Xt(e,t,n,a,i,s){const r=function(e){if(null===e.done)return null;if(e.done.sensor){if("water"!==e.key&&"fertilize"!==e.key)throw new Error(`No sensor closes the ${e.key} row`);return{key:`care_confirm_sensor_${e.key}`,date:null}}if("solid"===e.done.emphasis)return null;if("due"!==e.status.kind&&"snoozed"!==e.status.kind)throw new Error(`An outlined Done on the ${e.key} row needs a due date`);return{key:"care_confirm_early",date:e.status.date}}(i);if(null===r)return void Jt(e,n,i,s);const o=Ft(e),l={};null!==r.date&&(l.date=He(r.date,$t(e),o.timeZone));const c=function(e,t){return we(t.key)&&void 0!==e.services.plant?.mark_cared}(e,i)?function(e){return Oe(Ne(Te(e)))}(o):null;t.ask(kt(e,r.key,l),t=>{null===t||t===c?Jt(e,n,i,s):function(e,t,n,a,i){if(!we(n.key))throw new Error(`Plant does not record the ${n.key} row`);e.callService("plant","mark_cared",{care:n.key,date:a},{entity_id:t}).catch(e=>console.warn(`${i}: Failed to mark ${n.key} as done on ${a}:`,e))}(e,a,i,t,s)},c)}function Jt(e,t,n,a){if(null===n.done)throw new Error(`Cannot complete the ${n.key} row`);for(const i of n.done.uids)e.callService("todo","update_item",{item:i,status:"completed"},{entity_id:t}).catch(e=>console.warn(`${a}: Failed to mark ${n.key} as done:`,e))}function en(e,t,n,a,i){const s=n.snooze;if(null===s)throw new Error(`Cannot snooze the ${n.key} row`);const r=Ft(e);for(const o of s.items){const s=a(o,r);e.callService("todo","update_item",{item:o.uid,...s},{entity_id:t}).catch(e=>console.warn(`${i}: Failed to snooze ${n.key}:`,e))}}function tn(e,t,n,a,i){en(e,t,n,(e,t)=>function(e,t,n){return Be(e,function(e,t,n){const a=Ne(Te(n));return Oe((null===e?a:Math.max(a,Ie(e,n.timeZone)))+t)}(e,t,n),n)}(e.due,a,t),i)}function nn(e,t,n,a,i){en(e,t,n,(e,t)=>Be(e.due,a,t),i)}function an(e,t,n,a){const i=Re(n);if(null===i)throw new Error(`Cannot skip the ${n.key} row`);en(e,t,n,(e,t)=>function(e,t,n){return Be(e,Oe((null===e?Ne(Te(n)):Ie(e,n.timeZone))+t),n)}(e.due,i,t),a)}class sn{constructor(e,t,n=6e4){this.care=void 0,this.careError=!1,this.readings={},this.plantInfo=void 0,this.onPlantInfo=e=>this.takePlantInfo(e),this.host=e,this.cardName=t,this.plantInfoMaxAgeMs=n,this.todo=new Zt(t,()=>e.requestUpdate()),this.dialog=new Gt(e),this.midnight=new Vt(e),e.addController(this)}update(e,t){this.hass=e,this.midnight.setTimeZone(e.config.time_zone),this.watchPlant(t),void 0!==t&&qt.refresh(e,t,this.cardName,this.plantInfoMaxAgeMs),this.syncTodoSubscription()}hostConnected(){void 0!==this.plant&&(qt.listen(this.plant,this.onPlantInfo),void 0!==this.hass&&qt.refresh(this.hass,this.plant,this.cardName,this.plantInfoMaxAgeMs)),this.syncTodoSubscription()}hostDisconnected(){void 0!==this.plant&&qt.unlisten(this.plant,this.onPlantInfo),this.todo.close()}dispose(){this.hostDisconnected(),this.midnight.hostDisconnected(),this.host.removeController(this),this.host.removeController(this.midnight)}setPlantInfo(e){this.plantInfo=e,this.care=e.care??null,this.readings=function(e){const t={};for(const n of["moisture","conductivity"]){if(!(n in e))continue;const a=st(e[n]);null!==a?t[n]=a:console.warn(`Ignoring unparsable ${n} reading:`,e[n])}return t}(e),this.syncTodoSubscription(),this.host.requestUpdate()}takePlantInfo(e){if(this.careError=e.failed,void 0===e.result){if(!e.failed)throw new Error(`${this.cardName}: plant info without a result`);this.host.requestUpdate()}else this.setPlantInfo(e.result)}rows(e,t){const n=this.care??null,a=qe(n,this.requireHass().states),i=n?.todo_list??null,s={plantEntityId:e.entity_id,attributes:e.attributes,care:n,items:null===i?[]:this.todo.items(i),lastDone:a.lastDone,nextWatering:a.nextWatering,readings:this.readings};return[...ht(s,t),...yt(s,t)]}statusText(e,t){return Kt(this.requireHass(),e,t)}pressDone(e){Xt(this.requireHass(),this.dialog,this.list(e),this.requirePlant(),e,this.cardName)}snooze(e,t){tn(this.requireHass(),this.list(e),e,t,this.cardName)}snoozeUntil(e,t){nn(this.requireHass(),this.list(e),e,t,this.cardName)}skip(e){an(this.requireHass(),this.list(e),e,this.cardName)}closeDialogs(){this.dialog.close()}renderConfirmDialog(){return this.dialog.render(this.requireHass())}requireHass(){if(void 0===this.hass)throw new Error(`${this.cardName}: hass is not set yet`);return this.hass}requirePlant(){if(void 0===this.plant)throw new Error(`${this.cardName}: no plant is set`);return this.plant}list(e){const t=this.care?.todo_list;if(!t)throw new Error(`No to-do list for the ${e.key} row`);return t}watchPlant(e){e!==this.plant&&(void 0!==this.plant&&qt.unlisten(this.plant,this.onPlantInfo),this.plant=e,this.care=void 0,this.careError=!1,this.readings={},this.plantInfo=void 0,this.todo.close(),this.dialog.close(),void 0!==e&&this.host.isConnected&&qt.listen(e,this.onPlantInfo))}syncTodoSubscription(){if(!this.host.isConnected||void 0===this.care||void 0===this.hass)return;const e=this.care?.todo_list??null;this.todo.sync(this.hass,null===e?new Set:new Set([e]))}}const rn=[{days:1,label:"care_snooze_1d"},{days:3,label:"care_snooze_3d"},{days:7,label:"care_snooze_1w"}];function on(e){return t=>{t.stopPropagation(),e()}}function ln(e){return"solid"===e.emphasis?"accent":"outlined"}function cn(e){return t=>{t.target===t.currentTarget&&("Enter"!==t.key&&" "!==t.key||(t.preventDefault(),e()))}}function dn(e,t,n){const a=xt(e,"care_snooze");return Z`
+        <span class="care-row-actions">
+            ${null===t.snooze?q:Z`
+                <button class="care-icon-button" title="${a}" aria-label="${a}"
+                    @click="${on(n.toggleSnoozeMenu)}">
+                    <ha-icon .icon="${"mdi:alarm-snooze"}"></ha-icon>
+                </button>`}
+            ${null===t.done?q:Z`
+                <ha-button size="s" appearance="${ln(t.done)}" @click="${on(n.pressDone)}">
+                    ${xt(e,"care_done")}
+                </ha-button>`}
+        </span>`}function un(e){e.stopPropagation();const t=e.currentTarget.closest("form");if(null===t)throw new Error("The Set button is not inside the date form");t.requestSubmit()}function hn(e,t,n,a,i){return n&&null!==t.snooze?Z`
+        <div class="care-snooze-menu">
+            ${rn.map(t=>Z`
+                <ha-button size="s" appearance="outlined" @click="${on(()=>i.snooze(t.days))}">
+                    +${xt(e,t.label)}
+                </ha-button>`)}
+            ${function(e,t,n){const a=Re(t);if(null===a)return q;const i=kt(e,"care_skip_hint",{n:a});return Z`
+        <ha-button size="s" appearance="outlined" title="${i}" @click="${on(n)}">
+            ${xt(e,"care_skip")}
+        </ha-button>`}(e,t,i.skip)}
+            <form class="care-snooze-date" @submit="${s=i.snoozeUntil,e=>{e.preventDefault();const t=e.currentTarget.elements.namedItem("date");s(t.value)}}">
+                <input type="date" name="date" required min="${function(e){return Oe(Ne(Te(e))+1)}(a)}"
+                    aria-label="${xt(e,"care_snooze_pick")}" title="${xt(e,"care_snooze_pick")}">
+                <ha-button size="s" appearance="outlined" @click="${un}">${xt(e,"care_snooze_set")}</ha-button>
+            </form>
+        </div>`:q;var s}const gn=["full","folded","compact"];var pn,mn,_n,fn,yn,wn;!function(e){e.Full="full",e.Compact="compact"}(pn||(pn={})),function(e){e.language="language",e.system="system",e.comma_decimal="comma_decimal",e.decimal_comma="decimal_comma",e.space_comma="space_comma",e.none="none"}(mn||(mn={})),function(e){e.language="language",e.system="system",e.am_pm="12",e.twenty_four="24"}(_n||(_n={})),function(e){e.local="local",e.server="server"}(fn||(fn={})),function(e){e.language="language",e.system="system",e.DMY="DMY",e.MDY="MDY",e.YMD="YMD"}(yn||(yn={})),function(e){e.language="language",e.monday="monday",e.tuesday="tuesday",e.wednesday="wednesday",e.thursday="thursday",e.friday="friday",e.saturday="saturday",e.sunday="sunday"}(wn||(wn={}));const bn=(e,t,n)=>{const a=t?(e=>{switch(e.number_format){case mn.comma_decimal:return["en-US","en"];case mn.decimal_comma:return["de","es","it"];case mn.space_comma:return["fr","sv","cs"];case mn.system:return;default:return e.language}})(t):void 0;if(Number.isNaN=Number.isNaN||function e(t){return"number"==typeof t&&e(t)},(null==t?void 0:t.number_format)!==mn.none&&!Number.isNaN(Number(e))&&Intl)try{return new Intl.NumberFormat(a,vn(e,n)).format(Number(e))}catch(t){return console.error(t),new Intl.NumberFormat(void 0,vn(e,n)).format(Number(e))}return"string"==typeof e?e:`${((e,t=2)=>Math.round(e*Math.pow(10,t))/Math.pow(10,t))(e,null==n?void 0:n.maximumFractionDigits).toString()}${"currency"===(null==n?void 0:n.style)?` ${n.currency}`:""}`},vn=(e,t)=>{const n=Object.assign({maximumFractionDigits:2},t);if("string"!=typeof e)return n;if(!t||!t.minimumFractionDigits&&!t.maximumFractionDigits){const t=e.indexOf(".")>-1?e.split(".")[1].length:0;n.minimumFractionDigits=t,n.maximumFractionDigits=t}return n},$n=(new Set(["fan","input_boolean","light","switch","group","automation"]),(e,t,n,a)=>{a=a||{},n=n??{};const i=new Event(t,{bubbles:void 0===a.bubbles||a.bubbles,cancelable:Boolean(a.cancelable),composed:void 0===a.composed||a.composed});return i.detail=n,e.dispatchEvent(i),i});new Set(["call-service","divider","section","weblink","cast","select"]);const xn=e=>{const t=e.state.trim();if(""===t)return NaN;const n=Number(t);return Number.isFinite(n)?n:NaN},kn=(e,t)=>{$n(e,"hass-more-info",{entityId:t},{bubbles:!1,composed:!0})},Dn=()=>"undefined"==typeof document?"en":document.documentElement?.lang||"en",zn=e=>e?.startsWith("media-source://")??!1,Cn=(e,t,n)=>{zn(t)?(async(e,t)=>{if(!zn(t))return t;try{return(await e.callWS({type:"media_source/resolve_media",media_content_id:t})).url}catch(e){return console.error("Failed to resolve media source:",e),""}})(e,t).then(n):n(t||void 0)},An=(e,t)=>!e&&!!t,Mn=(e,t,n)=>{if("string"==typeof n&&n)return n;const a=e;return"object"==typeof n&&null!==n?a.formatEntityName(t,n):a.formatEntityName(t)},Sn=()=>{const e={number:{min:0,max:100,step:1,mode:"box",unit_of_measurement:"%"}},t={field:"battery_sensor",operator:"exists"};return[{name:"battery_warn_level",visible:t,selector:e},{name:"battery_ok_level",visible:t,selector:e}]};function En(e){return"number"==typeof e&&Number.isFinite(e)}function Nn(e){if(void 0!==e){if(!Array.isArray(e))throw new Error("extra_bars must be a list");e.forEach((e,t)=>{if("object"!=typeof e||null===e||"string"!=typeof e.entity||""===e.entity)throw new Error(`extra_bars[${t}] needs an entity`);for(const n of["name","icon"])if(void 0!==e[n]&&"string"!=typeof e[n])throw new Error(`extra_bars[${t}].${n} must be text, not "${e[n]}"`);for(const n of["min","max"])if(void 0!==e[n]&&!En(e[n]))throw new Error(`extra_bars[${t}].${n} must be a number, not "${e[n]}"`);const n=e.min??0,a=e.max??100;if(n>=a)throw new Error(`extra_bars[${t}] (${e.entity}): min (${n}) must be below max (${a})`)})}}const Tn=(e,t,n="en")=>e&&t&&0!==t.length?It(n).filter(e=>t.includes(e.value)).map(t=>({key:t.value,label:t.label,icon:Lt[t.value],text:e[t.value]})).filter(e=>"string"==typeof e.text&&""!==e.text.trim()):[],In=e=>Z`
+    ${e.map(e=>Z`
         <div class="care-item">
             <div class="care-heading">
-                <ha-icon .icon="${t.icon}"></ha-icon>
-                <span>${t.label}</span>
+                <ha-icon .icon="${e.icon}"></ha-icon>
+                <span>${e.label}</span>
             </div>
-            <div class="care-text">${t.text}</div>
+            <div class="care-text">${e.text}</div>
         </div>
     `)}
-`,Pt=t=>{var e;return null!==(e=t.fields)&&void 0!==e?e:Ct.map(t=>t.value)},Tt=t=>{var e;const i=null===(e=t.config)||void 0===e?void 0:e.extra_badges;return i&&0!==i.length?i.map(e=>((t,e)=>{var i;if((t=>"care_info"===t.type)(e))return((t,e)=>{const{icon:i,color:s,tip:n}=((t,e="en")=>{var i,s,n;return{icon:null!==(i=t.icon)&&void 0!==i?i:"mdi:sprout",color:null!==(s=t.color)&&void 0!==s?s:"var(--secondary-text-color)",tip:null!==(n=t.title)&&void 0!==n?n:At({language:e},"care")}})(e,xt(t._hass));return F`
-        <div class="extra-badge tooltip" @click="${i=>{i.stopPropagation(),t.openCareDialog(e)}}">
-            <div class="tip" style="text-align:center;">${n}</div>
-            <ha-icon .icon="${i}" style="color: ${s}"></ha-icon>
+`,On=(e,t,n,a,i)=>{const s=$t(e),r=Tn(t,n,s);return Z`
+        <ha-dialog
+            open
+            header-title="${a}"
+            @closed="${()=>i()}"
+        >
+            ${r.length>0?Z`<div class="care-info care-info--dialog">${In(r)}</div>`:Z`<div class="care-info-empty">${xt({language:s},"no_care_info")}</div>`}
+        </ha-dialog>
+    `},Pn=e=>e.fields??Ot.map(e=>e.value),Ln=(e,t="en")=>({open:!0,fields:Pn(e),title:e.title??xt({language:t},"care")}),jn=[{threshold:90,icon:"mdi:battery"},{threshold:80,icon:"mdi:battery-90"},{threshold:70,icon:"mdi:battery-80"},{threshold:60,icon:"mdi:battery-70"},{threshold:50,icon:"mdi:battery-60"},{threshold:40,icon:"mdi:battery-50"},{threshold:30,icon:"mdi:battery-40"},{threshold:20,icon:"mdi:battery-30"},{threshold:10,icon:"mdi:battery-20"},{threshold:0,icon:"mdi:battery-10"}],Un=e=>{const t=e.config;if(!t?.battery_sensor)return Z``;const n=t.battery_sensor,a=e._hass.states[n];if(!a)return Z``;const i=parseInt(a.state),{icon:s,color:r}=((e,t,n)=>{const a=jn.find(({threshold:t})=>e>t),i=void 0===a?"mdi:battery-alert-variant-outline":a.icon;let s;return s=e>=n?"var(--success-color, #43a047)":e>=t?"var(--warning-color, #ffa600)":"var(--error-color, #db4437)",{icon:i,color:s}})(i,t.battery_warn_level??20,t.battery_ok_level??40),o=()=>kn(e,n);return Z`
+        <div class="battery tooltip" role="button" tabindex="0" aria-label="${i}%"
+            @click="${e=>{e.stopPropagation(),o()}}" @keydown="${cn(o)}">
+            <div class="tip" style="text-align:center;">${i}%</div>
+            <ha-icon .icon="${s}" style="color: ${r}"></ha-icon>
         </div>
-    `})(t,e);if(e.text){const t="none"===(null===(i=e.icon)||void 0===i?void 0:i.toLowerCase()),s=e.color||"var(--secondary-text-color)";if(t&&e.show_state)return F`
+    `},Fn=e=>{const t=e.config?.extra_badges;return t&&0!==t.length?t.map(t=>((e,t)=>{if((e=>"care_info"===e.type)(t))return((e,t)=>{const{icon:n,color:a,tip:i}=((e,t="en")=>({icon:e.icon??"mdi:sprout",color:e.color??"var(--secondary-text-color)",tip:e.title??xt({language:t},"care")}))(t,$t(e._hass)),s=()=>e.openCareDialog(t);return Z`
+        <div class="extra-badge tooltip" role="button" tabindex="0" aria-label="${i}"
+            @click="${e=>{e.stopPropagation(),s()}}" @keydown="${cn(s)}">
+            <div class="tip" style="text-align:center;">${i}</div>
+            <ha-icon .icon="${n}" style="color: ${a}"></ha-icon>
+        </div>
+    `})(e,t);if(t.text){const e="none"===t.icon?.toLowerCase(),n=t.color||"var(--secondary-text-color)";if(e&&t.show_state)return Z`
                 <div class="extra-badge tooltip">
-                    <div class="tip" style="text-align:center;">${e.text}</div>
-                    <span class="badge-text" style="color: ${s}">${e.text}</span>
+                    <div class="tip" style="text-align:center;">${t.text}</div>
+                    <span class="badge-text" style="color: ${n}">${t.text}</span>
                 </div>
-            `;const n=t?"":e.icon||"mdi:information";return F`
+            `;const a=e?"":t.icon||"mdi:information";return Z`
             <div class="extra-badge tooltip">
-                <div class="tip" style="text-align:center;">${e.text}</div>
-                ${t?"":F`<ha-icon .icon="${n}" style="color: ${s}"></ha-icon>`}
-                ${e.show_state?F`<span class="badge-text">${e.text}</span>`:""}
+                <div class="tip" style="text-align:center;">${t.text}</div>
+                ${e?"":Z`<ha-icon .icon="${a}" style="color: ${n}"></ha-icon>`}
+                ${t.show_state?Z`<span class="badge-text">${t.text}</span>`:""}
             </div>
-        `}if(!e.entity&&e.icon){const t=e.color||"var(--secondary-text-color)";return F`
+        `}if(!t.entity&&t.icon){const e=t.color||"var(--secondary-text-color)";return Z`
             <div class="extra-badge">
-                <ha-icon .icon="${e.icon}" style="color: ${t}"></ha-icon>
+                <ha-icon .icon="${t.icon}" style="color: ${e}"></ha-icon>
             </div>
-        `}if(!e.entity)return F``;const s=e.entity,n=t._hass.states[s];if(!n)return F``;const a=s.startsWith("binary_sensor."),o=n.state,r=Ot(t._hass,n);let l,c,d,h=e.icon||n.attributes.icon;if(!h)if(a){const t=n.attributes.device_class,e="on"===o,i={battery:["mdi:battery","mdi:battery-outline"],battery_charging:["mdi:battery-charging","mdi:battery"],cold:["mdi:snowflake","mdi:snowflake-off"],connectivity:["mdi:check-network-outline","mdi:close-network-outline"],door:["mdi:door-open","mdi:door-closed"],garage_door:["mdi:garage-open","mdi:garage"],gas:["mdi:alert-circle","mdi:check-circle"],heat:["mdi:fire","mdi:fire-off"],light:["mdi:brightness-7","mdi:brightness-5"],lock:["mdi:lock-open","mdi:lock"],moisture:["mdi:water","mdi:water-off"],motion:["mdi:motion-sensor","mdi:motion-sensor-off"],moving:["mdi:arrow-right","mdi:octagon"],occupancy:["mdi:home","mdi:home-outline"],opening:["mdi:square-outline","mdi:square"],plug:["mdi:power-plug","mdi:power-plug-off"],power:["mdi:power","mdi:power-off"],presence:["mdi:home","mdi:home-outline"],problem:["mdi:alert-circle","mdi:check-circle"],running:["mdi:play","mdi:stop"],safety:["mdi:alert-circle","mdi:check-circle"],smoke:["mdi:smoke-detector-alert","mdi:smoke-detector"],sound:["mdi:music-note","mdi:music-note-off"],tamper:["mdi:alert-circle","mdi:check-circle"],update:["mdi:package-up","mdi:package"],vibration:["mdi:vibrate","mdi:vibrate-off"],window:["mdi:window-open","mdi:window-closed"]};h=t&&i[t]?e?i[t][0]:i[t][1]:e?"mdi:checkbox-marked-circle":"mdi:checkbox-blank-circle-outline"}else h="mdi:information";if(l=a&&!e.attribute?"on"===o?e.color_on||"var(--primary-color)":e.color_off||"var(--disabled-text-color)":e.color||"var(--secondary-text-color)",e.attribute){const i=n.attributes[e.attribute];if(d=e.attribute,null==i)c="N/A";else if("last_changed"===e.attribute||"last_updated"===e.attribute){const t="last_changed"===e.attribute?n.last_changed:n.last_updated;c=t?new Date(t).toLocaleString():String(i)}else c=t._hass.formatEntityAttributeValue?t._hass.formatEntityAttributeValue(n,e.attribute):String(i)}else d=r,c=a?o:t._hass.formatEntityState(n);return F`
-        <div class="extra-badge tooltip" @click="${e=>{e.stopPropagation(),Lt(t,s)}}">
-            <div class="tip" style="text-align:center;">${`${d}: ${c}`}</div>
-            <ha-icon .icon="${h}" style="color: ${l}"></ha-icon>
-            ${e.show_state?F`<span class="badge-text">${c}</span>`:""}
+        `}if(!t.entity)return Z``;const n=t.entity,a=e._hass.states[n];if(!a)return Z``;const i=n.startsWith("binary_sensor."),s=a.state,r=Mn(e._hass,a);let o,l,c,d=t.icon||a.attributes.icon;if(!d)if(i){const e=a.attributes.device_class,t="on"===s,n={battery:["mdi:battery","mdi:battery-outline"],battery_charging:["mdi:battery-charging","mdi:battery"],cold:["mdi:snowflake","mdi:snowflake-off"],connectivity:["mdi:check-network-outline","mdi:close-network-outline"],door:["mdi:door-open","mdi:door-closed"],garage_door:["mdi:garage-open","mdi:garage"],gas:["mdi:alert-circle","mdi:check-circle"],heat:["mdi:fire","mdi:fire-off"],light:["mdi:brightness-7","mdi:brightness-5"],lock:["mdi:lock-open","mdi:lock"],moisture:["mdi:water","mdi:water-off"],motion:["mdi:motion-sensor","mdi:motion-sensor-off"],moving:["mdi:arrow-right","mdi:octagon"],occupancy:["mdi:home","mdi:home-outline"],opening:["mdi:square-outline","mdi:square"],plug:["mdi:power-plug","mdi:power-plug-off"],power:["mdi:power","mdi:power-off"],presence:["mdi:home","mdi:home-outline"],problem:["mdi:alert-circle","mdi:check-circle"],running:["mdi:play","mdi:stop"],safety:["mdi:alert-circle","mdi:check-circle"],smoke:["mdi:smoke-detector-alert","mdi:smoke-detector"],sound:["mdi:music-note","mdi:music-note-off"],tamper:["mdi:alert-circle","mdi:check-circle"],update:["mdi:package-up","mdi:package"],vibration:["mdi:vibrate","mdi:vibrate-off"],window:["mdi:window-open","mdi:window-closed"]};d=e&&n[e]?t?n[e][0]:n[e][1]:t?"mdi:checkbox-marked-circle":"mdi:checkbox-blank-circle-outline"}else d="mdi:information";if(o=i&&!t.attribute?"on"===s?t.color_on||"var(--primary-color)":t.color_off||"var(--disabled-text-color)":t.color||"var(--secondary-text-color)",t.attribute){const n=a.attributes[t.attribute];if(c=t.attribute,null==n)l="N/A";else if("last_changed"===t.attribute||"last_updated"===t.attribute){const e="last_changed"===t.attribute?a.last_changed:a.last_updated;l=e?new Date(e).toLocaleString():String(n)}else l=e._hass.formatEntityAttributeValue(a,t.attribute)}else c=r,l=e._hass.formatEntityState(a);const u=`${c}: ${l}`,h=()=>kn(e,n);return Z`
+        <div class="extra-badge tooltip" role="button" tabindex="0" aria-label="${u}"
+            @click="${e=>{e.stopPropagation(),h()}}" @keydown="${cn(h)}">
+            <div class="tip" style="text-align:center;">${u}</div>
+            <ha-icon .icon="${d}" style="color: ${o}"></ha-icon>
+            ${t.show_state?Z`<span class="badge-text">${l}</span>`:""}
         </div>
-    `})(t,e)):F``},zt=F`<math style="display: inline-grid;" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mfrac><mrow><mn>mol</mn></mrow><mrow><mn>d</mn><mn>⋅</mn><msup><mn>m</mn><mn>2</mn></msup></mrow></mfrac></mrow></math>`,Ht=(t,e)=>((t,e,i)=>{const s=e?(t=>{switch(t.number_format){case mt.comma_decimal:return["en-US","en"];case mt.decimal_comma:return["de","es","it"];case mt.space_comma:return["fr","sv","cs"];case mt.system:return;default:return t.language}})(e):void 0;if(Number.isNaN=Number.isNaN||function t(e){return"number"==typeof e&&t(e)},(null==e?void 0:e.number_format)!==mt.none&&!Number.isNaN(Number(t))&&Intl)try{return new Intl.NumberFormat(s,bt(t,i)).format(Number(t))}catch(e){return console.error(e),new Intl.NumberFormat(void 0,bt(t,i)).format(Number(t))}return"string"==typeof t?t:`${((t,e=2)=>Math.round(t*Math.pow(10,e))/Math.pow(10,e))(t,null==i?void 0:i.maximumFractionDigits).toString()}${"currency"===(null==i?void 0:i.style)?` ${i.currency}`:""}`})(t,e,{maximumFractionDigits:10}),Rt=(t,e)=>{var i,s,n;const a=(null===(i=t.config)||void 0===i?void 0:i.display_type)===gt.Compact,o=null!==(n=null===(s=t.config)||void 0===s?void 0:s.bars_per_row)&&void 0!==n?n:a?1:2,r=1===o,l=((t,e)=>Object.values(t).reduce((t,i,s)=>{const n=Math.floor(s/e);return t[n]||(t[n]=[]),t[n].push(i),t},[]))(e,o),c="attributes "+(r?"width-100":"");return l.map(e=>F`<div class="${c}">${e.map(e=>e?F`${((t,e)=>{var i,s,n,a,o,r,l,c,d,h;const{max:u,min:p}=e.limits,g=e.unit_of_measurement,m="lx"===e.unit_of_measurement,_=e.icon||"mdi:help-circle-outline",f=null!==(i=e.current)&&void 0!==i?i:0,y=!isNaN(f)&&null!=f,v=e.display_state,b=!m||f<=0||p<=0?100*Math.max(0,Math.min(1,(f-p)/(u-p))):100*Math.max(0,Math.min(1,(Math.log(f)-Math.log(p))/(Math.log(u)-Math.log(p)))),w=((t,e)=>{var i;return(null===(i=null==t?void 0:t.localize)||void 0===i?void 0:i.call(t,`component.plant.entity.sensor.${e}.name`))||At(t,e)})(t._hass,e.name),$=y?F`${w}: ${f} ${g}<br>(${p} ~ ${u} ${g})`:t._hass.localize("state.default.unavailable"),x="dli"===e.name||"dli_24h"===e.name?zt:g,A=(null===(s=t.config)||void 0===s?void 0:s.display_type)===gt.Compact,M=null!==(a=null===(n=t.config)||void 0===n?void 0:n.bars_per_row)&&void 0!==a?a:A?1:2,S=!(null!==(r=null===(o=t.config)||void 0===o?void 0:o.hide_units)&&void 0!==r?r:A),D=null!==(c=null===(l=t.config)||void 0===l?void 0:l.show_limits)&&void 0!==c&&c,E=1===M;return F`
-        <div class="${`attribute tooltip ${E?"width-100":""}${E&&S?" has-units":""}${D?" has-limits":""}`}" @click="${()=>Lt(t,e.sensor)}">
-            <div class="tip" style="text-align:center;">${$}</div>
-            <ha-icon .icon="${_}"></ha-icon>
+    `})(e,t)):Z``},Bn=(e,t)=>((e,t,n)=>null==n?bn(e.state,t):bn(e.state,t,{minimumFractionDigits:n,maximumFractionDigits:n}))(t,e._hass.locale,e._hass.entities[t.entity_id]?.display_precision),Rn=Z`<math style="display: inline-grid;" xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mfrac><mrow><mn>mol</mn></mrow><mrow><mn>d</mn><mn>⋅</mn><msup><mn>m</mn><mn>2</mn></msup></mrow></mfrac></mrow></math>`,Hn=(e,t)=>bn(e,t,{maximumFractionDigits:10}),Zn=(e,t)=>{const n=e.config?.display_type===pn.Compact,a=e.config?.bars_per_row??(n?1:2),i=1===a,s=((e,t)=>Object.values(e).reduce((e,n,a)=>{const i=Math.floor(a/t);return e[i]||(e[i]=[]),e[i].push(n),e},[]))(t,a),r="attributes "+(i?"width-100":"");return s.map(t=>Z`<div class="${r}">${t.map(t=>t?Z`${((e,t)=>{const{max:n,min:a}=t.limits,i=t.unit_of_measurement,s="lx"===t.unit_of_measurement,r=t.icon||"mdi:help-circle-outline",o=t.current??0,l=!isNaN(o)&&null!=o,c=t.display_state,d=!s||o<=0||a<=0?100*Math.max(0,Math.min(1,(o-a)/(n-a))):100*Math.max(0,Math.min(1,(Math.log(o)-Math.log(a))/(Math.log(n)-Math.log(a)))),u=t.label??((e,t)=>{const n=e?.localize?.(`component.plant.entity.sensor.${t}.name`);return n||xt(e,t)})(e._hass,t.name),h=l?Z`${u}: ${o} ${i}<br>(${a} ~ ${n} ${i})`:e._hass.localize("state.default.unavailable"),g="dli"===t.name||"dli_24h"===t.name?Rn:i,p=e.config?.display_type===pn.Compact,m=e.config?.bars_per_row??(p?1:2),_=!(e.config?.hide_units??p),f=e.config?.show_limits??!1,y=1===m,w=`attribute tooltip ${y?"width-100":""}${y&&_?" has-units":""}${f?" has-limits":""}`,b=()=>kn(e,t.sensor),v=l?`${u}: ${c} ${i}`:`${u}: ${e._hass.localize("state.default.unavailable")}`;return Z`
+        <div class="${w}" role="button" tabindex="0" aria-label="${v}"
+            @click="${b}" @keydown="${cn(b)}">
+            <div class="tip" style="text-align:center;">${h}</div>
+            <ha-icon .icon="${r}"></ha-icon>
             <div class="meter red">
-                <span class="${y?f<p||f>u?"bad":"good":"unavailable"}" style="width: 100%;"></span>
+                <span class="${l?o<a||o>n?"bad":"good":"unavailable"}" style="width: 100%;"></span>
             </div>
             <div class="meter-wrap">
                 <div class="meter green">
-                    <span class="${y?f>u?"bad":"good":"unavailable"}" style="width:${y?b:"0"}%;"></span>
+                    <span class="${l?o>n?"bad":"good":"unavailable"}" style="width:${l?d:"0"}%;"></span>
                 </div>
-                ${D?F`<div class="limits"><span class="min">${Ht(p,null===(d=t._hass)||void 0===d?void 0:d.locale)}</span><span class="max">${Ht(u,null===(h=t._hass)||void 0===h?void 0:h.locale)}</span></div>`:""}
+                ${f?Z`<div class="limits"><span class="min">${Hn(a,e._hass?.locale)}</span><span class="max">${Hn(n,e._hass?.locale)}</span></div>`:""}
             </div>
             <div class="meter red">
-                <span class="bad" style="width:${y?f>u?100:0:"0"}%;"></span>
+                <span class="bad" style="width:${l?o>n?100:0:"0"}%;"></span>
             </div>
-            ${S?F`<div class="header"><span class="value">${v}</span>&nbsp;<span class='unit'>${x}</span></div>`:""}
+            ${_?Z`<div class="header"><span class="value">${c}</span>&nbsp;<span class='unit'>${g}</span></div>`:""}
         </div>
-    `})(t,e)}`:"")}</div>`).flat()};var Bt=function(t,e,i,s){var n,a=arguments.length,o=a<3?e:null===s?s=Object.getOwnPropertyDescriptor(e,i):s;if("object"==typeof Reflect&&"function"==typeof Reflect.decorate)o=Reflect.decorate(t,e,i,s);else for(var r=t.length-1;r>=0;r--)(n=t[r])&&(o=(a<3?n(o):a>3?n(e,i,o):n(e,i))||o);return a>3&&o&&Object.defineProperty(e,i,o),o},Ft=function(t,e,i,s){return new(i||(i=Promise))(function(n,a){function o(t){try{l(s.next(t))}catch(t){a(t)}}function r(t){try{l(s.throw(t))}catch(t){a(t)}}function l(t){var e;t.done?n(t.value):(e=t.value,e instanceof i?e:new i(function(t){t(e)})).then(o,r)}l((s=s.apply(t,e||[])).next())})};console.info("%c FLOWER-CARD %c 2026.11.4","color: cyan; background: black; font-weight: bold;","color: darkblue; background: white; font-weight: bold;");const Wt=()=>{var t,e;if("undefined"==typeof document)return;const i=document.querySelector("home-assistant");return null===(e=null===(t=null==i?void 0:i.hass)||void 0===t?void 0:t.config)||void 0===e?void 0:e.version};window.customCards=window.customCards||[],window.customCards.some(t=>t.type===Mt)||window.customCards.push({type:Mt,name:"Flower card",preview:!0,description:"Custom flower card for https://github.com/Olen/homeassistant-plant",getEntitySuggestion:(t,e)=>"plant"!==e.split(".")[0]?null:[{label:"Full",config:{type:`custom:${Mt}`,entity:e}},{label:"Compact",config:{type:`custom:${Mt}`,entity:e,display_type:gt.Compact}}]});class Vt extends rt{constructor(){super(...arguments),this._careDialogOpen=!1,this._careDialogFields=[],this._careDialogTitle="",this._imageDialogOpen=!1,this.previousFetchDate=0,this.plantinfo={result:{}}}set hass(t){var e,i;this._hass=t,this.stateObj=(null===(e=this.config)||void 0===e?void 0:e.entity)?t.states[this.config.entity]:void 0;const s=null===(i=this.stateObj)||void 0===i?void 0:i.attributes.entity_picture;s!==this._lastEntityPicture&&(this._lastEntityPicture=s,this._resolveEntityPicture(t,s)),Date.now()>this.previousFetchDate+1e3&&(this.previousFetchDate=Date.now(),this.get_data(t).then(()=>{this.requestUpdate()}))}_resolveEntityPicture(t,e){return Ft(this,void 0,void 0,function*(){e?It(e)?(this._resolvedImageUrl=yield((t,e)=>function(t,e,i,s){return new(i||(i=Promise))(function(n,a){function o(t){try{l(s.next(t))}catch(t){a(t)}}function r(t){try{l(s.throw(t))}catch(t){a(t)}}function l(t){var e;t.done?n(t.value):(e=t.value,e instanceof i?e:new i(function(t){t(e)})).then(o,r)}l((s=s.apply(t,e||[])).next())})}(void 0,void 0,void 0,function*(){if(!It(e))return e;try{return(yield t.callWS({type:"media_source/resolve_media",media_content_id:e})).url}catch(t){return console.error("Failed to resolve media source:",t),""}}))(t,e),this.requestUpdate()):this._resolvedImageUrl=e:this._resolvedImageUrl=void 0})}static getConfigForm(){const t="undefined"==typeof document?"en":(null===(e=document.documentElement)||void 0===e?void 0:e.lang)||"en";var e,i;return{schema:[{name:"entity",required:!0,selector:{entity:{domain:"plant"}}},(i=Wt(),kt(i)?{name:"name",selector:{entity_name:{}},context:{entity:"entity"}}:{name:"name",selector:{text:{}}}),{name:"battery_sensor",selector:{entity:{domain:"sensor",device_class:"battery"}}},{type:"expandable",name:"",title:At({language:t},"settings_bars"),schema:[{name:"show_bars",selector:{select:{multiple:!0,options:Dt(t)}}}]},{type:"expandable",name:"",title:At({language:t},"settings_care_info"),schema:[{name:"show_care",selector:{select:{multiple:!0,options:Et(t)}}}]},{type:"expandable",name:"",title:At({language:t},"settings_appearance"),schema:[{name:"display_type",selector:{select:{options:[{value:"full",label:At({language:t},"settings_full")},{value:"compact",label:At({language:t},"settings_compact")}]}}},{name:"hide_species",selector:{boolean:{}}},{name:"hide_image",selector:{boolean:{}}},{name:"hide_units",selector:{boolean:{}}},{name:"show_limits",selector:{boolean:{}}}]}],computeLabel:e=>({entity:At({language:t},"settings_entity"),name:At({language:t},"settings_display_name"),display_type:At({language:t},"settings_display_type"),battery_sensor:At({language:t},"settings_battery_sensor"),show_bars:At({language:t},"settings_show_bars"),show_care:At({language:t},"settings_show_care_info"),hide_species:At({language:t},"settings_hide_species"),hide_image:At({language:t},"settings_hide_image"),hide_units:At({language:t},"settings_hide_units"),show_limits:At({language:t},"settings_show_limits")}[e.name]||e.name)}}static getStubConfig(t){const e=t=>"object"==typeof t&&null!==t&&"entity_id"in t&&"string"==typeof t.entity_id&&t.entity_id.startsWith("plant.");let i=[];try{i=Object.values(t.states).filter(e)}catch(t){console.info(`Unable to get ha-data: ${t}`)}return{entity:i.length>0?i[0].entity_id:"plant.my_plant",battery_sensor:"sensor.myflower_battery",show_bars:St}}setConfig(t){if(!t.entity)throw new Error("You need to define an entity");this.config=t}openCareDialog(t){const{open:e,fields:i,title:s}=((t,e="en")=>{var i;return{open:!0,fields:Pt(t),title:null!==(i=t.title)&&void 0!==i?i:At({language:e},"care")}})(t,xt(this._hass));this._careDialogFields=i,this._careDialogTitle=s,this._careDialogOpen=e}_closeCareDialog(){this._careDialogOpen=!1}renderCareDialog(){var t,e,i;const s=null===(t=this.config)||void 0===t?void 0:t.entity,n=s?null===(i=null===(e=this._hass)||void 0===e?void 0:e.states[s])||void 0===i?void 0:i.attributes:void 0,a=xt(this._hass),o=jt(n,this._careDialogFields,a);return F`
-            <ha-dialog
-                open
-                header-title="${this._careDialogTitle}"
-                heading="${this._careDialogTitle}"
-                @closed="${()=>this._closeCareDialog()}"
-            >
-                ${o.length>0?F`<div class="care-info care-info--dialog">${Ut(o)}</div>`:F`<div class="care-info-empty">${At({language:a},"no_care_info")}</div>`}
-            </ha-dialog>
-        `}openImageDialog(){this._imageDialogOpen=!0}_closeImageDialog(){this._imageDialogOpen=!1}renderImageDialog(){var t;const e=this.stateObj?Ot(this._hass,this.stateObj,null===(t=this.config)||void 0===t?void 0:t.name):"";return F`
-            <ha-dialog open @closed="${()=>this._closeImageDialog()}">
-                <div class="image-dialog">
-                    <img src="${this._resolvedImageUrl}" alt="${e}">
-                    ${e?F`<div class="image-dialog-caption">${e}</div>`:""}
-                </div>
-            </ha-dialog>
-        `}render(){var t,e;if(!this.config||!this._hass)return F``;if(!this.stateObj)return this._careDialogOpen=!1,this._imageDialogOpen=!1,F`
-                <hui-warning>
-                Entity not available: ${this.config.entity}
-                </hui-warning>
-              `;const i=this.stateObj,s=i.attributes.species,n=Ot(this._hass,i,this.config.name),a=null!==(t=this.config.hide_species)&&void 0!==t&&t,o=null!==(e=this.config.hide_image)&&void 0!==e&&e,r=((t,e)=>!t&&!!e)(o,this._resolvedImageUrl),l=this.config.display_type===gt.Compact?"header-compact":"header",c=this.config.display_type===gt.Compact||o?"":"card-margin-top";return F`
-            <ha-card class="${c}">
-            <div class="${l}${o?" no-image":""}" @click="${()=>Lt(this,i.entity_id)}">
-                ${o?"":F`<img
-                    src="${this._resolvedImageUrl||"data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHByZXNlcnZlQXNwZWN0UmF0aW89InhNaWRZTWlkIG1lZXQiIGZvY3VzYWJsZT0iZmFsc2UiIHJvbGU9ImltZyIgYXJpYS1oaWRkZW49InRydWUiIHZpZXdCb3g9IjAgMCAyNCAyNCI+CiAgICAgIDxnPgogICAgICA8IS0tP2xpdCQ0MTM0MjMxNjkkLS0+PHBhdGggZD0iTTMsMTNBOSw5IDAgMCwwIDEyLDIyQzEyLDE3IDcuOTcsMTMgMywxM00xMiw1LjVBMi41LDIuNSAwIDAsMSAxNC41LDhBMi41LDIuNSAwIDAsMSAxMiwxMC41QTIuNSwyLjUgMCAwLDEgOS41LDhBMi41LDIuNSAwIDAsMSAxMiw1LjVNNS42LDEwLjI1QTIuNSwyLjUgMCAwLDAgOC4xLDEyLjc1QzguNjMsMTIuNzUgOS4xMiwxMi41OCA5LjUsMTIuMzFDOS41LDEyLjM3IDkuNSwxMi40MyA5LjUsMTIuNUEyLjUsMi41IDAgMCwwIDEyLDE1QTIuNSwyLjUgMCAwLDAgMTQuNSwxMi41QzE0LjUsMTIuNDMgMTQuNSwxMi4zNyAxNC41LDEyLjMxQzE0Ljg4LDEyLjU4IDE1LjM3LDEyLjc1IDE1LjksMTIuNzVDMTcuMjgsMTIuNzUgMTguNCwxMS42MyAxOC40LDEwLjI1QzE4LjQsOS4yNSAxNy44MSw4LjQgMTYuOTcsOEMxNy44MSw3LjYgMTguNCw2Ljc0IDE4LjQsNS43NUMxOC40LDQuMzcgMTcuMjgsMy4yNSAxNS45LDMuMjVDMTUuMzcsMy4yNSAxNC44OCwzLjQxIDE0LjUsMy42OUMxNC41LDMuNjMgMTQuNSwzLjU2IDE0LjUsMy41QTIuNSwyLjUgMCAwLDAgMTIsMUEyLjUsMi41IDAgMCwwIDkuNSwzLjVDOS41LDMuNTYgOS41LDMuNjMgOS41LDMuNjlDOS4xMiwzLjQxIDguNjMsMy4yNSA4LjEsMy4yNUEyLjUsMi41IDAgMCwwIDUuNiw1Ljc1QzUuNiw2Ljc0IDYuMTksNy42IDcuMDMsOEM2LjE5LDguNCA1LjYsOS4yNSA1LjYsMTAuMjVNMTIsMjJBOSw5IDAgMCwwIDIxLDEzQzE2LDEzIDEyLDE3IDEyLDIyWiI+PC9wYXRoPgogICAgICA8L2c+Cjwvc3ZnPgo="}"
-                    class="${r?"has-lightbox":""}"
-                    @click="${t=>{r&&(t.stopPropagation(),this.openImageDialog())}}">`}
-                <span id="name"> ${n} <ha-icon .icon="mdi:${"problem"==i.state.toLowerCase()?"alert-circle-outline":""}"></ha-icon>
+    `})(e,t)}`:"")}</div>`).flat()};function Wn(e,t,n){return Z`
+        <ha-dialog open header-title="${t}" @closed="${()=>n()}">
+            <div class="image-dialog">
+                <img src="${e}" alt="${t}">
+            </div>
+        </ha-dialog>
+    `}function qn(e){const t=e.displayType===pn.Compact?"header-compact":"header",n=e.hideImage?" no-image":"",a=Mn(e.hass,e.stateObj,e.name),i=e.stateObj.attributes.species,s="problem"==e.stateObj.state.toLowerCase()?"alert-circle-outline":"";return Z`
+            <div class="${t}${n}" @click="${()=>e.onClick()}">
+                ${e.hideImage?"":function(e,t){const n=e.imageUrl||"data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHByZXNlcnZlQXNwZWN0UmF0aW89InhNaWRZTWlkIG1lZXQiIGZvY3VzYWJsZT0iZmFsc2UiIHJvbGU9ImltZyIgYXJpYS1oaWRkZW49InRydWUiIHZpZXdCb3g9IjAgMCAyNCAyNCI+CiAgICAgIDxnPgogICAgICA8IS0tP2xpdCQ0MTM0MjMxNjkkLS0+PHBhdGggZD0iTTMsMTNBOSw5IDAgMCwwIDEyLDIyQzEyLDE3IDcuOTcsMTMgMywxM00xMiw1LjVBMi41LDIuNSAwIDAsMSAxNC41LDhBMi41LDIuNSAwIDAsMSAxMiwxMC41QTIuNSwyLjUgMCAwLDEgOS41LDhBMi41LDIuNSAwIDAsMSAxMiw1LjVNNS42LDEwLjI1QTIuNSwyLjUgMCAwLDAgOC4xLDEyLjc1QzguNjMsMTIuNzUgOS4xMiwxMi41OCA5LjUsMTIuMzFDOS41LDEyLjM3IDkuNSwxMi40MyA5LjUsMTIuNUEyLjUsMi41IDAgMCwwIDEyLDE1QTIuNSwyLjUgMCAwLDAgMTQuNSwxMi41QzE0LjUsMTIuNDMgMTQuNSwxMi4zNyAxNC41LDEyLjMxQzE0Ljg4LDEyLjU4IDE1LjM3LDEyLjc1IDE1LjksMTIuNzVDMTcuMjgsMTIuNzUgMTguNCwxMS42MyAxOC40LDEwLjI1QzE4LjQsOS4yNSAxNy44MSw4LjQgMTYuOTcsOEMxNy44MSw3LjYgMTguNCw2Ljc0IDE4LjQsNS43NUMxOC40LDQuMzcgMTcuMjgsMy4yNSAxNS45LDMuMjVDMTUuMzcsMy4yNSAxNC44OCwzLjQxIDE0LjUsMy42OUMxNC41LDMuNjMgMTQuNSwzLjU2IDE0LjUsMy41QTIuNSwyLjUgMCAwLDAgMTIsMUEyLjUsMi41IDAgMCwwIDkuNSwzLjVDOS41LDMuNTYgOS41LDMuNjMgOS41LDMuNjlDOS4xMiwzLjQxIDguNjMsMy4yNSA4LjEsMy4yNUEyLjUsMi41IDAgMCwwIDUuNiw1Ljc1QzUuNiw2Ljc0IDYuMTksNy42IDcuMDMsOEM2LjE5LDguNCA1LjYsOS4yNSA1LjYsMTAuMjVNMTIsMjJBOSw5IDAgMCwwIDIxLDEzQzE2LDEzIDEyLDE3IDEyLDIyWiI+PC9wYXRoPgogICAgICA8L2c+Cjwvc3ZnPgo=";if(!e.imageLightbox)return Z`<img src="${n}" alt="">`;const a=()=>e.onImageClick?.();return Z`<img
+        src="${n}"
+        class="has-lightbox"
+        role="button"
+        tabindex="0"
+        alt="${t}"
+        @click="${e=>{e.stopPropagation(),a()}}"
+        @keydown="${cn(a)}">`}(e,a)}
+                <span id="name" role="button" tabindex="0" @keydown="${cn(()=>e.onClick())}"> ${a} <ha-icon .icon="mdi:${s}"></ha-icon>
                 </span>
-                <span id="battery">${Tt(this)}${(t=>{var e,i;const s=t.config;if(!(null==s?void 0:s.battery_sensor))return F``;const n=s.battery_sensor,a=t._hass.states[n];if(!a)return F``;const o=parseInt(a.state),r=null!==(e=s.battery_warn_level)&&void 0!==e?e:20,l=null!==(i=s.battery_ok_level)&&void 0!==i?i:40,c=([{threshold:90,icon:"mdi:battery"},{threshold:80,icon:"mdi:battery-90"},{threshold:70,icon:"mdi:battery-80"},{threshold:60,icon:"mdi:battery-70"},{threshold:50,icon:"mdi:battery-60"},{threshold:40,icon:"mdi:battery-50"},{threshold:30,icon:"mdi:battery-40"},{threshold:20,icon:"mdi:battery-30"},{threshold:10,icon:"mdi:battery-20"},{threshold:0,icon:"mdi:battery-10"},{threshold:-1/0,icon:"mdi:battery-alert-variant-outline"}].find(({threshold:t})=>o>t)||{threshold:-1/0,icon:"mdi:battery-alert-variant-outline"}).icon,d=(h=o)>=l?"green":h>=r?"orange":"red";var h;return F`
-        <div class="battery tooltip" @click="${e=>{e.stopPropagation(),Lt(t,n)}}">
-            <div class="tip" style="text-align:center;">${o}%</div>
-            <ha-icon .icon="${c}" style="color: ${d}"></ha-icon>
-        </div>
-    `})(this)}</span>
-                ${a?"":F`<span id="species">${s}</span>`}
-            </div>
+                <span id="battery">${e.badges}</span>
+                ${e.hideSpecies?"":Z`<span id="species">${i}</span>`}
+            </div>`}var Vn=function(e,t,n,a){var i,s=arguments.length,r=s<3?t:null===a?a=Object.getOwnPropertyDescriptor(t,n):a;if("object"==typeof Reflect&&"function"==typeof Reflect.decorate)r=Reflect.decorate(e,t,n,a);else for(var o=e.length-1;o>=0;o--)(i=e[o])&&(r=(s<3?i(r):s>3?i(t,n,r):i(t,n))||r);return s>3&&r&&Object.defineProperty(t,n,r),r};function Gn(e){if(Ge(e.show_care),void 0!==e.display_type&&!gn.includes(e.display_type))throw new Error(`Unknown display_type "${e.display_type}"; use one of: ${gn.join(", ")}`)}window.customCards=window.customCards||[],window.customCards.some(e=>e.type===zt)||window.customCards.push({type:zt,name:xt({language:Dn()},"care_card_name"),preview:!0,description:"Care tasks for a plant from https://github.com/Olen/homeassistant-plant",documentationURL:St,getEntitySuggestion:(e,t)=>"plant"!==t.split(".")[0]?null:[{label:xt(e,"settings_full"),config:{type:`custom:${zt}`,entity:t,display_type:"full"}},{label:xt(e,"settings_folded"),config:{type:`custom:${zt}`,entity:t,display_type:"folded"}},{label:xt(e,"settings_compact"),config:{type:`custom:${zt}`,entity:t,display_type:"compact"}}]});class Qn extends le{constructor(){super(...arguments),this.unfoldByDefault=!0,this.flipped=new Set,this._snoozeMenuRow=null,this._careDialogOpen=!1,this._imageDialogOpen=!1,this._careDialogFields=[],this._careDialogTitle="",this.careTasks=new sn(this,"Flower care card")}set hass(e){this._hass=e,this.careTasks.update(e,this.config?.entity),this.stateObj=this.config?.entity?e.states[this.config.entity]:void 0;const t=this.stateObj?.attributes.entity_picture;t!==this._lastEntityPicture&&(this._lastEntityPicture=t,this._resolveEntityPicture(e,t))}_resolveEntityPicture(e,t){Cn(e,t,e=>{this._resolvedImageUrl=e,this.requestUpdate()})}static getConfigForm(){const e=Dn();return{schema:[{name:"entity",required:!0,selector:{entity:{domain:"plant"}}},{name:"name",selector:{entity_name:{}},context:{entity:"entity"}},{name:"battery_sensor",selector:{entity:{domain:"sensor",device_class:"battery"}}},...Sn(),{type:"expandable",name:"",title:xt({language:e},"settings_care_info"),schema:[{name:"show_care",selector:{select:{multiple:!0,options:Pt(e)}}},{name:"show_tasks",default:!0,selector:{boolean:{}}}]},{type:"expandable",name:"",title:xt({language:e},"settings_appearance"),schema:[{name:"display_type",selector:{select:{options:[{value:"full",label:xt({language:e},"settings_full")},{value:"folded",label:xt({language:e},"settings_folded")},{value:"compact",label:xt({language:e},"settings_compact")}]}}},{name:"hide_species",selector:{boolean:{}}},{name:"hide_image",selector:{boolean:{}}}]}],assertConfig:Gn,computeLabel:t=>({display_type:xt({language:e},"settings_display_type"),battery_sensor:xt({language:e},"settings_battery_sensor"),battery_warn_level:xt({language:e},"settings_battery_warn_level"),battery_ok_level:xt({language:e},"settings_battery_ok_level"),show_care:xt({language:e},"settings_show_care_info"),show_tasks:xt({language:e},"settings_show_tasks"),hide_species:xt({language:e},"settings_hide_species"),hide_image:xt({language:e},"settings_hide_image")}[t.name])}}static getStubConfig(e){return{entity:Object.keys(e.states).find(e=>e.startsWith("plant."))??"plant.my_plant",display_type:"full"}}setConfig(e){var t;this.config=function(e){if(!e.entity)throw new Error("You need to define an entity");return Gn(e),e}(e),this.unfoldByDefault="compact"!==(t=this.config.display_type)&&"folded"!==t,this.flipped=new Set}getCardSize(){return 6}getGridOptions(){return{columns:12,min_columns:6,rows:"auto"}}isUnfolded(e){return this.unfoldByDefault!==this.flipped.has(e)}toggleRow(e){const t=new Set(this.flipped);t.has(e)?t.delete(e):t.add(e),this.flipped=t}toggleSnoozeMenu(e){this._snoozeMenuRow=this._snoozeMenuRow===e?null:e}snooze(e,t){this.careTasks.snooze(e,t),this._snoozeMenuRow=null}snoozeUntil(e,t){this.careTasks.snoozeUntil(e,t),this._snoozeMenuRow=null}skip(e){this.careTasks.skip(e),this._snoozeMenuRow=null}openCareDialog(e){const{open:t,fields:n,title:a}=Ln(e,$t(this._hass));this._careDialogFields=n,this._careDialogTitle=a,this._careDialogOpen=t}_closeCareDialog(){this._careDialogOpen=!1}renderCareDialog(){const e=this.stateObj?.attributes;return On(this._hass,e,this._careDialogFields,this._careDialogTitle,()=>this._closeCareDialog())}openImageDialog(){this._imageDialogOpen=!0}_closeImageDialog(){this._imageDialogOpen=!1}renderImageDialog(){const e=this.stateObj?Mn(this._hass,this.stateObj,this.config?.name):"";return Wn(this._resolvedImageUrl,e,()=>this._closeImageDialog())}renderSubLine(e){if(!we(e.key))return q;const t=this.readingParts(e);return null===e.lastDone?t.push(xt(this._hass,"care_not_recorded")):t.push(kt(this._hass,"care_last",{date:He(e.lastDone,$t(this._hass),Ft(this._hass).timeZone)})),null!==e.intervalDays&&t.push(kt(this._hass,"care_every",{n:e.intervalDays})),Z`<div class="care-row-sub">${t.join(" · ")}</div>`}readingParts(e){const t=e.reading;if(null===t)return[];const n="water"===e.key?"care_reading_moisture":"care_reading_conductivity";return[kt(this._hass,n,{value:t.value,unit:t.unit}),kt(this._hass,"care_reading_min",{min:`${t.min} ${t.unit}`})]}renderMoistureBar(e){return"water"!==e.key||null===e.reading||null===e.reading.barFraction?q:Z`<div class="care-progress"><div class="moisture" style="width: ${100*e.reading.barFraction}%"></div></div>`}renderProgress(e){if(null===e.progress)return q;const t="overdue"===e.status.kind?"overdue":"";return Z`<div class="care-progress"><div class="${t}" style="width: ${100*e.progress}%"></div></div>`}renderRow(e,t){const n=this.isUnfolded(e.key),a=dn(this._hass,e,{toggleSnoozeMenu:()=>this.toggleSnoozeMenu(e.key),pressDone:()=>this.careTasks.pressDone(e)});return Z`
+            <div class="care-row care-row-${e.key} ${et(e)} ${n?"":"folded"}">
+                <div class="care-row-head">
+                    <div class="care-row-toggle" role="button" tabindex="0" aria-expanded="${n}"
+                        @click="${()=>this.toggleRow(e.key)}" @keydown="${cn(()=>this.toggleRow(e.key))}">
+                        <ha-icon .icon="${Qt(e)}"></ha-icon>
+                        <span class="care-row-title">${Yt(this._hass,e)}</span>
+                        <span class="care-row-status">${this.careTasks.statusText(e,t)}</span>
+                    </div>
+                    ${a}
+                </div>
+                ${hn(this._hass,e,this._snoozeMenuRow===e.key,t,{snooze:t=>this.snooze(e,t),snoozeUntil:t=>this.snoozeUntil(e,t),skip:()=>this.skip(e)})}
+                ${n?Z`
+                    ${this.renderMoistureBar(e)}
+                    ${this.renderProgress(e)}
+                    ${this.renderSubLine(e)}
+                    ${e.texts.map(e=>Z`<div class="care-text">${e}</div>`)}
+                `:q}
+            </div>`}renderHint(e){return null===e?Z`<div class="care-hint">${xt(this._hass,"care_needs_plant")}</div>`:null===e.todo_list?Z`<div class="care-hint">${xt(this._hass,"care_no_list")}</div>`:q}renderError(){return this.careTasks.careError?Z`<div class="care-hint">${xt(this._hass,"care_error")}</div>`:q}renderAllGood(e,t){return null===e||null===e.todo_list||this.careTasks.careError||!function(e){return e.every(e=>null===e.alert)}(t)?q:Z`
+            <div class="care-all-good">
+                <ha-icon .icon="${"mdi:check-circle-outline"}"></ha-icon>
+                <span>${xt(this._hass,"care_all_good")}</span>
+            </div>`}renderBody(e){const t=this.careTasks.care;if(void 0===t)return this.renderError();const n=Ft(this._hass),a=this.careTasks.rows(e,n),i=Ge(this.config?.show_care),s=this.config?.show_tasks??!0,r=a.filter(e=>mt(e.key)?s:i.has(e.key));return Z`
+            <div class="care-body">
+                <div class="care-rows">
+                    ${this.renderAllGood(t,r)}
+                    ${r.map(e=>this.renderRow(e,n))}
+                    ${this.renderHint(t)}
+                    ${this.renderError()}
+                </div>
+            </div>`}willUpdate(){this.config&&this._hass&&!this.stateObj&&(this.careTasks.closeDialogs(),this._careDialogOpen=!1,this._imageDialogOpen=!1)}render(){if(!this.config||!this._hass)return Z``;if(!this.stateObj)return Z`
+                <hui-warning>
+                ${this._hass.localize("ui.panel.lovelace.warning.entity_not_found",{entity:this.config.entity})}
+                </hui-warning>
+              `;const e=this.stateObj,t=this.config.hide_species??!1,n=this.config.hide_image??!1,a="compact"===Qe(this.config.display_type)||n?"":"card-margin-top";return Z`
+            <ha-card class="${a}">
+            ${qn({hass:this._hass,stateObj:e,displayType:Qe(this.config.display_type),hideImage:n,hideSpecies:t,name:this.config.name,imageUrl:this._resolvedImageUrl,badges:Z`${Fn(this)}${Un(this)}`,imageLightbox:An(n,this._resolvedImageUrl),onImageClick:()=>this.openImageDialog(),onClick:()=>kn(this,e.entity_id)})}
             <div class="divider"></div>
-            ${(t=>{var e,i;const s={},n=(null===(e=t.config)||void 0===e?void 0:e.show_bars)||St;if(t.plantinfo&&t.plantinfo.result){const e=t.plantinfo.result;for(const a of n)if(e[a])try{const{max:n,min:o,current:r,icon:l,sensor:c}=e[a],d=t._hass.states[c];if(!d)continue;const h=t._hass.formatEntityState(d).replace(/[^\d,.+-]/g,""),u=(null===(i=null==d?void 0:d.attributes)||void 0===i?void 0:i.unit_of_measurement)||e[a].unit_of_measurement||"",p={max:Number(n),min:Number(o)};s[a]={name:a,current:Number(r),limits:p,icon:String(l),sensor:String(c),unit_of_measurement:String(u),display_state:h}}catch(t){console.warn(`Flower card: Error processing ${a}:`,t)}}return Rt(t,s)})(this)}
-            ${(t=>{var e;const i=t.config;if(!i)return F``;const s=i.entity,n=s?null===(e=t._hass.states[s])||void 0===e?void 0:e.attributes:void 0,a=jt(n,i.show_care,xt(t._hass));return 0===a.length?F``:F`
+            ${this.renderBody(e)}
+            </ha-card>
+            ${this.careTasks.renderConfirmDialog()}
+            ${this._careDialogOpen?this.renderCareDialog():Z``}
+            ${this._imageDialogOpen?this.renderImageDialog():Z``}
+            `}static get styles(){return[pe,fe,me]}}Vn([ge()],Qn.prototype,"_hass",void 0),Vn([ge()],Qn.prototype,"config",void 0),Vn([ge()],Qn.prototype,"unfoldByDefault",void 0),Vn([ge()],Qn.prototype,"flipped",void 0),Vn([ge()],Qn.prototype,"_snoozeMenuRow",void 0),Vn([ge()],Qn.prototype,"_careDialogOpen",void 0),Vn([ge()],Qn.prototype,"_imageDialogOpen",void 0),Vn([ge()],Qn.prototype,"_careDialogFields",void 0),Vn([ge()],Qn.prototype,"_careDialogTitle",void 0),customElements.get(zt)||customElements.define(zt,Qn);const Yn=s`
+:host {
+  display: block;
+}
+ha-card {
+  padding-bottom: 8px;
+}
+.card-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.card-header .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agenda-summary {
+  flex: none;
+  font-size: 14px;
+  letter-spacing: normal;
+  color: var(--secondary-text-color);
+}
+.agenda-summary b {
+  font-weight: 500;
+  color: var(--error-color, #db4437);
+}
+.agenda-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 16px 12px;
+}
+.agenda-chip {
+  font: inherit;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--outline-color, var(--divider-color));
+  background: none;
+  color: var(--primary-text-color);
+  cursor: pointer;
+}
+.agenda-chip ha-icon {
+  --mdc-icon-size: 18px;
+}
+.agenda-chip[aria-pressed="true"] {
+  background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.15);
+  border-color: var(--primary-color);
+}
+.agenda-group + .agenda-group {
+  border-top: 1px solid var(--divider-color);
+}
+.agenda-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 16px 0;
+  font-weight: 500;
+  color: var(--secondary-text-color);
+}
+.agenda-count {
+  font-weight: 400;
+}
+.agenda-spacer {
+  flex: 1;
+}
+.agenda-rows {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px 16px;
+  padding: 0 8px 8px;
+}
+.agenda-body {
+  container-type: inline-size;
+}
+@container (min-width: 620px) {
+  .agenda-rows {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.agenda-item {
+  min-width: 0;
+}
+.agenda-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+.agenda-row.alert {
+  background: rgba(var(--rgb-error-color, 219, 68, 55), 0.12);
+}
+.agenda-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+  cursor: pointer;
+}
+.agenda-thumb.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--secondary-background-color);
+  color: var(--secondary-text-color);
+}
+.agenda-text {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.agenda-what,
+.agenda-when {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.agenda-what {
+  color: var(--primary-text-color);
+}
+.agenda-what ha-icon {
+  --mdc-icon-size: 18px;
+  color: var(--state-icon-color, var(--secondary-text-color));
+  flex: none;
+}
+.agenda-plant {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agenda-when {
+  color: var(--secondary-text-color);
+  font-size: 0.9em;
+}
+.agenda-when .predicted {
+  font-style: italic;
+}
+.agenda-row.alert .agenda-what ha-icon,
+.agenda-row.alert .agenda-when {
+  color: var(--error-color, #db4437);
+}
+.agenda-row.alert.warning {
+  background: rgba(var(--rgb-warning-color, 255, 166, 0), 0.12);
+}
+.agenda-row.alert.warning .agenda-what ha-icon,
+.agenda-row.alert.warning .agenda-when {
+  color: var(--warning-color, #ffa600);
+}
+.agenda-tag {
+  font-size: 0.8em;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  padding: 0 5px;
+}
+.agenda-item .care-snooze-menu {
+  padding: 0 8px 4px;
+}
+.agenda-empty {
+  padding: 8px 16px 16px;
+  text-align: center;
+  color: var(--secondary-text-color);
+}
+.agenda-empty ha-icon {
+  color: var(--success-color, #43a047);
+}
+.agenda-later,
+.agenda-completed {
+  padding: 8px 16px 4px;
+  border-top: 1px solid var(--divider-color);
+  color: var(--secondary-text-color);
+}
+.agenda-completed ha-icon {
+  --mdc-icon-size: 18px;
+  color: var(--success-color, #43a047);
+}
+.agenda-completed-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0 0 8px;
+}
+.agenda-completed-item ha-icon {
+  color: var(--secondary-text-color);
+}
+`,Kn=["due","area"],Xn=["today","tomorrow","week"];function Jn(e,t){const n=t.entities[e];return void 0===n?null:n.area_id?n.area_id:n.device_id?t.devices[n.device_id]?.area_id??null:null}function ea(e){return Ge(e,ye)}function ta(e){return mt(e.key)?ye.length:ye.indexOf(e.key)}function na(e){return mt(e.key)&&null!==e.done?`${e.key}|${[...e.done.uids].sort().join(",")}`:null}function aa(e,t){return e.days!==t.days?e.days-t.days:ta(e.row)!==ta(t.row)?ta(e.row)-ta(t.row):e.name.localeCompare(t.name)}function ia(e,t){const n=e.row.task?.plants??[],a=n.indexOf(e.plant.plant),i=n.indexOf(t.plant.plant);return-1!==a&&-1!==i&&a!==i?a-i:e.plant.name.localeCompare(t.plant.name)}function sa(e,t){const n=[...e].sort(ia),{plant:a,row:i}=n[0],s=gt(i,t);return null===s?null:{plant:a.plant,name:a.name,names:n.map(e=>e.plant.name),area:a.area,row:i,days:s}}function ra(e,t){return e.filter(e=>e.days>t)}function oa(e,t){return{near:e.filter(e=>e.days<=t),later:ra(e,t)}}const la=[...ye,"task"];function ca(e){return mt(e.row.key)?"task":e.row.key}function da(e){const t=[...new Set(e.map(e=>e.area??""))],n=la.filter(t=>e.some(e=>ca(e)===t));return{areas:t.length>1?t:[],kinds:n}}var ua=function(e,t,n,a){var i,s=arguments.length,r=s<3?t:null===a?a=Object.getOwnPropertyDescriptor(t,n):a;if("object"==typeof Reflect&&"function"==typeof Reflect.decorate)r=Reflect.decorate(e,t,n,a);else for(var o=e.length-1;o>=0;o--)(i=e[o])&&(r=(s<3?i(r):s>3?i(t,n,r):i(t,n))||r);return s>3&&r&&Object.defineProperty(t,n,r),r};const ha="Flower care agenda";function ga(e){return function(e){if(void 0!==e.group_by&&!Kn.includes(e.group_by))throw new Error(`Unknown group_by "${e.group_by}"; use one of: ${Kn.join(", ")}`);if(void 0!==e.days&&(!Number.isInteger(e.days)||e.days<1))throw new Error(`days must be a whole number of at least 1, not "${e.days}"`);ea(e.show_care)}(e),e}window.customCards=window.customCards||[],window.customCards.some(e=>e.type===Ct)||window.customCards.push({type:Ct,name:xt({language:Dn()},"agenda_card_name"),preview:!0,description:"Care tasks of all plants in an area, sorted by due date, for https://github.com/Olen/homeassistant-plant",documentationURL:Et});class pa extends le{constructor(){super(...arguments),this.filterArea=null,this.filterCare=null,this.showLater=!1,this.showCompleted=!1,this.snoozeMenu=null,this.careByPlant=new Map,this.plantInfoListeners=new Map,this.pictureSource=new Map,this.pictureUrl=new Map,this.todo=new Zt(ha,()=>this.requestUpdate()),this.dialog=new Gt(this),this.midnight=new Vt(this),this.plants=[]}set hass(e){if(this._hass=e,this.midnight.setTimeZone(e.config.time_zone),this.config){this.plants=(t=Object.keys(e.states),n=this.registry(),a=this.config,t.filter(e=>e.startsWith("plant.")&&function(e,t,n){const a=t.entities[e]?.labels??[];if(n.exclude_label&&a.includes(n.exclude_label))return!1;if(n.label&&!a.includes(n.label))return!1;const i=Jn(e,t);return!(n.area&&i!==n.area||n.floor&&(null===i?null:t.areas[i]?.floor_id??null)!==n.floor)}(e,n,a))),this.watchPlants();for(const t of this.plants)qt.refresh(e,t,ha),this.trackPicture(t);this.syncTodo()}var t,n,a}connectedCallback(){if(super.connectedCallback(),this.watchPlants(),this._hass)for(const e of this.plants)qt.refresh(this._hass,e,ha);this.syncTodo()}disconnectedCallback(){super.disconnectedCallback();for(const e of[...this.plantInfoListeners.keys()])this.unwatchPlant(e);this.todo.close()}watchPlants(){if(this.isConnected){for(const e of[...this.plantInfoListeners.keys()])this.plants.includes(e)||this.unwatchPlant(e);for(const e of this.plants)this.plantInfoListeners.has(e)||this.watchPlant(e)}}watchPlant(e){const t=t=>{void 0!==t.result&&(this.careByPlant.set(e,t.result.care??null),this.syncTodo(),this.requestUpdate())};this.plantInfoListeners.set(e,t),qt.listen(e,t)}unwatchPlant(e){const t=this.plantInfoListeners.get(e);void 0!==t&&(this.plantInfoListeners.delete(e),this.careByPlant.delete(e),qt.unlisten(e,t))}registry(){return{entities:this._hass.entities,devices:this._hass.devices,areas:this._hass.areas}}syncTodo(){if(!this.isConnected||!this._hass)return;const e=new Set;for(const t of this.plants){const n=this.careByPlant.get(t)?.todo_list;n&&e.add(n)}this.todo.sync(this._hass,e)}trackPicture(e){const t=this._hass.states[e]?.attributes.entity_picture;this.pictureSource.has(e)&&this.pictureSource.get(e)===t||(this.pictureSource.set(e,t),Cn(this._hass,t,t=>{this.pictureUrl.set(e,t),this.requestUpdate()}))}static getConfigForm(){const e=Dn(),t=ye.map(t=>({value:ve(t),label:xt({language:e},`care_row_${t}`)}));return{schema:[{name:"title",selector:{text:{}}},{type:"expandable",name:"",title:xt({language:e},"settings_scope"),schema:[{name:"area",selector:{area:{}}},{name:"floor",selector:{floor:{}}},{name:"label",selector:{label:{}}},{name:"exclude_label",selector:{label:{}}}]},{type:"expandable",name:"",title:xt({language:e},"settings_appearance"),schema:[{name:"group_by",selector:{select:{options:[{value:"due",label:xt({language:e},"settings_group_by_due")},{value:"area",label:xt({language:e},"settings_group_by_area")}]}}},{name:"days",selector:{number:{min:1,max:60,mode:"box"}}},{name:"show_care",selector:{select:{multiple:!0,options:t}}},{name:"show_predictions",default:!0,selector:{boolean:{}}},{name:"show_tasks",default:!0,selector:{boolean:{}}},{name:"show_filters",selector:{boolean:{}}}]}],assertConfig:ga,computeLabel:t=>({area:xt({language:e},"settings_area"),floor:xt({language:e},"settings_floor"),label:xt({language:e},"settings_label"),exclude_label:xt({language:e},"settings_exclude_label"),group_by:xt({language:e},"settings_group_by"),days:xt({language:e},"settings_days"),show_care:xt({language:e},"settings_show_care_info"),show_predictions:xt({language:e},"settings_show_predictions"),show_tasks:xt({language:e},"settings_show_tasks"),show_filters:xt({language:e},"settings_show_filters")}[t.name])}}static getStubConfig(){return{group_by:"due",days:7}}setConfig(e){this.config=ga(e)}getCardSize(){return 6}getGridOptions(){return{columns:12,min_columns:6,rows:"auto"}}horizon(){return this.config?.days??7}groupBy(){return this.config?.group_by??"due"}areaName(e){return null===e||""===e?xt(this._hass,"agenda_no_area"):this._hass.areas[e]?.name??e}cardTitle(){return this.config?.title?this.config.title:this.config?.area?this.areaName(this.config.area):this.config?.floor?this._hass.floors[this.config.floor]?.name??this.config.floor:xt(this._hass,"agenda_title_default")}careInput(e){const t=this._hass.states[e];if(!t||!this.careByPlant.has(e))return null;const n=this.careByPlant.get(e)??null,a=n?.todo_list??null,i=qe(n,this._hass.states);return{plantEntityId:e,attributes:t.attributes,care:n,items:null===a?[]:this.todo.items(a),lastDone:i.lastDone,nextWatering:i.nextWatering,readings:{}}}plantRows(e){const t=this.registry(),n=[];for(const a of this.plants){const i=this.careInput(a);if(null===i)continue;const s=[...ht(i,e),...yt(i,e)];n.push({plant:a,name:this.plantName(a),area:Jn(a,t),rows:s})}return n}plantsCompletedToday(e){const t=[];for(const n of this.plants){const a=this.careInput(n);null!==a&&t.push({plant:n,name:this.plantName(n),completed:bt(a,e)})}return t}plantName(e){return Mn(this._hass,this._hass.states[e])}listOf(e){const t=this.careByPlant.get(e.plant)?.todo_list;if(!t)throw new Error(`No to-do list for ${e.plant}`);return t}isSensorTask(e){const t=this.careByPlant.get(e.plant);return"sensor"===t?.modes[e.row.key]&&"prediction"!==e.row.status.kind}waterAll(e){for(const t of e)Jt(this._hass,this.listOf(t),t.row,ha)}snooze(e,t){tn(this._hass,this.listOf(e),e.row,t,ha),this.snoozeMenu=null}snoozeUntil(e,t){nn(this._hass,this.listOf(e),e.row,t,ha),this.snoozeMenu=null}skip(e){an(this._hass,this.listOf(e),e.row,ha),this.snoozeMenu=null}toggleFilterArea(e){this.filterArea=this.filterArea===e?null:e}toggleFilterCare(e){this.filterCare=this.filterCare===e?null:e}renderThumb(e){const t=this.pictureUrl.get(e.plant),n=()=>kn(this,e.plant);return t?Z`<img class="agenda-thumb" src="${t}" alt="" aria-hidden="true" @click="${n}">`:Z`<div class="agenda-thumb placeholder" aria-hidden="true" @click="${n}"><ha-icon .icon="${"mdi:flower"}"></ha-icon></div>`}renderWhen(e,t){const n=!this.config?.area&&"area"!==this.groupBy(),a="prediction"===e.row.status.kind;return Z`
+            <div class="agenda-when">
+                <span class="${a?"predicted":""}">${Kt(this._hass,e.row,t)}</span>
+                ${this.isSensorTask(e)?Z`<span class="agenda-tag">${xt(this._hass,"agenda_sensor")}</span>`:q}
+                ${n?Z`<span>· ${this.areaName(e.area)}</span>`:q}
+            </div>`}renderTask(e,t){const n=`${e.plant}:${e.row.key}`,a=dn(this._hass,e.row,{toggleSnoozeMenu:()=>{this.snoozeMenu=this.snoozeMenu===n?null:n},pressDone:()=>Xt(this._hass,this.dialog,this.listOf(e),e.plant,e.row,ha)});return Z`
+            <div class="agenda-item">
+                <div class="agenda-row ${et(e.row)}">
+                    ${this.renderThumb(e)}
+                    <div class="agenda-text" role="button" tabindex="0"
+                        @click="${()=>kn(this,e.plant)}" @keydown="${cn(()=>kn(this,e.plant))}">
+                        <div class="agenda-what">
+                            <ha-icon .icon="${Qt(e.row)}"></ha-icon>
+                            <span class="agenda-plant">${e.names.join(", ")}</span>
+                            <span>· ${Yt(this._hass,e.row)}</span>
+                        </div>
+                        ${this.renderWhen(e,t)}
+                    </div>
+                    ${a}
+                </div>
+                ${hn(this._hass,e.row,this.snoozeMenu===n,t,{snooze:t=>this.snooze(e,t),snoozeUntil:t=>this.snoozeUntil(e,t),skip:()=>this.skip(e)})}
+            </div>`}renderBulk(e){const t=e.tasks.filter(e=>"water"===e.row.key&&null!==e.row.done&&!e.row.done.sensor&&e.days<=0);return"area"!==this.groupBy()&&"today"!==e.key||t.length<2?q:Z`
+            <ha-button size="s" appearance="outlined" @click="${()=>this.waterAll(t)}">
+                ${kt(this._hass,"agenda_water_all",{n:t.length})}
+            </ha-button>`}groupLabel(e){return"area"===this.groupBy()?this.areaName(e.key):xt(this._hass,`agenda_group_${e.key}`)}renderGroup(e,t){return Z`
+            <div class="agenda-group">
+                <div class="agenda-group-head">
+                    <span>${this.groupLabel(e)}</span>
+                    <span class="agenda-count">${e.tasks.length}</span>
+                    <span class="agenda-spacer"></span>
+                    ${this.renderBulk(e)}
+                </div>
+                <div class="agenda-rows">${e.tasks.map(e=>this.renderTask(e,t))}</div>
+            </div>`}renderFilters(e){if(!this.config?.show_filters)return q;const{areas:t,kinds:n}=da(e);return t.sort((e,t)=>this.areaName(e).localeCompare(this.areaName(t))),Z`
+            <div class="agenda-chips">
+                ${t.map(e=>Z`
+                    <button class="agenda-chip" aria-pressed="${this.filterArea===e}" @click="${()=>this.toggleFilterArea(e)}">
+                        ${this.areaName(e)}
+                    </button>`)}
+                ${n.map(e=>Z`
+                    <button class="agenda-chip" aria-pressed="${this.filterCare===e}" @click="${()=>this.toggleFilterCare(e)}">
+                        <ha-icon .icon="${"task"===e?jt:Ut[e]}"></ha-icon>${xt(this._hass,"task"===e?"agenda_tasks":`care_row_${e}`)}
+                    </button>`)}
+            </div>`}filtered(e){return function(e,t,n){if(!n)return e;const a=da(e),i=null!==t.area&&a.areas.includes(t.area)?t.area:null,s=null!==t.care&&a.kinds.includes(t.care)?t.care:null;return e.filter(e=>!(null!==i&&(e.area??"")!==i||null!==s&&ca(e)!==s))}(e,{area:this.filterArea,care:this.filterCare},this.config?.show_filters??!1)}renderSummary(e){const t=function(e,t){const n=e.filter(e=>e.days<=t&&"prediction"!==e.row.status.kind);return{todo:n.length,overdue:n.filter(e=>e.days<0).length}}(e,this.horizon());return Z`
+            <span class="agenda-summary">
+                ${kt(this._hass,"agenda_summary",{n:t.todo})}
+                ${t.overdue>0?Z` · <b>${kt(this._hass,"agenda_summary_overdue",{n:t.overdue})}</b>`:q}
+            </span>`}completedTitle(e){return null!==e.summary?e.summary:xt(this._hass,`care_row_${e.key}`)}renderCompleted(e){return 0===e.length?q:Z`
+            <div class="agenda-completed">
+                <div>
+                    <ha-icon .icon="${"mdi:check"}"></ha-icon>
+                    ${kt(this._hass,"agenda_completed_today",{n:e.length})} ·
+                    <ha-button size="s" appearance="plain" @click="${()=>{this.showCompleted=!this.showCompleted}}">
+                        ${xt(this._hass,this.showCompleted?"agenda_hide":"agenda_show")}
+                    </ha-button>
+                </div>
+                ${this.showCompleted?e.map(e=>Z`
+                    <div class="agenda-completed-item">
+                        <ha-icon .icon="${mt(e.key)?jt:Ut[e.key]}"></ha-icon>
+                        <span>${e.names.join(", ")} · ${this.completedTitle(e)}</span>
+                    </div>`):q}
+            </div>`}render(){if(!this.config||!this._hass)return Z``;const e=Ft(this._hass),t=function(e,t,n,a,i){const s=[],r=new Map;for(const i of e)for(const e of i.rows){if(!(mt(e.key)?a:t.has(e.key)))continue;if("prediction"===e.status.kind&&!n)continue;const o=na(e);null===o?s.push({plant:i,row:e}):r.set(o,[...r.get(o)??[],{plant:i,row:e}])}const o=[];for(const e of[...s.map(e=>[e]),...r.values()]){const t=sa(e,i);null!==t&&o.push(t)}return o.sort(aa)}(this.plantRows(e),ea(this.config.show_care),this.config.show_predictions??!0,this.config.show_tasks??!0,e),n=this.filtered(t),a=this.showLater?Number.MAX_SAFE_INTEGER:this.horizon(),i="area"===this.groupBy()?function(e,t,n){const{near:a,later:i}=oa(e,t),s=new Map;for(const e of a){const t=e.area??"",n=s.get(t)??[];n.push(e),s.set(t,n)}const r=[...s.keys()].filter(e=>""!==e);return r.sort((e,t)=>n(e).localeCompare(n(t))),{groups:(s.has("")?[...r,""]:r).map(e=>({key:e,tasks:s.get(e)})),later:i}}(n,a,e=>this.areaName(e)):function(e,t){const{near:n,later:a}=oa(e,t),i=[];for(const e of Xn){const t=n.filter(t=>{return((n=t.days)<=0?"today":1===n?"tomorrow":"week")===e;var n});t.length>0&&i.push({key:e,tasks:t})}return{groups:i,later:a}}(n,a),s=ra(n,this.horizon()),r=function(e,t,n){const a=new Map;for(const i of e)for(const e of i.completed){if(!(mt(e.key)?n:t.has(e.key)))continue;const s=a.get(e.id);void 0===s?a.set(e.id,{id:e.id,key:e.key,summary:e.summary,plant:i.plant,names:[i.name]}):s.names.push(i.name)}return[...a.values()]}(this.plantsCompletedToday(e),ea(this.config.show_care),this.config.show_tasks??!0);return Z`
+            <ha-card>
+                <h1 class="card-header">
+                    <span class="name">${this.cardTitle()}</span>
+                    ${this.renderSummary(n)}
+                </h1>
+                ${this.renderFilters(t)}
+                <div class="agenda-body">
+                    ${i.groups.map(t=>this.renderGroup(t,e))}
+                </div>
+                ${0===i.groups.length?Z`
+                    <div class="agenda-empty">
+                        <ha-icon .icon="${"mdi:leaf"}"></ha-icon>
+                        <div>${kt(this._hass,"agenda_empty",{n:this.horizon()})}</div>
+                    </div>`:q}
+                ${s.length>0?Z`
+                    <div class="agenda-later">
+                        ${kt(this._hass,"agenda_later",{n:s.length})} ·
+                        <ha-button size="s" appearance="plain" @click="${()=>{this.showLater=!this.showLater}}">
+                            ${xt(this._hass,this.showLater?"agenda_hide":"agenda_show")}
+                        </ha-button>
+                    </div>`:q}
+                ${this.renderCompleted(r)}
+            </ha-card>
+            ${this.dialog.render(this._hass)}
+        `}static get styles(){return[me,Yn]}}ua([ge()],pa.prototype,"_hass",void 0),ua([ge()],pa.prototype,"config",void 0),ua([ge()],pa.prototype,"filterArea",void 0),ua([ge()],pa.prototype,"filterCare",void 0),ua([ge()],pa.prototype,"showLater",void 0),ua([ge()],pa.prototype,"showCompleted",void 0),ua([ge()],pa.prototype,"snoozeMenu",void 0),customElements.get(Ct)||customElements.define(Ct,pa);var ma=function(e,t,n,a){var i,s=arguments.length,r=s<3?t:null===a?a=Object.getOwnPropertyDescriptor(t,n):a;if("object"==typeof Reflect&&"function"==typeof Reflect.decorate)r=Reflect.decorate(e,t,n,a);else for(var o=e.length-1;o>=0;o--)(i=e[o])&&(r=(s<3?i(r):s>3?i(t,n,r):i(t,n))||r);return s>3&&r&&Object.defineProperty(t,n,r),r};console.info("%c FLOWER-CARD %c 2026.12.0","color: cyan; background: black; font-weight: bold;","color: darkblue; background: white; font-weight: bold;");window.customCards=window.customCards||[],window.customCards.some(e=>e.type===Dt)||window.customCards.push({type:Dt,name:xt({language:Dn()},"card_name"),preview:!0,description:"Custom flower card for https://github.com/Olen/homeassistant-plant",documentationURL:Mt,getEntitySuggestion:(e,t)=>"plant"!==t.split(".")[0]?null:[{label:xt(e,"settings_full"),config:{type:`custom:${Dt}`,entity:t}},{label:xt(e,"settings_compact"),config:{type:`custom:${Dt}`,entity:t,display_type:pn.Compact}}]});class _a extends le{constructor(){super(...arguments),this._careDialogOpen=!1,this._careDialogFields=[],this._careDialogTitle="",this._imageDialogOpen=!1,this.previousFetchDate=0,this.ownPlantInfo={result:{}}}get plantinfo(){return void 0===this.careTasks?this.ownPlantInfo:{result:this.careTasks.plantInfo??{}}}set hass(e){this._hass=e,this.careTasks?.update(e,this.config?.entity),this.stateObj=this.config?.entity?e.states[this.config.entity]:void 0;const t=this.stateObj?.attributes.entity_picture;t!==this._lastEntityPicture&&(this._lastEntityPicture=t,this._resolveEntityPicture(e,t)),void 0===this.careTasks&&Date.now()>this.previousFetchDate+1e3&&(this.previousFetchDate=Date.now(),this.get_data(e).then(()=>{this.requestUpdate()}))}_resolveEntityPicture(e,t){Cn(e,t,e=>{this._resolvedImageUrl=e,this.requestUpdate()})}static getConfigForm(){const e=Dn();return{schema:[{name:"entity",required:!0,selector:{entity:{domain:"plant"}}},{name:"name",selector:{entity_name:{}},context:{entity:"entity"}},{name:"battery_sensor",selector:{entity:{domain:"sensor",device_class:"battery"}}},...Sn(),{type:"expandable",name:"",title:xt({language:e},"settings_bars"),schema:[{name:"show_bars",selector:{select:{multiple:!0,options:Tt(e)}}}]},{type:"expandable",name:"",title:xt({language:e},"settings_care_info"),schema:[{name:"show_care",selector:{select:{multiple:!0,options:It(e)}}},{name:"show_next_care",selector:{boolean:{}}}]},{type:"expandable",name:"",title:xt({language:e},"settings_appearance"),schema:[{name:"display_type",selector:{select:{options:[{value:"full",label:xt({language:e},"settings_full")},{value:"compact",label:xt({language:e},"settings_compact")}]}}},{name:"hide_species",selector:{boolean:{}}},{name:"hide_image",selector:{boolean:{}}},{name:"hide_units",selector:{boolean:{}}},{name:"show_limits",selector:{boolean:{}}}]}],assertConfig:e=>Nn(e.extra_bars),computeLabel:t=>({display_type:xt({language:e},"settings_display_type"),battery_sensor:xt({language:e},"settings_battery_sensor"),battery_warn_level:xt({language:e},"settings_battery_warn_level"),battery_ok_level:xt({language:e},"settings_battery_ok_level"),show_bars:xt({language:e},"settings_show_bars"),show_care:xt({language:e},"settings_show_care_info"),show_next_care:xt({language:e},"settings_show_next_care"),hide_species:xt({language:e},"settings_hide_species"),hide_image:xt({language:e},"settings_hide_image"),hide_units:xt({language:e},"settings_hide_units"),show_limits:xt({language:e},"settings_show_limits")}[t.name])}}static getStubConfig(e){const t=e=>"object"==typeof e&&null!==e&&"entity_id"in e&&"string"==typeof e.entity_id&&e.entity_id.startsWith("plant.");let n=[];try{n=Object.values(e.states).filter(t)}catch(e){console.info(`Unable to get ha-data: ${e}`)}return{entity:n.length>0?n[0].entity_id:"plant.my_plant",battery_sensor:"sensor.myflower_battery",show_bars:Nt}}setConfig(e){if(!e.entity)throw new Error("You need to define an entity");Nn(e.extra_bars),this.config=e,this.syncCareTasks()}syncCareTasks(){const e=!0===this.config?.show_next_care;e&&void 0===this.careTasks?(this.careTasks=new sn(this,"Flower card",1e3),this._hass&&this.careTasks.update(this._hass,this.config?.entity)):e||void 0===this.careTasks||(this.careTasks.dispose(),this.careTasks=void 0)}openCareDialog(e){const{open:t,fields:n,title:a}=Ln(e,$t(this._hass));this._careDialogFields=n,this._careDialogTitle=a,this._careDialogOpen=t}_closeCareDialog(){this._careDialogOpen=!1}renderCareDialog(){const e=this.config?.entity,t=e?this._hass?.states[e]?.attributes:void 0;return On(this._hass,t,this._careDialogFields,this._careDialogTitle,()=>this._closeCareDialog())}openImageDialog(){this._imageDialogOpen=!0}_closeImageDialog(){this._imageDialogOpen=!1}renderImageDialog(){const e=this.stateObj?Mn(this._hass,this.stateObj,this.config?.name):"";return Wn(this._resolvedImageUrl,e,()=>this._closeImageDialog())}willUpdate(){this.config&&this._hass&&!this.stateObj&&(this._careDialogOpen=!1,this._imageDialogOpen=!1,this.careTasks?.closeDialogs())}render(){if(!this.config||!this._hass)return Z``;if(!this.stateObj)return Z`
+                <hui-warning>
+                ${this._hass.localize("ui.panel.lovelace.warning.entity_not_found",{entity:this.config.entity})}
+                </hui-warning>
+              `;const e=this.stateObj,t=this.config.hide_species??!1,n=this.config.hide_image??!1,a=An(n,this._resolvedImageUrl),i=this.config.display_type===pn.Compact||n?"":"card-margin-top";return Z`
+            <ha-card class="${i}">
+            ${qn({hass:this._hass,stateObj:e,displayType:this.config.display_type,hideImage:n,hideSpecies:t,name:this.config.name,imageUrl:this._resolvedImageUrl,badges:Z`${Fn(this)}${Un(this)}`,imageLightbox:a,onImageClick:()=>this.openImageDialog(),onClick:()=>kn(this,e.entity_id)})}
+            <div class="divider"></div>
+            ${(e=>{const t={},n=e.config?.show_bars||Nt;if(e.plantinfo&&e.plantinfo.result){const a=e.plantinfo.result;for(const i of n)if(a[i])try{const{max:n,min:s,current:r,icon:o,sensor:l}=a[i],c=e._hass.states[l];if(!c)continue;const d=Number.isNaN(xn(c))?"":Bn(e,c),u=c?.attributes?.unit_of_measurement||a[i].unit_of_measurement||"",h={max:Number(n),min:Number(s)};t[i]={name:i,current:Number(r),limits:h,icon:String(o),sensor:String(l),unit_of_measurement:String(u),display_state:d}}catch(e){console.warn(`Flower card: Error processing ${i}:`,e)}}const a=function(e,t,n,a){const i={};return e.forEach((e,s)=>{const r=t[e.entity],o=r?xn(r):NaN,l={name:`extra_bar_${s}`,label:e.name??(r?a(r):e.entity),current:o,limits:{min:e.min??0,max:e.max??100},icon:e.icon??r?.attributes.icon??"mdi:gauge",sensor:e.entity,unit_of_measurement:r?.attributes.unit_of_measurement??"",display_state:r&&!Number.isNaN(o)?n(r):""};i[l.name]=l}),i}(e.config?.extra_bars??[],e._hass.states,t=>Bn(e,t),t=>Mn(e._hass,t));return Zn(e,{...t,...a})})(this)}
+            ${this.renderNextCare(e)}
+            ${(e=>{const t=e.config;if(!t)return Z``;const n=t.entity,a=n?e._hass.states[n]?.attributes:void 0,i=Tn(a,t.show_care,$t(e._hass));return 0===i.length?Z``:Z`
         <div class="care-info">
-            ${Ut(a)}
+            ${In(i)}
         </div>
     `})(this)}
             </ha-card>
-            ${this._careDialogOpen?this.renderCareDialog():F``}
-            ${this._imageDialogOpen?this.renderImageDialog():F``}
-            `}get_data(t){return Ft(this,void 0,void 0,function*(){var e,i;try{this.plantinfo=yield t.callWS({type:"plant/get_info",entity_id:null===(e=this.config)||void 0===e?void 0:e.entity})}catch(t){console.warn(`Flower card: Failed to fetch data for ${null===(i=this.config)||void 0===i?void 0:i.entity}:`,t),this.plantinfo&&this.plantinfo.result&&0!==Object.keys(this.plantinfo.result).length||(this.plantinfo={result:{}})}})}getCardSize(){return 5}static get styles(){return pt}}Bt([ht()],Vt.prototype,"_hass",void 0),Bt([ht()],Vt.prototype,"config",void 0),Bt([ut()],Vt.prototype,"_careDialogOpen",void 0),Bt([ut()],Vt.prototype,"_careDialogFields",void 0),Bt([ut()],Vt.prototype,"_careDialogTitle",void 0),Bt([ut()],Vt.prototype,"_imageDialogOpen",void 0),customElements.get(Mt)||customElements.define(Mt,Vt)})();
+            ${void 0===this.careTasks?q:this.careTasks.renderConfirmDialog()}
+            ${this._careDialogOpen?this.renderCareDialog():Z``}
+            ${this._imageDialogOpen?this.renderImageDialog():Z``}
+            `}renderNextCareItem(e,t,n){return Z`
+            <div class="next-care-item ${et(t)}">
+                <ha-icon .icon="${Qt(t)}"></ha-icon>
+                <span>${Yt(this._hass,t)}: ${e.statusText(t,n)}</span>
+                ${null===t.done?q:Z`
+                    <ha-button size="s" appearance="${ln(t.done)}" @click="${()=>e.pressDone(t)}">
+                        ${xt(this._hass,"care_done")}
+                    </ha-button>`}
+            </div>`}renderNextCare(e){const t=this.careTasks;if(void 0===t||void 0===t.care)return q;const n=Ft(this._hass),a=function(e,t){const n=[];for(const a of e){if(!mt(a.key)&&!we(a.key))continue;const e=gt(a,t);null!==e&&n.push({row:a,days:e})}return n.sort((e,t)=>e.days-t.days),n.slice(0,2).map(e=>e.row)}(t.rows(e,n),n);return 0===a.length?q:Z`<div class="next-care">${a.map(e=>this.renderNextCareItem(t,e,n))}</div>`}async get_data(e){try{this.ownPlantInfo=await e.callWS({type:"plant/get_info",entity_id:this.config?.entity})}catch(e){console.warn(`Flower card: Failed to fetch data for ${this.config?.entity}:`,e),this.ownPlantInfo&&this.ownPlantInfo.result&&0!==Object.keys(this.ownPlantInfo.result).length||(this.ownPlantInfo={result:{}})}}getCardSize(){return 5}getGridOptions(){return{columns:12,min_columns:6,rows:"auto"}}static get styles(){return[pe,me,_e]}}ma([he()],_a.prototype,"_hass",void 0),ma([he()],_a.prototype,"config",void 0),ma([ge()],_a.prototype,"_careDialogOpen",void 0),ma([ge()],_a.prototype,"_careDialogFields",void 0),ma([ge()],_a.prototype,"_careDialogTitle",void 0),ma([ge()],_a.prototype,"_imageDialogOpen",void 0),customElements.get(Dt)||customElements.define(Dt,_a)})();
