@@ -39,7 +39,21 @@
         "name": "Dampdrukdeficit"
       },
       "next_watering": {
-        "name": "Volgende watergift"
+        "name": "Volgende watergift",
+        "state_attributes": {
+          "readings": {
+            "name": "Gebruikte metingen"
+          },
+          "fit_error": {
+            "name": "Spreiding rond de uitdroogcurve"
+          },
+          "margin_hours": {
+            "name": "Onzekerheid (± uur)"
+          },
+          "confident": {
+            "name": "Betrouwbaar genoeg om water geven vroeg toe te voegen"
+          }
+        }
       },
       "plants_needing_attention": {
         "name": "Planten die aandacht nodig hebben",
@@ -116,6 +130,20 @@
       },
       "lux_to_ppfd": {
         "name": "Lux naar PPFD factor"
+      }
+    },
+    "event": {
+      "watered": {
+        "name": "Water gegeven"
+      },
+      "fertilized": {
+        "name": "Bemest"
+      },
+      "repotted": {
+        "name": "Verpot"
+      },
+      "pruned": {
+        "name": "Gesnoeid"
       }
     }
   },
@@ -252,10 +280,11 @@
     "step": {
       "init": {
         "title": "Opties",
-        "description": "**{plant_name}**",
+        "description": "**{plant_name}**\n\nVerzorgingstaken: {care_todo_list}",
         "menu_options": {
           "plant_properties": "Planteigenschappen",
-          "replace_sensor": "Sensoren vervangen"
+          "replace_sensor": "Sensoren vervangen",
+          "care_tasks": "Verzorgingstaken"
         }
       },
       "plant_properties": {
@@ -272,16 +301,22 @@
           "humidity_trigger": "Gebruik luchtvochtigheid als trigger voor probleem",
           "conductivity_trigger": "Gebruik geleidbaarheid als trigger voor probleem",
           "moisture_trigger": "Gebruik bodemvochtigheid als trigger voor probleem",
-          "moisture_grace_period": "Moisture grace period after watering (seconds, 0-86400)",
+          "moisture_grace_period": "Respijtperiode voor bodemvochtigheid na water geven (seconden, 0-86400)",
           "temperature_trigger": "Gebruik temperatuur als trigger voor probleem",
           "co2_trigger": "Gebruik CO2 als trigger voor probleem",
           "soil_temperature_trigger": "Gebruik bodemtemperatuur als trigger voor probleem",
           "vpd_trigger": "Gebruik VPD als trigger voor probleem"
+        },
+        "data_description": {
+          "moisture_trigger": "Bepaalt ook de taken voor water geven: aangevinkt opent en sluit de bodemvochtsensor ze; uitgevinkt volgt water geven het ingestelde interval.",
+          "conductivity_trigger": "Bepaalt ook de bemestingstaken: aangevinkt opent en sluit de geleidbaarheidssensor ze; uitgevinkt volgt bemesten het bemestingsinterval.",
+          "illuminance_trigger": "Lichtproblemen markeren ook de rij Licht & grond op de plantverzorgingskaart.",
+          "dli_trigger": "Lichtproblemen markeren ook de rij Licht & grond op de plantverzorgingskaart."
         }
       },
       "replace_sensor": {
         "title": "Sensoren vervangen",
-        "description": "Replace external sensors for **{plant_name}**. Clear a field to remove that sensor.",
+        "description": "Vervang externe sensoren voor **{plant_name}**. Maak een veld leeg om die sensor te verwijderen.",
         "data": {
           "source_device": "Sensoren invullen vanaf apparaat",
           "temperature_sensor": "Temperatuursensor",
@@ -295,7 +330,31 @@
         "data_description": {
           "source_device": "Kies een apparaat, bijvoorbeeld een bodemsensor, en verstuur het formulier om de velden hieronder te vullen met de entiteiten ervan. Het formulier opent opnieuw zodat u ze kunt controleren voordat u verdergaat; velden die u al hebt ingevuld blijven behouden."
         }
+      },
+      "care_tasks": {
+        "title": "Verzorgingstaken",
+        "description": "Houd de verzorgingstaken van **{plant_name}** bij in een takenlijst. Kies een bestaande lijst of typ een naam om een nieuwe te maken. Planten die dezelfde lijst gebruiken, delen die.",
+        "data": {
+          "care_todo": "Deze takenlijst gebruiken",
+          "care_todo_new": "Of een nieuwe lijst maken met de naam",
+          "water_interval": "Water geven elke (dagen, 0 = uit)",
+          "fertilize_interval": "Bemesten elke (dagen, 0 = uit)",
+          "repot_interval": "Verpotten elke (dagen, 0 = uit)",
+          "prune_interval": "Snoeien elke (dagen, 0 = uit)",
+          "water_lead_days": "Water geven toevoegen vóór de voorspelde droge dag (dagen, 0 = uit)"
+        },
+        "data_description": {
+          "care_todo": "Met een bodemvochtsensor en de bijbehorende probleemtrigger ingeschakeld wordt water geven toegevoegd zodra de grond droog wordt, en afgevinkt zodra water geven wordt gedetecteerd. Hetzelfde geldt voor bemesten en de geleidbaarheidssensor. Anders wordt een interval gebruikt.",
+          "care_todo_new": "Een nieuwe lokale takenlijst. Als er al een lijst met deze naam bestaat, wordt die gebruikt. Laat dit leeg om de hierboven gekozen lijst te gebruiken.",
+          "water_lead_days": "Met een bodemvochtsensor voorspelt de plant wanneer de grond droog zal zijn. Zodra een betrouwbare voorspelling zo dichtbij is, wordt water geven toegevoegd met de voorspelde datum. Droge grond voegt het nog steeds meteen toe."
+        }
       }
+    },
+    "error": {
+      "todo_list_not_created": "De takenlijst kon niet worden aangemaakt.",
+      "todo_list_pick_or_create": "Kies een bestaande lijst of typ een naam voor een nieuwe, niet allebei.",
+      "todo_list_missing": "Deze takenlijst bestaat niet.",
+      "todo_list_unsupported": "Deze takenlijst kan geen verzorgingsitems bevatten; er ontbreekt: {missing}."
     }
   },
   "services": {
@@ -311,6 +370,706 @@
           "name": "Sensorentiteit",
           "description": "Entiteits-ID van de nieuwe sensor. Laat leeg om de sensor te verwijderen."
         }
+      }
+    },
+    "mark_cared": {
+      "name": "Markeren als verzorgd",
+      "description": "Legt vast dat een plant water heeft gekregen, bemest, verpot of gesnoeid is, vandaag of op een eerdere dag. Vinkt het openstaande verzorgingsitem af en plant het volgende vanaf die dag.",
+      "fields": {
+        "care": {
+          "name": "Verzorging",
+          "description": "Wat er is gedaan."
+        },
+        "date": {
+          "name": "Datum",
+          "description": "De dag waarop het is gedaan. Laat leeg voor vandaag; de datum mag niet in de toekomst liggen."
+        }
+      }
+    }
+  },
+  "triggers": {
+    "problem_detected": {
+      "name": "Probleem gedetecteerd",
+      "description": "Gaat af wanneer de plant een probleem krijgt (een meetwaarde overschrijdt de drempel).",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "problem_cleared": {
+      "name": "Probleem opgelost",
+      "description": "Gaat af wanneer het laatste probleem van de plant is opgelost en alle meetwaarden weer normaal zijn.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "moisture_became_low": {
+      "name": "Bodemvochtigheid te laag",
+      "description": "Gaat af wanneer de bodemvochtigheid van de plant onder het ingestelde minimum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "moisture_became_high": {
+      "name": "Bodemvochtigheid te hoog",
+      "description": "Gaat af wanneer de bodemvochtigheid van de plant boven het ingestelde maximum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "moisture_became_ok": {
+      "name": "Bodemvochtigheid weer normaal",
+      "description": "Gaat af wanneer de bodemvochtigheid van de plant weer binnen het normale bereik komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "conductivity_became_low": {
+      "name": "Geleidbaarheid te laag",
+      "description": "Gaat af wanneer de geleidbaarheid van de plant onder het ingestelde minimum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "conductivity_became_high": {
+      "name": "Geleidbaarheid te hoog",
+      "description": "Gaat af wanneer de geleidbaarheid van de plant boven het ingestelde maximum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "conductivity_became_ok": {
+      "name": "Geleidbaarheid weer normaal",
+      "description": "Gaat af wanneer de geleidbaarheid van de plant weer binnen het normale bereik komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "temperature_became_low": {
+      "name": "Temperatuur te laag",
+      "description": "Gaat af wanneer de temperatuur van de plant onder het ingestelde minimum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "temperature_became_high": {
+      "name": "Temperatuur te hoog",
+      "description": "Gaat af wanneer de temperatuur van de plant boven het ingestelde maximum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "temperature_became_ok": {
+      "name": "Temperatuur weer normaal",
+      "description": "Gaat af wanneer de temperatuur van de plant weer binnen het normale bereik komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "soil_temperature_became_low": {
+      "name": "Bodemtemperatuur te laag",
+      "description": "Gaat af wanneer de bodemtemperatuur van de plant onder het ingestelde minimum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "soil_temperature_became_high": {
+      "name": "Bodemtemperatuur te hoog",
+      "description": "Gaat af wanneer de bodemtemperatuur van de plant boven het ingestelde maximum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "soil_temperature_became_ok": {
+      "name": "Bodemtemperatuur weer normaal",
+      "description": "Gaat af wanneer de bodemtemperatuur van de plant weer binnen het normale bereik komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "humidity_became_low": {
+      "name": "Luchtvochtigheid te laag",
+      "description": "Gaat af wanneer de luchtvochtigheid van de plant onder het ingestelde minimum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "humidity_became_high": {
+      "name": "Luchtvochtigheid te hoog",
+      "description": "Gaat af wanneer de luchtvochtigheid van de plant boven het ingestelde maximum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "humidity_became_ok": {
+      "name": "Luchtvochtigheid weer normaal",
+      "description": "Gaat af wanneer de luchtvochtigheid van de plant weer binnen het normale bereik komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "illuminance_became_low": {
+      "name": "Lichtsterkte te laag",
+      "description": "Gaat af wanneer de lichtsterkte van de plant onder het ingestelde minimum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "illuminance_became_high": {
+      "name": "Lichtsterkte te hoog",
+      "description": "Gaat af wanneer de lichtsterkte van de plant boven het ingestelde maximum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "illuminance_became_ok": {
+      "name": "Lichtsterkte weer normaal",
+      "description": "Gaat af wanneer de lichtsterkte van de plant weer binnen het normale bereik komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "co2_became_low": {
+      "name": "CO2 te laag",
+      "description": "Gaat af wanneer de CO2 van de plant onder het ingestelde minimum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "co2_became_high": {
+      "name": "CO2 te hoog",
+      "description": "Gaat af wanneer de CO2 van de plant boven het ingestelde maximum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "co2_became_ok": {
+      "name": "CO2 weer normaal",
+      "description": "Gaat af wanneer de CO2 van de plant weer binnen het normale bereik komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "dli_became_low": {
+      "name": "DLI te laag",
+      "description": "Gaat af wanneer de DLI van de plant onder het ingestelde minimum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "dli_became_high": {
+      "name": "DLI te hoog",
+      "description": "Gaat af wanneer de DLI van de plant boven het ingestelde maximum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "dli_became_ok": {
+      "name": "DLI weer normaal",
+      "description": "Gaat af wanneer de DLI van de plant weer binnen het normale bereik komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "vpd_became_low": {
+      "name": "VPD te laag",
+      "description": "Gaat af wanneer de VPD van de plant onder het ingestelde minimum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "vpd_became_high": {
+      "name": "VPD te hoog",
+      "description": "Gaat af wanneer de VPD van de plant boven het ingestelde maximum komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "vpd_became_ok": {
+      "name": "VPD weer normaal",
+      "description": "Gaat af wanneer de VPD van de plant weer binnen het normale bereik komt.",
+      "fields": {
+        "behavior": {
+          "name": "Activeer wanneer",
+          "description": "Of de trigger afgaat voor elke geselecteerde plant afzonderlijk of slechts één keer voor de hele groep."
+        }
+      }
+    },
+    "moisture_sensor_became_stale": {
+      "name": "Bodemvochtigheidssensor geeft geen updates meer",
+      "description": "Gaat af wanneer de bodemvochtigheidssensor van de plant geen updates meer stuurt.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang in deze status blijven voordat de trigger afgaat."
+        }
+      }
+    },
+    "moisture_sensor_became_fresh": {
+      "name": "Bodemvochtigheidssensor geeft weer updates",
+      "description": "Gaat af wanneer de bodemvochtigheidssensor van de plant weer updates stuurt.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang in deze status blijven voordat de trigger afgaat."
+        }
+      }
+    },
+    "conductivity_sensor_became_stale": {
+      "name": "Geleidbaarheidssensor geeft geen updates meer",
+      "description": "Gaat af wanneer de geleidbaarheidssensor van de plant geen updates meer stuurt.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang in deze status blijven voordat de trigger afgaat."
+        }
+      }
+    },
+    "conductivity_sensor_became_fresh": {
+      "name": "Geleidbaarheidssensor geeft weer updates",
+      "description": "Gaat af wanneer de geleidbaarheidssensor van de plant weer updates stuurt.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang in deze status blijven voordat de trigger afgaat."
+        }
+      }
+    },
+    "temperature_sensor_became_stale": {
+      "name": "Temperatuursensor geeft geen updates meer",
+      "description": "Gaat af wanneer de temperatuursensor van de plant geen updates meer stuurt.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang in deze status blijven voordat de trigger afgaat."
+        }
+      }
+    },
+    "temperature_sensor_became_fresh": {
+      "name": "Temperatuursensor geeft weer updates",
+      "description": "Gaat af wanneer de temperatuursensor van de plant weer updates stuurt.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang in deze status blijven voordat de trigger afgaat."
+        }
+      }
+    },
+    "soil_temperature_sensor_became_stale": {
+      "name": "Bodemtemperatuursensor geeft geen updates meer",
+      "description": "Gaat af wanneer de bodemtemperatuursensor van de plant geen updates meer stuurt.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang in deze status blijven voordat de trigger afgaat."
+        }
+      }
+    },
+    "soil_temperature_sensor_became_fresh": {
+      "name": "Bodemtemperatuursensor geeft weer updates",
+      "description": "Gaat af wanneer de bodemtemperatuursensor van de plant weer updates stuurt.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang in deze status blijven voordat de trigger afgaat."
+        }
+      }
+    },
+    "humidity_sensor_became_stale": {
+      "name": "Luchtvochtigheidssensor geeft geen updates meer",
+      "description": "Gaat af wanneer de luchtvochtigheidssensor van de plant geen updates meer stuurt.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang in deze status blijven voordat de trigger afgaat."
+        }
+      }
+    },
+    "humidity_sensor_became_fresh": {
+      "name": "Luchtvochtigheidssensor geeft weer updates",
+      "description": "Gaat af wanneer de luchtvochtigheidssensor van de plant weer updates stuurt.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang in deze status blijven voordat de trigger afgaat."
+        }
+      }
+    },
+    "illuminance_sensor_became_stale": {
+      "name": "Lichtsterktesensor geeft geen updates meer",
+      "description": "Gaat af wanneer de lichtsterktesensor van de plant geen updates meer stuurt.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang in deze status blijven voordat de trigger afgaat."
+        }
+      }
+    },
+    "illuminance_sensor_became_fresh": {
+      "name": "Lichtsterktesensor geeft weer updates",
+      "description": "Gaat af wanneer de lichtsterktesensor van de plant weer updates stuurt.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang in deze status blijven voordat de trigger afgaat."
+        }
+      }
+    },
+    "co2_sensor_became_stale": {
+      "name": "CO2-sensor geeft geen updates meer",
+      "description": "Gaat af wanneer de CO2-sensor van de plant geen updates meer stuurt.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang in deze status blijven voordat de trigger afgaat."
+        }
+      }
+    },
+    "co2_sensor_became_fresh": {
+      "name": "CO2-sensor geeft weer updates",
+      "description": "Gaat af wanneer de CO2-sensor van de plant weer updates stuurt.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang in deze status blijven voordat de trigger afgaat."
+        }
+      }
+    },
+    "watered": {
+      "name": "Plant water gegeven",
+      "description": "Gaat af wanneer de plant water krijgt: gedetecteerd aan een snelle stijging van de bodemvochtigheid, of aan een item voor water geven dat in de takenlijst wordt afgevinkt."
+    },
+    "fertilized": {
+      "name": "Plant bemest",
+      "description": "Gaat af wanneer een bemestingsitem van de plant in de takenlijst wordt afgevinkt."
+    },
+    "repotted": {
+      "name": "Plant verpot",
+      "description": "Gaat af wanneer een verpotitem van de plant in de takenlijst wordt afgevinkt."
+    },
+    "pruned": {
+      "name": "Plant gesnoeid",
+      "description": "Gaat af wanneer een snoei-item van de plant in de takenlijst wordt afgevinkt."
+    }
+  },
+  "conditions": {
+    "has_problem": {
+      "name": "Heeft een probleem",
+      "description": "Slaagt zolang de plant een actief probleem heeft."
+    },
+    "moisture_is_low": {
+      "name": "Bodemvochtigheid is te laag",
+      "description": "Slaagt zolang de bodemvochtigheid van de plant onder het ingestelde minimum ligt."
+    },
+    "moisture_is_high": {
+      "name": "Bodemvochtigheid is te hoog",
+      "description": "Slaagt zolang de bodemvochtigheid van de plant boven het ingestelde maximum ligt."
+    },
+    "moisture_is_ok": {
+      "name": "Bodemvochtigheid is normaal",
+      "description": "Slaagt zolang de bodemvochtigheid van de plant binnen het normale bereik ligt."
+    },
+    "conductivity_is_low": {
+      "name": "Geleidbaarheid is te laag",
+      "description": "Slaagt zolang de geleidbaarheid van de plant onder het ingestelde minimum ligt."
+    },
+    "conductivity_is_high": {
+      "name": "Geleidbaarheid is te hoog",
+      "description": "Slaagt zolang de geleidbaarheid van de plant boven het ingestelde maximum ligt."
+    },
+    "conductivity_is_ok": {
+      "name": "Geleidbaarheid is normaal",
+      "description": "Slaagt zolang de geleidbaarheid van de plant binnen het normale bereik ligt."
+    },
+    "temperature_is_low": {
+      "name": "Temperatuur is te laag",
+      "description": "Slaagt zolang de temperatuur van de plant onder het ingestelde minimum ligt."
+    },
+    "temperature_is_high": {
+      "name": "Temperatuur is te hoog",
+      "description": "Slaagt zolang de temperatuur van de plant boven het ingestelde maximum ligt."
+    },
+    "temperature_is_ok": {
+      "name": "Temperatuur is normaal",
+      "description": "Slaagt zolang de temperatuur van de plant binnen het normale bereik ligt."
+    },
+    "soil_temperature_is_low": {
+      "name": "Bodemtemperatuur is te laag",
+      "description": "Slaagt zolang de bodemtemperatuur van de plant onder het ingestelde minimum ligt."
+    },
+    "soil_temperature_is_high": {
+      "name": "Bodemtemperatuur is te hoog",
+      "description": "Slaagt zolang de bodemtemperatuur van de plant boven het ingestelde maximum ligt."
+    },
+    "soil_temperature_is_ok": {
+      "name": "Bodemtemperatuur is normaal",
+      "description": "Slaagt zolang de bodemtemperatuur van de plant binnen het normale bereik ligt."
+    },
+    "humidity_is_low": {
+      "name": "Luchtvochtigheid is te laag",
+      "description": "Slaagt zolang de luchtvochtigheid van de plant onder het ingestelde minimum ligt."
+    },
+    "humidity_is_high": {
+      "name": "Luchtvochtigheid is te hoog",
+      "description": "Slaagt zolang de luchtvochtigheid van de plant boven het ingestelde maximum ligt."
+    },
+    "humidity_is_ok": {
+      "name": "Luchtvochtigheid is normaal",
+      "description": "Slaagt zolang de luchtvochtigheid van de plant binnen het normale bereik ligt."
+    },
+    "illuminance_is_low": {
+      "name": "Lichtsterkte is te laag",
+      "description": "Slaagt zolang de lichtsterkte van de plant onder het ingestelde minimum ligt."
+    },
+    "illuminance_is_high": {
+      "name": "Lichtsterkte is te hoog",
+      "description": "Slaagt zolang de lichtsterkte van de plant boven het ingestelde maximum ligt."
+    },
+    "illuminance_is_ok": {
+      "name": "Lichtsterkte is normaal",
+      "description": "Slaagt zolang de lichtsterkte van de plant binnen het normale bereik ligt."
+    },
+    "co2_is_low": {
+      "name": "CO2 is te laag",
+      "description": "Slaagt zolang de CO2 van de plant onder het ingestelde minimum ligt."
+    },
+    "co2_is_high": {
+      "name": "CO2 is te hoog",
+      "description": "Slaagt zolang de CO2 van de plant boven het ingestelde maximum ligt."
+    },
+    "co2_is_ok": {
+      "name": "CO2 is normaal",
+      "description": "Slaagt zolang de CO2 van de plant binnen het normale bereik ligt."
+    },
+    "dli_is_low": {
+      "name": "DLI is te laag",
+      "description": "Slaagt zolang de DLI van de plant onder het ingestelde minimum ligt."
+    },
+    "dli_is_high": {
+      "name": "DLI is te hoog",
+      "description": "Slaagt zolang de DLI van de plant boven het ingestelde maximum ligt."
+    },
+    "dli_is_ok": {
+      "name": "DLI is normaal",
+      "description": "Slaagt zolang de DLI van de plant binnen het normale bereik ligt."
+    },
+    "vpd_is_low": {
+      "name": "VPD is te laag",
+      "description": "Slaagt zolang de VPD van de plant onder het ingestelde minimum ligt."
+    },
+    "vpd_is_high": {
+      "name": "VPD is te hoog",
+      "description": "Slaagt zolang de VPD van de plant boven het ingestelde maximum ligt."
+    },
+    "vpd_is_ok": {
+      "name": "VPD is normaal",
+      "description": "Slaagt zolang de VPD van de plant binnen het normale bereik ligt."
+    },
+    "moisture_sensor_is_stale": {
+      "name": "Bodemvochtigheidssensor geeft geen updates",
+      "description": "Slaagt zolang de bodemvochtigheidssensor van de plant gedurende de ingestelde tijd geen updates heeft gestuurd.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang verouderd zijn om aan de voorwaarde te voldoen."
+        }
+      }
+    },
+    "conductivity_sensor_is_stale": {
+      "name": "Geleidbaarheidssensor geeft geen updates",
+      "description": "Slaagt zolang de geleidbaarheidssensor van de plant gedurende de ingestelde tijd geen updates heeft gestuurd.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang verouderd zijn om aan de voorwaarde te voldoen."
+        }
+      }
+    },
+    "temperature_sensor_is_stale": {
+      "name": "Temperatuursensor geeft geen updates",
+      "description": "Slaagt zolang de temperatuursensor van de plant gedurende de ingestelde tijd geen updates heeft gestuurd.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang verouderd zijn om aan de voorwaarde te voldoen."
+        }
+      }
+    },
+    "soil_temperature_sensor_is_stale": {
+      "name": "Bodemtemperatuursensor geeft geen updates",
+      "description": "Slaagt zolang de bodemtemperatuursensor van de plant gedurende de ingestelde tijd geen updates heeft gestuurd.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang verouderd zijn om aan de voorwaarde te voldoen."
+        }
+      }
+    },
+    "humidity_sensor_is_stale": {
+      "name": "Luchtvochtigheidssensor geeft geen updates",
+      "description": "Slaagt zolang de luchtvochtigheidssensor van de plant gedurende de ingestelde tijd geen updates heeft gestuurd.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang verouderd zijn om aan de voorwaarde te voldoen."
+        }
+      }
+    },
+    "illuminance_sensor_is_stale": {
+      "name": "Lichtsterktesensor geeft geen updates",
+      "description": "Slaagt zolang de lichtsterktesensor van de plant gedurende de ingestelde tijd geen updates heeft gestuurd.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang verouderd zijn om aan de voorwaarde te voldoen."
+        }
+      }
+    },
+    "co2_sensor_is_stale": {
+      "name": "CO2-sensor geeft geen updates",
+      "description": "Slaagt zolang de CO2-sensor van de plant gedurende de ingestelde tijd geen updates heeft gestuurd.",
+      "fields": {
+        "for": {
+          "name": "Voor minstens",
+          "description": "De sensor moet minstens zo lang verouderd zijn om aan de voorwaarde te voldoen."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "platform_setup_failed": {
+      "message": "Het platform voor plantentiteiten kon niet worden ingesteld."
+    },
+    "plant_entity_not_added": {
+      "message": "De plantentiteit {entity_id} is niet aan Home Assistant toegevoegd, mogelijk omdat de unieke ID al in gebruik is."
+    },
+    "care_date_in_future": {
+      "message": "De verzorgingsdatum {date} ligt in de toekomst."
+    },
+    "plant_not_found": {
+      "message": "{entity_id} is geen ingestelde plant."
+    },
+    "no_plant_targeted": {
+      "message": "Er is geen plant geselecteerd."
+    },
+    "care_tasks_starting": {
+      "message": "De verzorgingstaken van {entity_id} worden nog opgestart; probeer het zo opnieuw."
+    }
+  },
+  "issues": {
+    "other_flower_card": {
+      "title": "Flower card is twee keer geïnstalleerd",
+      "description": "De flower card wordt nu meegeleverd met de Plant Monitor-integratie. Je dashboards laden ook nog een andere kopie: {urls}\n\nVerwijder die kopie: verwijder Flower Card via de Marketplace (vóór Home Assistant 2026.11 via HACS), of verwijder de resource die je zelf hebt toegevoegd (onder Instellingen → Dashboards → Resources, of uit de `lovelace`-resources in je YAML-configuratie). Je dashboards blijven intussen gewoon werken. Plant Monitor neemt het over zodra de andere kopie weg is; staan je resources in YAML, herstart Home Assistant dan eerst. Ververs daarna de browser."
+    },
+    "missing_flower_card": {
+      "title": "Een dashboardresource verwijst naar een verwijderde flower card",
+      "description": "In je dashboardresources staat nog een flower card waarvan het bestand verdwenen is: {urls}\n\nDeze vermelding telt niet meer als geïnstalleerde kaart, dus Plant Monitor kan gewoon zijn eigen kaart laden. Verwijder de achtergebleven resource onder Instellingen → Dashboards → Resources, of uit de `lovelace`-resources in je YAML-configuratie, zodat de browser niet meer naar het ontbrekende bestand blijft vragen."
+    },
+    "care_todo_list_missing": {
+      "title": "De takenlijst voor {plant_name} is verdwenen",
+      "description": "De verzorgingstaken van **{plant_name}** staan in `{todo_list}`, die niet meer bestaat. Kies een andere lijst of zet verzorgingstaken uit via Instellingen → Apparaten en diensten → Plant Monitor → {plant_name} → Configureren → Verzorgingstaken."
+    },
+    "care_todo_list_unsupported": {
+      "title": "De takenlijst voor {plant_name} kan geen verzorgingsitems bevatten",
+      "description": "De verzorgingstaken van **{plant_name}** staan in `{todo_list}`, waarin dit ontbreekt: {missing}. Kies een andere lijst of zet verzorgingstaken uit via Instellingen → Apparaten en diensten → Plant Monitor → {plant_name} → Configureren → Verzorgingstaken."
+    }
+  },
+  "common": {
+    "care_item_water": "{name} water geven",
+    "care_item_fertilize": "{name} bemesten",
+    "care_item_repot": "{name} verpotten",
+    "care_item_prune": "{name} snoeien"
+  },
+  "selector": {
+    "care_type": {
+      "options": {
+        "water": "Water geven",
+        "fertilize": "Bemesten",
+        "repot": "Verpotten",
+        "prune": "Snoeien"
       }
     }
   },
