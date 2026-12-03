@@ -39,7 +39,21 @@
         "name": "Défice de pressão de vapor"
       },
       "next_watering": {
-        "name": "Próxima rega"
+        "name": "Próxima rega",
+        "state_attributes": {
+          "readings": {
+            "name": "Leituras usadas"
+          },
+          "fit_error": {
+            "name": "Dispersão em torno da linha de secagem"
+          },
+          "margin_hours": {
+            "name": "Incerteza (± horas)"
+          },
+          "confident": {
+            "name": "Fiável o suficiente para adicionar a rega antecipadamente"
+          }
+        }
       },
       "plants_needing_attention": {
         "name": "Plantas que precisam de atenção",
@@ -116,6 +130,20 @@
       },
       "lux_to_ppfd": {
         "name": "Fator Lux para PPFD"
+      }
+    },
+    "event": {
+      "watered": {
+        "name": "Regada"
+      },
+      "fertilized": {
+        "name": "Fertilizada"
+      },
+      "repotted": {
+        "name": "Transplantada"
+      },
+      "pruned": {
+        "name": "Podada"
       }
     }
   },
@@ -252,10 +280,11 @@
     "step": {
       "init": {
         "title": "Opções",
-        "description": "**{plant_name}**",
+        "description": "**{plant_name}**\n\nTarefas de cuidados: {care_todo_list}",
         "menu_options": {
           "plant_properties": "Propriedades da planta",
-          "replace_sensor": "Substituir sensores"
+          "replace_sensor": "Substituir sensores",
+          "care_tasks": "Tarefas de cuidados"
         }
       },
       "plant_properties": {
@@ -277,6 +306,12 @@
           "co2_trigger": "Usar CO2 como gatilho de problema",
           "soil_temperature_trigger": "Usar temperatura do solo como gatilho de problema",
           "vpd_trigger": "Usar VPD como gatilho de problema"
+        },
+        "data_description": {
+          "moisture_trigger": "Também decide as tarefas de rega: se estiver marcado, o sensor de humidade abre-as e fecha-as; se não estiver, a rega segue o intervalo de rega.",
+          "conductivity_trigger": "Também decide as tarefas de fertilização: se estiver marcado, o sensor de condutividade abre-as e fecha-as; se não estiver, a fertilização segue o intervalo de fertilização.",
+          "illuminance_trigger": "Os problemas de luz também assinalam a linha Luz e solo no cartão de cuidados da planta.",
+          "dli_trigger": "Os problemas de luz também assinalam a linha Luz e solo no cartão de cuidados da planta."
         }
       },
       "replace_sensor": {
@@ -295,7 +330,31 @@
         "data_description": {
           "source_device": "Selecione um dispositivo, como um sensor de solo, e submeta o formulário para preencher os campos abaixo a partir das suas entidades. O formulário volta a abrir para que os possa rever antes de continuar; os campos que já preencheu são mantidos."
         }
+      },
+      "care_tasks": {
+        "title": "Tarefas de cuidados",
+        "description": "Guarde as tarefas de cuidados de **{plant_name}** numa lista de tarefas. Escolha uma lista existente ou escreva um nome para criar uma nova. As plantas que usam a mesma lista partilham-na.",
+        "data": {
+          "care_todo": "Usar esta lista de tarefas",
+          "care_todo_new": "Ou criar uma nova lista com o nome",
+          "water_interval": "Regar a cada (dias, 0 = desligado)",
+          "fertilize_interval": "Fertilizar a cada (dias, 0 = desligado)",
+          "repot_interval": "Transplantar a cada (dias, 0 = desligado)",
+          "prune_interval": "Podar a cada (dias, 0 = desligado)",
+          "water_lead_days": "Adicionar a rega antes do dia previsto de solo seco (dias, 0 = desligado)"
+        },
+        "data_description": {
+          "care_todo": "Com um sensor de humidade e o respetivo gatilho de problema ativado, a rega é adicionada quando o solo fica seco e marcada como concluída quando é detetada uma rega. O mesmo acontece com a fertilização e o sensor de condutividade. Caso contrário, é usado um intervalo.",
+          "care_todo_new": "Uma nova lista Local To-do. Se já existir uma lista com este nome, é essa que é usada. Deixe em branco para usar a lista escolhida acima.",
+          "water_lead_days": "Com um sensor de humidade, a planta prevê quando o solo vai ficar seco. Quando uma previsão fiável estiver a esta distância, a rega é adicionada com a data prevista. O solo seco continua a adicioná-la de imediato."
+        }
       }
+    },
+    "error": {
+      "todo_list_not_created": "Não foi possível criar a lista de tarefas.",
+      "todo_list_pick_or_create": "Escolha uma lista existente ou escreva um nome para uma nova, mas não ambos.",
+      "todo_list_missing": "Esta lista de tarefas não existe.",
+      "todo_list_unsupported": "Esta lista de tarefas não pode guardar itens de cuidados; falta-lhe: {missing}."
     }
   },
   "services": {
@@ -311,6 +370,706 @@
           "name": "Entidade do sensor",
           "description": "ID da entidade do novo sensor. Deixe em branco para remover o sensor."
         }
+      }
+    },
+    "mark_cared": {
+      "name": "Marcar como cuidada",
+      "description": "Regista que uma planta foi regada, fertilizada, transplantada ou podada, hoje ou num dia anterior. Marca como concluído o item de cuidados em aberto e planeia o seguinte a partir desse dia.",
+      "fields": {
+        "care": {
+          "name": "Cuidado",
+          "description": "O que foi feito."
+        },
+        "date": {
+          "name": "Data",
+          "description": "O dia em que foi feito. Deixe em branco para hoje; não pode ser no futuro."
+        }
+      }
+    }
+  },
+  "triggers": {
+    "problem_detected": {
+      "name": "Problema detetado",
+      "description": "Aciona quando a planta desenvolve um problema (qualquer leitura ultrapassa o limite).",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "problem_cleared": {
+      "name": "Problema resolvido",
+      "description": "Aciona quando o último problema da planta é resolvido e todas as leituras voltam ao normal.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "moisture_became_low": {
+      "name": "Humidade do solo ficou baixa",
+      "description": "Aciona quando a humidade do solo da planta desce abaixo do mínimo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "moisture_became_high": {
+      "name": "Humidade do solo ficou alta",
+      "description": "Aciona quando a humidade do solo da planta sobe acima do máximo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "moisture_became_ok": {
+      "name": "Humidade do solo ficou normal",
+      "description": "Aciona quando a humidade do solo da planta volta ao intervalo normal.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "conductivity_became_low": {
+      "name": "Condutividade ficou baixa",
+      "description": "Aciona quando a condutividade da planta desce abaixo do mínimo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "conductivity_became_high": {
+      "name": "Condutividade ficou alta",
+      "description": "Aciona quando a condutividade da planta sobe acima do máximo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "conductivity_became_ok": {
+      "name": "Condutividade ficou normal",
+      "description": "Aciona quando a condutividade da planta volta ao intervalo normal.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "temperature_became_low": {
+      "name": "Temperatura ficou baixa",
+      "description": "Aciona quando a temperatura da planta desce abaixo do mínimo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "temperature_became_high": {
+      "name": "Temperatura ficou alta",
+      "description": "Aciona quando a temperatura da planta sobe acima do máximo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "temperature_became_ok": {
+      "name": "Temperatura ficou normal",
+      "description": "Aciona quando a temperatura da planta volta ao intervalo normal.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "soil_temperature_became_low": {
+      "name": "Temperatura do solo ficou baixa",
+      "description": "Aciona quando a temperatura do solo da planta desce abaixo do mínimo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "soil_temperature_became_high": {
+      "name": "Temperatura do solo ficou alta",
+      "description": "Aciona quando a temperatura do solo da planta sobe acima do máximo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "soil_temperature_became_ok": {
+      "name": "Temperatura do solo ficou normal",
+      "description": "Aciona quando a temperatura do solo da planta volta ao intervalo normal.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "humidity_became_low": {
+      "name": "Humidade do ar ficou baixa",
+      "description": "Aciona quando a humidade do ar da planta desce abaixo do mínimo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "humidity_became_high": {
+      "name": "Humidade do ar ficou alta",
+      "description": "Aciona quando a humidade do ar da planta sobe acima do máximo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "humidity_became_ok": {
+      "name": "Humidade do ar ficou normal",
+      "description": "Aciona quando a humidade do ar da planta volta ao intervalo normal.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "illuminance_became_low": {
+      "name": "Iluminância ficou baixa",
+      "description": "Aciona quando a iluminância da planta desce abaixo do mínimo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "illuminance_became_high": {
+      "name": "Iluminância ficou alta",
+      "description": "Aciona quando a iluminância da planta sobe acima do máximo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "illuminance_became_ok": {
+      "name": "Iluminância ficou normal",
+      "description": "Aciona quando a iluminância da planta volta ao intervalo normal.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "co2_became_low": {
+      "name": "CO2 ficou baixo",
+      "description": "Aciona quando o CO2 da planta desce abaixo do mínimo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "co2_became_high": {
+      "name": "CO2 ficou alto",
+      "description": "Aciona quando o CO2 da planta sobe acima do máximo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "co2_became_ok": {
+      "name": "CO2 ficou normal",
+      "description": "Aciona quando o CO2 da planta volta ao intervalo normal.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "dli_became_low": {
+      "name": "DLI ficou baixo",
+      "description": "Aciona quando o DLI da planta desce abaixo do mínimo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "dli_became_high": {
+      "name": "DLI ficou alto",
+      "description": "Aciona quando o DLI da planta sobe acima do máximo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "dli_became_ok": {
+      "name": "DLI ficou normal",
+      "description": "Aciona quando o DLI da planta volta ao intervalo normal.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "vpd_became_low": {
+      "name": "VPD ficou baixo",
+      "description": "Aciona quando o VPD da planta desce abaixo do mínimo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "vpd_became_high": {
+      "name": "VPD ficou alto",
+      "description": "Aciona quando o VPD da planta sobe acima do máximo configurado.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "vpd_became_ok": {
+      "name": "VPD ficou normal",
+      "description": "Aciona quando o VPD da planta volta ao intervalo normal.",
+      "fields": {
+        "behavior": {
+          "name": "Disparar quando",
+          "description": "Define se o acionador dispara para cada planta selecionada ou apenas uma vez para o grupo."
+        }
+      }
+    },
+    "moisture_sensor_became_stale": {
+      "name": "Sensor de humidade do solo sem atualizações",
+      "description": "Aciona quando o sensor de humidade do solo da planta deixa de enviar atualizações.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de permanecer neste estado durante pelo menos este tempo antes de o acionador disparar."
+        }
+      }
+    },
+    "moisture_sensor_became_fresh": {
+      "name": "Sensor de humidade do solo novamente ativo",
+      "description": "Aciona quando o sensor de humidade do solo da planta volta a enviar atualizações.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de permanecer neste estado durante pelo menos este tempo antes de o acionador disparar."
+        }
+      }
+    },
+    "conductivity_sensor_became_stale": {
+      "name": "Sensor de condutividade sem atualizações",
+      "description": "Aciona quando o sensor de condutividade da planta deixa de enviar atualizações.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de permanecer neste estado durante pelo menos este tempo antes de o acionador disparar."
+        }
+      }
+    },
+    "conductivity_sensor_became_fresh": {
+      "name": "Sensor de condutividade novamente ativo",
+      "description": "Aciona quando o sensor de condutividade da planta volta a enviar atualizações.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de permanecer neste estado durante pelo menos este tempo antes de o acionador disparar."
+        }
+      }
+    },
+    "temperature_sensor_became_stale": {
+      "name": "Sensor de temperatura sem atualizações",
+      "description": "Aciona quando o sensor de temperatura da planta deixa de enviar atualizações.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de permanecer neste estado durante pelo menos este tempo antes de o acionador disparar."
+        }
+      }
+    },
+    "temperature_sensor_became_fresh": {
+      "name": "Sensor de temperatura novamente ativo",
+      "description": "Aciona quando o sensor de temperatura da planta volta a enviar atualizações.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de permanecer neste estado durante pelo menos este tempo antes de o acionador disparar."
+        }
+      }
+    },
+    "soil_temperature_sensor_became_stale": {
+      "name": "Sensor de temperatura do solo sem atualizações",
+      "description": "Aciona quando o sensor de temperatura do solo da planta deixa de enviar atualizações.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de permanecer neste estado durante pelo menos este tempo antes de o acionador disparar."
+        }
+      }
+    },
+    "soil_temperature_sensor_became_fresh": {
+      "name": "Sensor de temperatura do solo novamente ativo",
+      "description": "Aciona quando o sensor de temperatura do solo da planta volta a enviar atualizações.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de permanecer neste estado durante pelo menos este tempo antes de o acionador disparar."
+        }
+      }
+    },
+    "humidity_sensor_became_stale": {
+      "name": "Sensor de humidade do ar sem atualizações",
+      "description": "Aciona quando o sensor de humidade do ar da planta deixa de enviar atualizações.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de permanecer neste estado durante pelo menos este tempo antes de o acionador disparar."
+        }
+      }
+    },
+    "humidity_sensor_became_fresh": {
+      "name": "Sensor de humidade do ar novamente ativo",
+      "description": "Aciona quando o sensor de humidade do ar da planta volta a enviar atualizações.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de permanecer neste estado durante pelo menos este tempo antes de o acionador disparar."
+        }
+      }
+    },
+    "illuminance_sensor_became_stale": {
+      "name": "Sensor de iluminância sem atualizações",
+      "description": "Aciona quando o sensor de iluminância da planta deixa de enviar atualizações.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de permanecer neste estado durante pelo menos este tempo antes de o acionador disparar."
+        }
+      }
+    },
+    "illuminance_sensor_became_fresh": {
+      "name": "Sensor de iluminância novamente ativo",
+      "description": "Aciona quando o sensor de iluminância da planta volta a enviar atualizações.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de permanecer neste estado durante pelo menos este tempo antes de o acionador disparar."
+        }
+      }
+    },
+    "co2_sensor_became_stale": {
+      "name": "Sensor de CO2 sem atualizações",
+      "description": "Aciona quando o sensor de CO2 da planta deixa de enviar atualizações.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de permanecer neste estado durante pelo menos este tempo antes de o acionador disparar."
+        }
+      }
+    },
+    "co2_sensor_became_fresh": {
+      "name": "Sensor de CO2 novamente ativo",
+      "description": "Aciona quando o sensor de CO2 da planta volta a enviar atualizações.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de permanecer neste estado durante pelo menos este tempo antes de o acionador disparar."
+        }
+      }
+    },
+    "watered": {
+      "name": "Planta regada",
+      "description": "Aciona quando a planta é regada: detetado por uma subida rápida da humidade do solo, ou por um item de rega marcado como concluído na sua lista de tarefas."
+    },
+    "fertilized": {
+      "name": "Planta fertilizada",
+      "description": "Aciona quando um item de fertilização da planta é marcado como concluído na sua lista de tarefas."
+    },
+    "repotted": {
+      "name": "Planta transplantada",
+      "description": "Aciona quando um item de transplante da planta é marcado como concluído na sua lista de tarefas."
+    },
+    "pruned": {
+      "name": "Planta podada",
+      "description": "Aciona quando um item de poda da planta é marcado como concluído na sua lista de tarefas."
+    }
+  },
+  "conditions": {
+    "has_problem": {
+      "name": "Tem um problema",
+      "description": "Verdadeira enquanto a planta tiver algum problema ativo."
+    },
+    "moisture_is_low": {
+      "name": "Humidade do solo está baixa",
+      "description": "Verdadeira enquanto a humidade do solo da planta estiver abaixo do mínimo configurado."
+    },
+    "moisture_is_high": {
+      "name": "Humidade do solo está alta",
+      "description": "Verdadeira enquanto a humidade do solo da planta estiver acima do máximo configurado."
+    },
+    "moisture_is_ok": {
+      "name": "Humidade do solo está normal",
+      "description": "Verdadeira enquanto a humidade do solo da planta estiver dentro do intervalo normal."
+    },
+    "conductivity_is_low": {
+      "name": "Condutividade está baixa",
+      "description": "Verdadeira enquanto a condutividade da planta estiver abaixo do mínimo configurado."
+    },
+    "conductivity_is_high": {
+      "name": "Condutividade está alta",
+      "description": "Verdadeira enquanto a condutividade da planta estiver acima do máximo configurado."
+    },
+    "conductivity_is_ok": {
+      "name": "Condutividade está normal",
+      "description": "Verdadeira enquanto a condutividade da planta estiver dentro do intervalo normal."
+    },
+    "temperature_is_low": {
+      "name": "Temperatura está baixa",
+      "description": "Verdadeira enquanto a temperatura da planta estiver abaixo do mínimo configurado."
+    },
+    "temperature_is_high": {
+      "name": "Temperatura está alta",
+      "description": "Verdadeira enquanto a temperatura da planta estiver acima do máximo configurado."
+    },
+    "temperature_is_ok": {
+      "name": "Temperatura está normal",
+      "description": "Verdadeira enquanto a temperatura da planta estiver dentro do intervalo normal."
+    },
+    "soil_temperature_is_low": {
+      "name": "Temperatura do solo está baixa",
+      "description": "Verdadeira enquanto a temperatura do solo da planta estiver abaixo do mínimo configurado."
+    },
+    "soil_temperature_is_high": {
+      "name": "Temperatura do solo está alta",
+      "description": "Verdadeira enquanto a temperatura do solo da planta estiver acima do máximo configurado."
+    },
+    "soil_temperature_is_ok": {
+      "name": "Temperatura do solo está normal",
+      "description": "Verdadeira enquanto a temperatura do solo da planta estiver dentro do intervalo normal."
+    },
+    "humidity_is_low": {
+      "name": "Humidade do ar está baixa",
+      "description": "Verdadeira enquanto a humidade do ar da planta estiver abaixo do mínimo configurado."
+    },
+    "humidity_is_high": {
+      "name": "Humidade do ar está alta",
+      "description": "Verdadeira enquanto a humidade do ar da planta estiver acima do máximo configurado."
+    },
+    "humidity_is_ok": {
+      "name": "Humidade do ar está normal",
+      "description": "Verdadeira enquanto a humidade do ar da planta estiver dentro do intervalo normal."
+    },
+    "illuminance_is_low": {
+      "name": "Iluminância está baixa",
+      "description": "Verdadeira enquanto a iluminância da planta estiver abaixo do mínimo configurado."
+    },
+    "illuminance_is_high": {
+      "name": "Iluminância está alta",
+      "description": "Verdadeira enquanto a iluminância da planta estiver acima do máximo configurado."
+    },
+    "illuminance_is_ok": {
+      "name": "Iluminância está normal",
+      "description": "Verdadeira enquanto a iluminância da planta estiver dentro do intervalo normal."
+    },
+    "co2_is_low": {
+      "name": "CO2 está baixo",
+      "description": "Verdadeira enquanto o CO2 da planta estiver abaixo do mínimo configurado."
+    },
+    "co2_is_high": {
+      "name": "CO2 está alto",
+      "description": "Verdadeira enquanto o CO2 da planta estiver acima do máximo configurado."
+    },
+    "co2_is_ok": {
+      "name": "CO2 está normal",
+      "description": "Verdadeira enquanto o CO2 da planta estiver dentro do intervalo normal."
+    },
+    "dli_is_low": {
+      "name": "DLI está baixo",
+      "description": "Verdadeira enquanto o DLI da planta estiver abaixo do mínimo configurado."
+    },
+    "dli_is_high": {
+      "name": "DLI está alto",
+      "description": "Verdadeira enquanto o DLI da planta estiver acima do máximo configurado."
+    },
+    "dli_is_ok": {
+      "name": "DLI está normal",
+      "description": "Verdadeira enquanto o DLI da planta estiver dentro do intervalo normal."
+    },
+    "vpd_is_low": {
+      "name": "VPD está baixo",
+      "description": "Verdadeira enquanto o VPD da planta estiver abaixo do mínimo configurado."
+    },
+    "vpd_is_high": {
+      "name": "VPD está alto",
+      "description": "Verdadeira enquanto o VPD da planta estiver acima do máximo configurado."
+    },
+    "vpd_is_ok": {
+      "name": "VPD está normal",
+      "description": "Verdadeira enquanto o VPD da planta estiver dentro do intervalo normal."
+    },
+    "moisture_sensor_is_stale": {
+      "name": "Sensor de humidade do solo sem atualizações",
+      "description": "Verdadeira enquanto o sensor de humidade do solo da planta não enviar atualizações durante o tempo configurado.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de estar sem atualizações durante pelo menos este tempo para a condição ser verdadeira."
+        }
+      }
+    },
+    "conductivity_sensor_is_stale": {
+      "name": "Sensor de condutividade sem atualizações",
+      "description": "Verdadeira enquanto o sensor de condutividade da planta não enviar atualizações durante o tempo configurado.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de estar sem atualizações durante pelo menos este tempo para a condição ser verdadeira."
+        }
+      }
+    },
+    "temperature_sensor_is_stale": {
+      "name": "Sensor de temperatura sem atualizações",
+      "description": "Verdadeira enquanto o sensor de temperatura da planta não enviar atualizações durante o tempo configurado.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de estar sem atualizações durante pelo menos este tempo para a condição ser verdadeira."
+        }
+      }
+    },
+    "soil_temperature_sensor_is_stale": {
+      "name": "Sensor de temperatura do solo sem atualizações",
+      "description": "Verdadeira enquanto o sensor de temperatura do solo da planta não enviar atualizações durante o tempo configurado.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de estar sem atualizações durante pelo menos este tempo para a condição ser verdadeira."
+        }
+      }
+    },
+    "humidity_sensor_is_stale": {
+      "name": "Sensor de humidade do ar sem atualizações",
+      "description": "Verdadeira enquanto o sensor de humidade do ar da planta não enviar atualizações durante o tempo configurado.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de estar sem atualizações durante pelo menos este tempo para a condição ser verdadeira."
+        }
+      }
+    },
+    "illuminance_sensor_is_stale": {
+      "name": "Sensor de iluminância sem atualizações",
+      "description": "Verdadeira enquanto o sensor de iluminância da planta não enviar atualizações durante o tempo configurado.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de estar sem atualizações durante pelo menos este tempo para a condição ser verdadeira."
+        }
+      }
+    },
+    "co2_sensor_is_stale": {
+      "name": "Sensor de CO2 sem atualizações",
+      "description": "Verdadeira enquanto o sensor de CO2 da planta não enviar atualizações durante o tempo configurado.",
+      "fields": {
+        "for": {
+          "name": "Durante pelo menos",
+          "description": "O sensor tem de estar sem atualizações durante pelo menos este tempo para a condição ser verdadeira."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "platform_setup_failed": {
+      "message": "Não foi possível configurar a plataforma de entidades de planta."
+    },
+    "plant_entity_not_added": {
+      "message": "A entidade de planta {entity_id} não foi adicionada ao Home Assistant, possivelmente porque o seu ID único já está em uso."
+    },
+    "care_date_in_future": {
+      "message": "A data de cuidado {date} está no futuro."
+    },
+    "plant_not_found": {
+      "message": "{entity_id} não é uma planta configurada."
+    },
+    "no_plant_targeted": {
+      "message": "Nenhuma planta foi selecionada."
+    },
+    "care_tasks_starting": {
+      "message": "As tarefas de cuidados de {entity_id} ainda estão a iniciar; tente novamente daqui a pouco."
+    }
+  },
+  "issues": {
+    "other_flower_card": {
+      "title": "O cartão de flor está instalado duas vezes",
+      "description": "O cartão de flor passou a vir incluído na integração Plant Monitor. Os seus painéis também carregam outra cópia: {urls}\n\nRemova essa cópia: desinstale o Flower Card no Marketplace (HACS antes do Home Assistant 2026.11) ou elimine o recurso que adicionou manualmente (em Definições → Painéis → Recursos, ou nos recursos `lovelace` da sua configuração YAML). Entretanto, os seus painéis continuam a funcionar. O Plant Monitor assume assim que a outra cópia desaparecer; se os seus recursos estiverem em YAML, reinicie primeiro o Home Assistant. Depois, atualize o navegador."
+    },
+    "missing_flower_card": {
+      "title": "Um recurso do painel aponta para um cartão de flor removido",
+      "description": "Os recursos do seu painel ainda incluem um cartão de flor cujo ficheiro já não existe: {urls}\n\nEssa entrada deixou de contar como cartão instalado, por isso não impede o Plant Monitor de carregar o seu. Elimine o recurso que sobrou em Definições → Painéis → Recursos, ou nos recursos `lovelace` da sua configuração YAML, para que o navegador deixe de pedir o ficheiro em falta."
+    },
+    "care_todo_list_missing": {
+      "title": "A lista de tarefas de {plant_name} desapareceu",
+      "description": "As tarefas de cuidados de **{plant_name}** são guardadas em `{todo_list}`, que já não existe. Escolha outra lista ou desative as tarefas de cuidados em Definições → Dispositivos e serviços → Plant Monitor → {plant_name} → Configurar → Tarefas de cuidados."
+    },
+    "care_todo_list_unsupported": {
+      "title": "A lista de tarefas de {plant_name} não pode guardar itens de cuidados",
+      "description": "As tarefas de cuidados de **{plant_name}** são guardadas em `{todo_list}`, à qual falta: {missing}. Escolha outra lista ou desative as tarefas de cuidados em Definições → Dispositivos e serviços → Plant Monitor → {plant_name} → Configurar → Tarefas de cuidados."
+    }
+  },
+  "common": {
+    "care_item_water": "Regar {name}",
+    "care_item_fertilize": "Fertilizar {name}",
+    "care_item_repot": "Transplantar {name}",
+    "care_item_prune": "Podar {name}"
+  },
+  "selector": {
+    "care_type": {
+      "options": {
+        "water": "Regar",
+        "fertilize": "Fertilizar",
+        "repot": "Transplantar",
+        "prune": "Podar"
       }
     }
   },
