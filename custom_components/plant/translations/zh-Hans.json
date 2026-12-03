@@ -39,7 +39,21 @@
         "name": "饱和水汽压差"
       },
       "next_watering": {
-        "name": "下次浇水"
+        "name": "下次浇水",
+        "state_attributes": {
+          "readings": {
+            "name": "使用的读数"
+          },
+          "fit_error": {
+            "name": "围绕变干趋势线的离散度"
+          },
+          "margin_hours": {
+            "name": "不确定度（± 小时）"
+          },
+          "confident": {
+            "name": "足够可靠，可提前添加浇水"
+          }
+        }
       },
       "plants_needing_attention": {
         "name": "需要照料的植物",
@@ -116,6 +130,20 @@
       },
       "lux_to_ppfd": {
         "name": "勒克斯转PPFD系数"
+      }
+    },
+    "event": {
+      "watered": {
+        "name": "已浇水"
+      },
+      "fertilized": {
+        "name": "已施肥"
+      },
+      "repotted": {
+        "name": "已换盆"
+      },
+      "pruned": {
+        "name": "已修剪"
       }
     }
   },
@@ -252,10 +280,11 @@
     "step": {
       "init": {
         "title": "选项",
-        "description": "**{plant_name}**",
+        "description": "**{plant_name}**\n\n养护任务：{care_todo_list}",
         "menu_options": {
           "plant_properties": "植物属性",
-          "replace_sensor": "替换传感器"
+          "replace_sensor": "替换传感器",
+          "care_tasks": "养护任务"
         }
       },
       "plant_properties": {
@@ -277,6 +306,12 @@
           "co2_trigger": "使用二氧化碳作为问题触发器",
           "soil_temperature_trigger": "使用土壤温度作为问题触发器",
           "vpd_trigger": "使用VPD作为问题触发器"
+        },
+        "data_description": {
+          "moisture_trigger": "同时决定浇水任务：勾选时，由湿度传感器创建和关闭浇水任务；不勾选时，浇水按浇水间隔进行。",
+          "conductivity_trigger": "同时决定施肥任务：勾选时，由电导率传感器创建和关闭施肥任务；不勾选时，施肥按施肥间隔进行。",
+          "illuminance_trigger": "光照问题也会标记植物养护卡片上的“光照与土壤”一行。",
+          "dli_trigger": "光照问题也会标记植物养护卡片上的“光照与土壤”一行。"
         }
       },
       "replace_sensor": {
@@ -295,7 +330,31 @@
         "data_description": {
           "source_device": "选择一个设备（例如土壤传感器）并提交表单，即可根据其实体填充下面的字段。表单会再次打开，方便您在继续之前检查；您已填写的字段会保留。"
         }
+      },
+      "care_tasks": {
+        "title": "养护任务",
+        "description": "将 **{plant_name}** 的养护任务保存在待办清单中。选择一个现有清单，或输入名称来创建新清单。使用同一清单的植物会共用它。",
+        "data": {
+          "care_todo": "使用此待办清单",
+          "care_todo_new": "或创建新清单，名称为",
+          "water_interval": "浇水间隔（天，0 = 关闭）",
+          "fertilize_interval": "施肥间隔（天，0 = 关闭）",
+          "repot_interval": "换盆间隔（天，0 = 关闭）",
+          "prune_interval": "修剪间隔（天，0 = 关闭）",
+          "water_lead_days": "在预测土壤变干之日前提前添加浇水（天，0 = 关闭）"
+        },
+        "data_description": {
+          "care_todo": "如果有湿度传感器并开启了其问题触发器，土壤变干时会添加浇水任务，检测到浇水后自动勾选完成。施肥与电导率传感器同理。否则按间隔进行。",
+          "care_todo_new": "新的 Local To-do 清单。如果已存在同名清单，则使用该清单。留空则使用上面选择的清单。",
+          "water_lead_days": "有湿度传感器时，植物会预测土壤何时变干。当可靠的预测距今不超过这个天数时，会以预测日期添加浇水任务。土壤已干时仍会立即添加。"
+        }
       }
+    },
+    "error": {
+      "todo_list_not_created": "无法创建待办清单。",
+      "todo_list_pick_or_create": "请选择现有清单或输入新清单的名称，不能同时两者。",
+      "todo_list_missing": "此待办清单不存在。",
+      "todo_list_unsupported": "此待办清单无法保存养护事项；它缺少：{missing}。"
     }
   },
   "services": {
@@ -311,6 +370,706 @@
           "name": "新传感器实体",
           "description": "新传感器的实体ID。留空以移除传感器。"
         }
+      }
+    },
+    "mark_cared": {
+      "name": "标记为已养护",
+      "description": "记录植物在今天或之前某天已浇水、施肥、换盆或修剪。勾选完成未完成的养护事项，并从那天起计划下一次。",
+      "fields": {
+        "care": {
+          "name": "养护",
+          "description": "做了什么。"
+        },
+        "date": {
+          "name": "日期",
+          "description": "完成的日期。留空表示今天；不能是将来的日期。"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "problem_detected": {
+      "name": "检测到问题",
+      "description": "植物出现问题时触发（任一读数超出阈值）。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "problem_cleared": {
+      "name": "问题已解除",
+      "description": "植物的最后一个问题解除、所有读数都恢复正常时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "moisture_became_low": {
+      "name": "土壤湿度过低",
+      "description": "植物的土壤湿度低于设定的下限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "moisture_became_high": {
+      "name": "土壤湿度过高",
+      "description": "植物的土壤湿度高于设定的上限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "moisture_became_ok": {
+      "name": "土壤湿度恢复正常",
+      "description": "植物的土壤湿度回到正常范围时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "conductivity_became_low": {
+      "name": "电导率过低",
+      "description": "植物的电导率低于设定的下限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "conductivity_became_high": {
+      "name": "电导率过高",
+      "description": "植物的电导率高于设定的上限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "conductivity_became_ok": {
+      "name": "电导率恢复正常",
+      "description": "植物的电导率回到正常范围时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "temperature_became_low": {
+      "name": "温度过低",
+      "description": "植物的温度低于设定的下限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "temperature_became_high": {
+      "name": "温度过高",
+      "description": "植物的温度高于设定的上限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "temperature_became_ok": {
+      "name": "温度恢复正常",
+      "description": "植物的温度回到正常范围时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "soil_temperature_became_low": {
+      "name": "土壤温度过低",
+      "description": "植物的土壤温度低于设定的下限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "soil_temperature_became_high": {
+      "name": "土壤温度过高",
+      "description": "植物的土壤温度高于设定的上限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "soil_temperature_became_ok": {
+      "name": "土壤温度恢复正常",
+      "description": "植物的土壤温度回到正常范围时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "humidity_became_low": {
+      "name": "空气湿度过低",
+      "description": "植物的空气湿度低于设定的下限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "humidity_became_high": {
+      "name": "空气湿度过高",
+      "description": "植物的空气湿度高于设定的上限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "humidity_became_ok": {
+      "name": "空气湿度恢复正常",
+      "description": "植物的空气湿度回到正常范围时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "illuminance_became_low": {
+      "name": "光照强度过低",
+      "description": "植物的光照强度低于设定的下限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "illuminance_became_high": {
+      "name": "光照强度过高",
+      "description": "植物的光照强度高于设定的上限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "illuminance_became_ok": {
+      "name": "光照强度恢复正常",
+      "description": "植物的光照强度回到正常范围时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "co2_became_low": {
+      "name": "CO2 过低",
+      "description": "植物的CO2低于设定的下限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "co2_became_high": {
+      "name": "CO2 过高",
+      "description": "植物的CO2高于设定的上限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "co2_became_ok": {
+      "name": "CO2 恢复正常",
+      "description": "植物的CO2回到正常范围时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "dli_became_low": {
+      "name": "DLI过低",
+      "description": "植物的DLI低于设定的下限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "dli_became_high": {
+      "name": "DLI过高",
+      "description": "植物的DLI高于设定的上限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "dli_became_ok": {
+      "name": "DLI恢复正常",
+      "description": "植物的DLI回到正常范围时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "vpd_became_low": {
+      "name": "VPD过低",
+      "description": "植物的VPD低于设定的下限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "vpd_became_high": {
+      "name": "VPD过高",
+      "description": "植物的VPD高于设定的上限时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "vpd_became_ok": {
+      "name": "VPD恢复正常",
+      "description": "植物的VPD回到正常范围时触发。",
+      "fields": {
+        "behavior": {
+          "name": "触发条件",
+          "description": "触发器是对每个目标植物分别触发，还是对整个群组只触发一次。"
+        }
+      }
+    },
+    "moisture_sensor_became_stale": {
+      "name": "土壤湿度传感器停止更新",
+      "description": "植物的土壤湿度传感器停止发送更新时触发。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须保持该状态至少这么长时间，触发器才会触发。"
+        }
+      }
+    },
+    "moisture_sensor_became_fresh": {
+      "name": "土壤湿度传感器恢复更新",
+      "description": "植物的土壤湿度传感器重新开始发送更新时触发。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须保持该状态至少这么长时间，触发器才会触发。"
+        }
+      }
+    },
+    "conductivity_sensor_became_stale": {
+      "name": "电导率传感器停止更新",
+      "description": "植物的电导率传感器停止发送更新时触发。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须保持该状态至少这么长时间，触发器才会触发。"
+        }
+      }
+    },
+    "conductivity_sensor_became_fresh": {
+      "name": "电导率传感器恢复更新",
+      "description": "植物的电导率传感器重新开始发送更新时触发。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须保持该状态至少这么长时间，触发器才会触发。"
+        }
+      }
+    },
+    "temperature_sensor_became_stale": {
+      "name": "温度传感器停止更新",
+      "description": "植物的温度传感器停止发送更新时触发。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须保持该状态至少这么长时间，触发器才会触发。"
+        }
+      }
+    },
+    "temperature_sensor_became_fresh": {
+      "name": "温度传感器恢复更新",
+      "description": "植物的温度传感器重新开始发送更新时触发。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须保持该状态至少这么长时间，触发器才会触发。"
+        }
+      }
+    },
+    "soil_temperature_sensor_became_stale": {
+      "name": "土壤温度传感器停止更新",
+      "description": "植物的土壤温度传感器停止发送更新时触发。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须保持该状态至少这么长时间，触发器才会触发。"
+        }
+      }
+    },
+    "soil_temperature_sensor_became_fresh": {
+      "name": "土壤温度传感器恢复更新",
+      "description": "植物的土壤温度传感器重新开始发送更新时触发。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须保持该状态至少这么长时间，触发器才会触发。"
+        }
+      }
+    },
+    "humidity_sensor_became_stale": {
+      "name": "空气湿度传感器停止更新",
+      "description": "植物的空气湿度传感器停止发送更新时触发。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须保持该状态至少这么长时间，触发器才会触发。"
+        }
+      }
+    },
+    "humidity_sensor_became_fresh": {
+      "name": "空气湿度传感器恢复更新",
+      "description": "植物的空气湿度传感器重新开始发送更新时触发。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须保持该状态至少这么长时间，触发器才会触发。"
+        }
+      }
+    },
+    "illuminance_sensor_became_stale": {
+      "name": "光照强度传感器停止更新",
+      "description": "植物的光照强度传感器停止发送更新时触发。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须保持该状态至少这么长时间，触发器才会触发。"
+        }
+      }
+    },
+    "illuminance_sensor_became_fresh": {
+      "name": "光照强度传感器恢复更新",
+      "description": "植物的光照强度传感器重新开始发送更新时触发。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须保持该状态至少这么长时间，触发器才会触发。"
+        }
+      }
+    },
+    "co2_sensor_became_stale": {
+      "name": "CO2 传感器停止更新",
+      "description": "植物的CO2 传感器停止发送更新时触发。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须保持该状态至少这么长时间，触发器才会触发。"
+        }
+      }
+    },
+    "co2_sensor_became_fresh": {
+      "name": "CO2 传感器恢复更新",
+      "description": "植物的CO2 传感器重新开始发送更新时触发。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须保持该状态至少这么长时间，触发器才会触发。"
+        }
+      }
+    },
+    "watered": {
+      "name": "植物已浇水",
+      "description": "植物浇水时触发：通过土壤湿度快速上升检测到，或其待办清单中的浇水事项被勾选完成。"
+    },
+    "fertilized": {
+      "name": "植物已施肥",
+      "description": "植物待办清单中的施肥事项被勾选完成时触发。"
+    },
+    "repotted": {
+      "name": "植物已换盆",
+      "description": "植物待办清单中的换盆事项被勾选完成时触发。"
+    },
+    "pruned": {
+      "name": "植物已修剪",
+      "description": "植物待办清单中的修剪事项被勾选完成时触发。"
+    }
+  },
+  "conditions": {
+    "has_problem": {
+      "name": "存在问题",
+      "description": "植物存在任何未解除的问题时成立。"
+    },
+    "moisture_is_low": {
+      "name": "土壤湿度过低",
+      "description": "植物的土壤湿度低于设定的下限时成立。"
+    },
+    "moisture_is_high": {
+      "name": "土壤湿度过高",
+      "description": "植物的土壤湿度高于设定的上限时成立。"
+    },
+    "moisture_is_ok": {
+      "name": "土壤湿度正常",
+      "description": "植物的土壤湿度在正常范围内时成立。"
+    },
+    "conductivity_is_low": {
+      "name": "电导率过低",
+      "description": "植物的电导率低于设定的下限时成立。"
+    },
+    "conductivity_is_high": {
+      "name": "电导率过高",
+      "description": "植物的电导率高于设定的上限时成立。"
+    },
+    "conductivity_is_ok": {
+      "name": "电导率正常",
+      "description": "植物的电导率在正常范围内时成立。"
+    },
+    "temperature_is_low": {
+      "name": "温度过低",
+      "description": "植物的温度低于设定的下限时成立。"
+    },
+    "temperature_is_high": {
+      "name": "温度过高",
+      "description": "植物的温度高于设定的上限时成立。"
+    },
+    "temperature_is_ok": {
+      "name": "温度正常",
+      "description": "植物的温度在正常范围内时成立。"
+    },
+    "soil_temperature_is_low": {
+      "name": "土壤温度过低",
+      "description": "植物的土壤温度低于设定的下限时成立。"
+    },
+    "soil_temperature_is_high": {
+      "name": "土壤温度过高",
+      "description": "植物的土壤温度高于设定的上限时成立。"
+    },
+    "soil_temperature_is_ok": {
+      "name": "土壤温度正常",
+      "description": "植物的土壤温度在正常范围内时成立。"
+    },
+    "humidity_is_low": {
+      "name": "空气湿度过低",
+      "description": "植物的空气湿度低于设定的下限时成立。"
+    },
+    "humidity_is_high": {
+      "name": "空气湿度过高",
+      "description": "植物的空气湿度高于设定的上限时成立。"
+    },
+    "humidity_is_ok": {
+      "name": "空气湿度正常",
+      "description": "植物的空气湿度在正常范围内时成立。"
+    },
+    "illuminance_is_low": {
+      "name": "光照强度过低",
+      "description": "植物的光照强度低于设定的下限时成立。"
+    },
+    "illuminance_is_high": {
+      "name": "光照强度过高",
+      "description": "植物的光照强度高于设定的上限时成立。"
+    },
+    "illuminance_is_ok": {
+      "name": "光照强度正常",
+      "description": "植物的光照强度在正常范围内时成立。"
+    },
+    "co2_is_low": {
+      "name": "CO2过低",
+      "description": "植物的CO2低于设定的下限时成立。"
+    },
+    "co2_is_high": {
+      "name": "CO2过高",
+      "description": "植物的CO2高于设定的上限时成立。"
+    },
+    "co2_is_ok": {
+      "name": "CO2正常",
+      "description": "植物的CO2在正常范围内时成立。"
+    },
+    "dli_is_low": {
+      "name": "DLI过低",
+      "description": "植物的DLI低于设定的下限时成立。"
+    },
+    "dli_is_high": {
+      "name": "DLI过高",
+      "description": "植物的DLI高于设定的上限时成立。"
+    },
+    "dli_is_ok": {
+      "name": "DLI正常",
+      "description": "植物的DLI在正常范围内时成立。"
+    },
+    "vpd_is_low": {
+      "name": "VPD过低",
+      "description": "植物的VPD低于设定的下限时成立。"
+    },
+    "vpd_is_high": {
+      "name": "VPD过高",
+      "description": "植物的VPD高于设定的上限时成立。"
+    },
+    "vpd_is_ok": {
+      "name": "VPD正常",
+      "description": "植物的VPD在正常范围内时成立。"
+    },
+    "moisture_sensor_is_stale": {
+      "name": "土壤湿度传感器未更新",
+      "description": "植物的土壤湿度传感器超过设定时间未发送更新时成立。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须至少这么长时间未更新，条件才会成立。"
+        }
+      }
+    },
+    "conductivity_sensor_is_stale": {
+      "name": "电导率传感器未更新",
+      "description": "植物的电导率传感器超过设定时间未发送更新时成立。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须至少这么长时间未更新，条件才会成立。"
+        }
+      }
+    },
+    "temperature_sensor_is_stale": {
+      "name": "温度传感器未更新",
+      "description": "植物的温度传感器超过设定时间未发送更新时成立。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须至少这么长时间未更新，条件才会成立。"
+        }
+      }
+    },
+    "soil_temperature_sensor_is_stale": {
+      "name": "土壤温度传感器未更新",
+      "description": "植物的土壤温度传感器超过设定时间未发送更新时成立。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须至少这么长时间未更新，条件才会成立。"
+        }
+      }
+    },
+    "humidity_sensor_is_stale": {
+      "name": "空气湿度传感器未更新",
+      "description": "植物的空气湿度传感器超过设定时间未发送更新时成立。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须至少这么长时间未更新，条件才会成立。"
+        }
+      }
+    },
+    "illuminance_sensor_is_stale": {
+      "name": "光照强度传感器未更新",
+      "description": "植物的光照强度传感器超过设定时间未发送更新时成立。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须至少这么长时间未更新，条件才会成立。"
+        }
+      }
+    },
+    "co2_sensor_is_stale": {
+      "name": "CO2 传感器未更新",
+      "description": "植物的CO2 传感器超过设定时间未发送更新时成立。",
+      "fields": {
+        "for": {
+          "name": "至少",
+          "description": "传感器必须至少这么长时间未更新，条件才会成立。"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "platform_setup_failed": {
+      "message": "无法设置植物实体平台。"
+    },
+    "plant_entity_not_added": {
+      "message": "植物实体 {entity_id} 未添加到 Home Assistant，可能是因为它的唯一 ID 已被使用。"
+    },
+    "care_date_in_future": {
+      "message": "养护日期 {date} 在将来。"
+    },
+    "plant_not_found": {
+      "message": "{entity_id} 不是已设置的植物。"
+    },
+    "no_plant_targeted": {
+      "message": "未选择任何植物。"
+    },
+    "care_tasks_starting": {
+      "message": "{entity_id} 的养护任务仍在启动中；请稍后再试。"
+    }
+  },
+  "issues": {
+    "other_flower_card": {
+      "title": "Flower card 被重复安装",
+      "description": "Plant Monitor 集成现在已内置 flower card。您的仪表板还额外加载了另一份：{urls}\n\n请移除那一份：在 Marketplace 中卸载 Flower Card（Home Assistant 2026.11 之前为 HACS），或删除您自行添加的资源（在“设置 → 仪表板 → 资源”中，或 YAML 配置中的 `lovelace` 资源）。在此期间仪表板仍可正常使用。另一份移除后，Plant Monitor 会立即接手；如果资源写在 YAML 中，请先重启 Home Assistant。之后请刷新浏览器。"
+    },
+    "missing_flower_card": {
+      "title": "仪表板资源指向已移除的 flower card",
+      "description": "您的仪表板资源中仍列有一个文件已不存在的 flower card：{urls}\n\n该条目已不算作已安装的卡片，因此不会妨碍 Plant Monitor 加载自己的卡片。请在“设置 → 仪表板 → 资源”或 YAML 配置中的 `lovelace` 资源里删除这个残留条目，浏览器就不会再请求那个不存在的文件。"
+    },
+    "care_todo_list_missing": {
+      "title": "{plant_name} 的待办清单已不存在",
+      "description": "**{plant_name}** 的养护任务保存在 `{todo_list}` 中，但该清单已不存在。请在“设置 → 设备与服务 → Plant Monitor → {plant_name} → 配置 → 养护任务”中选择其他清单或关闭养护任务。"
+    },
+    "care_todo_list_unsupported": {
+      "title": "{plant_name} 的待办清单无法保存养护事项",
+      "description": "**{plant_name}** 的养护任务保存在 `{todo_list}` 中，但该清单缺少：{missing}。请在“设置 → 设备与服务 → Plant Monitor → {plant_name} → 配置 → 养护任务”中选择其他清单或关闭养护任务。"
+    }
+  },
+  "common": {
+    "care_item_water": "给{name}浇水",
+    "care_item_fertilize": "给{name}施肥",
+    "care_item_repot": "给{name}换盆",
+    "care_item_prune": "修剪{name}"
+  },
+  "selector": {
+    "care_type": {
+      "options": {
+        "water": "浇水",
+        "fertilize": "施肥",
+        "repot": "换盆",
+        "prune": "修剪"
       }
     }
   },
