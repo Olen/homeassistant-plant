@@ -28,8 +28,9 @@ test = [
     "pytest-timeout>=2.2.0",
     "pytest-homeassistant-custom-component>=0.13.0",
     "syrupy>=4.6.0",
-    "black>=24.0.0",
-    "ruff>=0.14.0",
+    # Pinned to the same versions as the Lint job in .github/workflows/CI.yml
+    "black==26.10.1",
+    "ruff==0.17.6",
     "cronsim>=2.6",
 ]
 
