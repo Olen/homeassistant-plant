@@ -39,7 +39,21 @@
         "name": "Déficit de pression de vapeur"
       },
       "next_watering": {
-        "name": "Prochain arrosage"
+        "name": "Prochain arrosage",
+        "state_attributes": {
+          "readings": {
+            "name": "Mesures utilisées"
+          },
+          "fit_error": {
+            "name": "Dispersion autour de la courbe d'assèchement"
+          },
+          "margin_hours": {
+            "name": "Incertitude (± heures)"
+          },
+          "confident": {
+            "name": "Assez fiable pour ajouter l'arrosage à l'avance"
+          }
+        }
       },
       "plants_needing_attention": {
         "name": "Plantes nécessitant de l'attention",
@@ -116,6 +130,20 @@
       },
       "lux_to_ppfd": {
         "name": "Facteur Lux vers PPFD"
+      }
+    },
+    "event": {
+      "watered": {
+        "name": "Arrosée"
+      },
+      "fertilized": {
+        "name": "Fertilisée"
+      },
+      "repotted": {
+        "name": "Rempotée"
+      },
+      "pruned": {
+        "name": "Taillée"
       }
     }
   },
@@ -252,10 +280,11 @@
     "step": {
       "init": {
         "title": "Options",
-        "description": "**{plant_name}**",
+        "description": "**{plant_name}**\n\nTâches d'entretien : {care_todo_list}",
         "menu_options": {
           "plant_properties": "Propriétés de la plante",
-          "replace_sensor": "Remplacer les capteurs"
+          "replace_sensor": "Remplacer les capteurs",
+          "care_tasks": "Tâches d'entretien"
         }
       },
       "plant_properties": {
@@ -272,16 +301,22 @@
           "humidity_trigger": "Utiliser l'humidité de l'air comme déclencheur de problème",
           "conductivity_trigger": "Utiliser la conductivité comme déclencheur de problème",
           "moisture_trigger": "Utiliser l'humidité du sol comme déclencheur de problème",
-          "moisture_grace_period": "Moisture grace period after watering (seconds, 0-86400)",
+          "moisture_grace_period": "Délai de grâce de l'humidité du sol après arrosage (secondes, 0-86400)",
           "temperature_trigger": "Utiliser la température comme déclencheur de problème",
           "co2_trigger": "Utiliser le CO2 comme déclencheur de problème",
           "soil_temperature_trigger": "Utiliser la température du sol comme déclencheur de problème",
           "vpd_trigger": "Utiliser le VPD comme déclencheur de problème"
+        },
+        "data_description": {
+          "moisture_trigger": "Détermine aussi les tâches d'arrosage : coché, le capteur d'humidité du sol les ouvre et les ferme ; décoché, l'arrosage suit l'intervalle d'arrosage.",
+          "conductivity_trigger": "Détermine aussi les tâches de fertilisation : coché, le capteur de conductivité les ouvre et les ferme ; décoché, la fertilisation suit l'intervalle de fertilisation.",
+          "illuminance_trigger": "Les problèmes de lumière marquent aussi la ligne Lumière et sol sur la carte d'entretien des plantes.",
+          "dli_trigger": "Les problèmes de lumière marquent aussi la ligne Lumière et sol sur la carte d'entretien des plantes."
         }
       },
       "replace_sensor": {
         "title": "Remplacer les capteurs",
-        "description": "Replace external sensors for **{plant_name}**. Clear a field to remove that sensor.",
+        "description": "Remplacez les capteurs externes de **{plant_name}**. Videz un champ pour retirer ce capteur.",
         "data": {
           "source_device": "Remplir les capteurs depuis un appareil",
           "temperature_sensor": "Capteur de température",
@@ -295,7 +330,31 @@
         "data_description": {
           "source_device": "Sélectionnez un appareil, par exemple un capteur de sol, puis validez le formulaire pour remplir les champs ci-dessous à partir de ses entités. Le formulaire s'ouvre à nouveau pour que vous puissiez les vérifier avant de continuer ; les champs déjà renseignés sont conservés."
         }
+      },
+      "care_tasks": {
+        "title": "Tâches d'entretien",
+        "description": "Gardez les tâches d'entretien de **{plant_name}** dans une liste de tâches. Choisissez une liste existante ou saisissez un nom pour en créer une nouvelle. Les plantes qui utilisent la même liste la partagent.",
+        "data": {
+          "care_todo": "Utiliser cette liste de tâches",
+          "care_todo_new": "Ou créer une nouvelle liste nommée",
+          "water_interval": "Arroser tous les (jours, 0 = désactivé)",
+          "fertilize_interval": "Fertiliser tous les (jours, 0 = désactivé)",
+          "repot_interval": "Rempoter tous les (jours, 0 = désactivé)",
+          "prune_interval": "Tailler tous les (jours, 0 = désactivé)",
+          "water_lead_days": "Ajouter l'arrosage avant le jour sec prévu (jours, 0 = désactivé)"
+        },
+        "data_description": {
+          "care_todo": "Avec un capteur d'humidité du sol et son déclencheur de problème activé, l'arrosage est ajouté quand le sol devient sec et coché quand un arrosage est détecté. Il en va de même pour la fertilisation et le capteur de conductivité. Sinon, un intervalle est utilisé.",
+          "care_todo_new": "Une nouvelle liste de tâches locale. Si une liste portant ce nom existe déjà, elle est utilisée. Laissez vide pour utiliser la liste choisie ci-dessus.",
+          "water_lead_days": "Avec un capteur d'humidité du sol, la plante prévoit quand le sol sera sec. Dès qu'une prévision fiable est aussi proche, l'arrosage est ajouté avec la date prévue. Un sol sec l'ajoute toujours immédiatement."
+        }
       }
+    },
+    "error": {
+      "todo_list_not_created": "La liste de tâches n'a pas pu être créée.",
+      "todo_list_pick_or_create": "Choisissez une liste existante ou saisissez un nom pour une nouvelle, pas les deux.",
+      "todo_list_missing": "Cette liste de tâches n'existe pas.",
+      "todo_list_unsupported": "Cette liste de tâches ne peut pas contenir d'éléments d'entretien ; il lui manque : {missing}."
     }
   },
   "services": {
@@ -311,6 +370,706 @@
           "name": "Entité du capteur",
           "description": "ID de l'entité du nouveau capteur. Laisser vide pour supprimer le capteur."
         }
+      }
+    },
+    "mark_cared": {
+      "name": "Marquer comme entretenue",
+      "description": "Enregistre qu'une plante a été arrosée, fertilisée, rempotée ou taillée, aujourd'hui ou un jour précédent. Coche l'élément d'entretien ouvert et planifie le suivant à partir de ce jour.",
+      "fields": {
+        "care": {
+          "name": "Entretien",
+          "description": "Ce qui a été fait."
+        },
+        "date": {
+          "name": "Date",
+          "description": "Le jour où cela a été fait. Laissez vide pour aujourd'hui ; la date ne peut pas être dans le futur."
+        }
+      }
+    }
+  },
+  "triggers": {
+    "problem_detected": {
+      "name": "Problème détecté",
+      "description": "Se déclenche lorsque la plante développe un problème (une mesure franchit son seuil).",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "problem_cleared": {
+      "name": "Problème résolu",
+      "description": "Se déclenche lorsque le dernier problème de la plante est résolu et que toutes les mesures sont revenues à la normale.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "moisture_became_low": {
+      "name": "Humidité du sol devenue basse",
+      "description": "Se déclenche lorsque l'humidité du sol de la plante passe sous son minimum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "moisture_became_high": {
+      "name": "Humidité du sol devenue haute",
+      "description": "Se déclenche lorsque l'humidité du sol de la plante dépasse son maximum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "moisture_became_ok": {
+      "name": "Humidité du sol devenue normale",
+      "description": "Se déclenche lorsque l'humidité du sol de la plante revient dans sa plage normale.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "conductivity_became_low": {
+      "name": "Conductivité devenue basse",
+      "description": "Se déclenche lorsque la conductivité de la plante passe sous son minimum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "conductivity_became_high": {
+      "name": "Conductivité devenue haute",
+      "description": "Se déclenche lorsque la conductivité de la plante dépasse son maximum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "conductivity_became_ok": {
+      "name": "Conductivité devenue normale",
+      "description": "Se déclenche lorsque la conductivité de la plante revient dans sa plage normale.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "temperature_became_low": {
+      "name": "Température devenue basse",
+      "description": "Se déclenche lorsque la température de la plante passe sous son minimum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "temperature_became_high": {
+      "name": "Température devenue haute",
+      "description": "Se déclenche lorsque la température de la plante dépasse son maximum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "temperature_became_ok": {
+      "name": "Température devenue normale",
+      "description": "Se déclenche lorsque la température de la plante revient dans sa plage normale.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "soil_temperature_became_low": {
+      "name": "Température du sol devenue basse",
+      "description": "Se déclenche lorsque la température du sol de la plante passe sous son minimum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "soil_temperature_became_high": {
+      "name": "Température du sol devenue haute",
+      "description": "Se déclenche lorsque la température du sol de la plante dépasse son maximum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "soil_temperature_became_ok": {
+      "name": "Température du sol devenue normale",
+      "description": "Se déclenche lorsque la température du sol de la plante revient dans sa plage normale.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "humidity_became_low": {
+      "name": "Humidité de l'air devenue basse",
+      "description": "Se déclenche lorsque l'humidité de l'air de la plante passe sous son minimum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "humidity_became_high": {
+      "name": "Humidité de l'air devenue haute",
+      "description": "Se déclenche lorsque l'humidité de l'air de la plante dépasse son maximum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "humidity_became_ok": {
+      "name": "Humidité de l'air devenue normale",
+      "description": "Se déclenche lorsque l'humidité de l'air de la plante revient dans sa plage normale.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "illuminance_became_low": {
+      "name": "Éclairement devenu bas",
+      "description": "Se déclenche lorsque l'éclairement de la plante passe sous son minimum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "illuminance_became_high": {
+      "name": "Éclairement devenu haut",
+      "description": "Se déclenche lorsque l'éclairement de la plante dépasse son maximum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "illuminance_became_ok": {
+      "name": "Éclairement devenu normal",
+      "description": "Se déclenche lorsque l'éclairement de la plante revient dans sa plage normale.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "co2_became_low": {
+      "name": "CO2 devenu bas",
+      "description": "Se déclenche lorsque le CO2 de la plante passe sous son minimum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "co2_became_high": {
+      "name": "CO2 devenu haut",
+      "description": "Se déclenche lorsque le CO2 de la plante dépasse son maximum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "co2_became_ok": {
+      "name": "CO2 devenu normal",
+      "description": "Se déclenche lorsque le CO2 de la plante revient dans sa plage normale.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "dli_became_low": {
+      "name": "DLI devenu bas",
+      "description": "Se déclenche lorsque le DLI de la plante passe sous son minimum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "dli_became_high": {
+      "name": "DLI devenu haut",
+      "description": "Se déclenche lorsque le DLI de la plante dépasse son maximum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "dli_became_ok": {
+      "name": "DLI devenu normal",
+      "description": "Se déclenche lorsque le DLI de la plante revient dans sa plage normale.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "vpd_became_low": {
+      "name": "VPD devenu bas",
+      "description": "Se déclenche lorsque le VPD de la plante passe sous son minimum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "vpd_became_high": {
+      "name": "VPD devenu haut",
+      "description": "Se déclenche lorsque le VPD de la plante dépasse son maximum configuré.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "vpd_became_ok": {
+      "name": "VPD devenu normal",
+      "description": "Se déclenche lorsque le VPD de la plante revient dans sa plage normale.",
+      "fields": {
+        "behavior": {
+          "name": "Déclencher pour",
+          "description": "Indique si le déclencheur se déclenche pour chaque plante ciblée ou une seule fois pour le groupe."
+        }
+      }
+    },
+    "moisture_sensor_became_stale": {
+      "name": "Capteur d'humidité du sol sans mise à jour",
+      "description": "Se déclenche lorsque le capteur d'humidité du sol de la plante n'envoie plus de mises à jour.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit rester dans cet état au moins cette durée avant le déclenchement."
+        }
+      }
+    },
+    "moisture_sensor_became_fresh": {
+      "name": "Capteur d'humidité du sol de nouveau actif",
+      "description": "Se déclenche lorsque le capteur d'humidité du sol de la plante recommence à envoyer des mises à jour.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit rester dans cet état au moins cette durée avant le déclenchement."
+        }
+      }
+    },
+    "conductivity_sensor_became_stale": {
+      "name": "Capteur de conductivité sans mise à jour",
+      "description": "Se déclenche lorsque le capteur de conductivité de la plante n'envoie plus de mises à jour.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit rester dans cet état au moins cette durée avant le déclenchement."
+        }
+      }
+    },
+    "conductivity_sensor_became_fresh": {
+      "name": "Capteur de conductivité de nouveau actif",
+      "description": "Se déclenche lorsque le capteur de conductivité de la plante recommence à envoyer des mises à jour.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit rester dans cet état au moins cette durée avant le déclenchement."
+        }
+      }
+    },
+    "temperature_sensor_became_stale": {
+      "name": "Capteur de température sans mise à jour",
+      "description": "Se déclenche lorsque le capteur de température de la plante n'envoie plus de mises à jour.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit rester dans cet état au moins cette durée avant le déclenchement."
+        }
+      }
+    },
+    "temperature_sensor_became_fresh": {
+      "name": "Capteur de température de nouveau actif",
+      "description": "Se déclenche lorsque le capteur de température de la plante recommence à envoyer des mises à jour.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit rester dans cet état au moins cette durée avant le déclenchement."
+        }
+      }
+    },
+    "soil_temperature_sensor_became_stale": {
+      "name": "Capteur de température du sol sans mise à jour",
+      "description": "Se déclenche lorsque le capteur de température du sol de la plante n'envoie plus de mises à jour.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit rester dans cet état au moins cette durée avant le déclenchement."
+        }
+      }
+    },
+    "soil_temperature_sensor_became_fresh": {
+      "name": "Capteur de température du sol de nouveau actif",
+      "description": "Se déclenche lorsque le capteur de température du sol de la plante recommence à envoyer des mises à jour.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit rester dans cet état au moins cette durée avant le déclenchement."
+        }
+      }
+    },
+    "humidity_sensor_became_stale": {
+      "name": "Capteur d'humidité de l'air sans mise à jour",
+      "description": "Se déclenche lorsque le capteur d'humidité de l'air de la plante n'envoie plus de mises à jour.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit rester dans cet état au moins cette durée avant le déclenchement."
+        }
+      }
+    },
+    "humidity_sensor_became_fresh": {
+      "name": "Capteur d'humidité de l'air de nouveau actif",
+      "description": "Se déclenche lorsque le capteur d'humidité de l'air de la plante recommence à envoyer des mises à jour.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit rester dans cet état au moins cette durée avant le déclenchement."
+        }
+      }
+    },
+    "illuminance_sensor_became_stale": {
+      "name": "Capteur d'éclairement sans mise à jour",
+      "description": "Se déclenche lorsque le capteur d'éclairement de la plante n'envoie plus de mises à jour.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit rester dans cet état au moins cette durée avant le déclenchement."
+        }
+      }
+    },
+    "illuminance_sensor_became_fresh": {
+      "name": "Capteur d'éclairement de nouveau actif",
+      "description": "Se déclenche lorsque le capteur d'éclairement de la plante recommence à envoyer des mises à jour.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit rester dans cet état au moins cette durée avant le déclenchement."
+        }
+      }
+    },
+    "co2_sensor_became_stale": {
+      "name": "Capteur de CO2 sans mise à jour",
+      "description": "Se déclenche lorsque le capteur de CO2 de la plante n'envoie plus de mises à jour.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit rester dans cet état au moins cette durée avant le déclenchement."
+        }
+      }
+    },
+    "co2_sensor_became_fresh": {
+      "name": "Capteur de CO2 de nouveau actif",
+      "description": "Se déclenche lorsque le capteur de CO2 de la plante recommence à envoyer des mises à jour.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit rester dans cet état au moins cette durée avant le déclenchement."
+        }
+      }
+    },
+    "watered": {
+      "name": "Plante arrosée",
+      "description": "Se déclenche lorsque la plante est arrosée : détecté par une hausse rapide de l'humidité du sol, ou par un élément d'arrosage coché dans sa liste de tâches."
+    },
+    "fertilized": {
+      "name": "Plante fertilisée",
+      "description": "Se déclenche lorsqu'un élément de fertilisation de la plante est coché dans sa liste de tâches."
+    },
+    "repotted": {
+      "name": "Plante rempotée",
+      "description": "Se déclenche lorsqu'un élément de rempotage de la plante est coché dans sa liste de tâches."
+    },
+    "pruned": {
+      "name": "Plante taillée",
+      "description": "Se déclenche lorsqu'un élément de taille de la plante est coché dans sa liste de tâches."
+    }
+  },
+  "conditions": {
+    "has_problem": {
+      "name": "A un problème",
+      "description": "Vérifiée tant que la plante a un problème actif."
+    },
+    "moisture_is_low": {
+      "name": "Humidité du sol est basse",
+      "description": "Vérifiée tant que l'humidité du sol de la plante est en dessous de son minimum configuré."
+    },
+    "moisture_is_high": {
+      "name": "Humidité du sol est haute",
+      "description": "Vérifiée tant que l'humidité du sol de la plante est au-dessus de son maximum configuré."
+    },
+    "moisture_is_ok": {
+      "name": "Humidité du sol est normale",
+      "description": "Vérifiée tant que l'humidité du sol de la plante est dans sa plage normale."
+    },
+    "conductivity_is_low": {
+      "name": "Conductivité est basse",
+      "description": "Vérifiée tant que la conductivité de la plante est en dessous de son minimum configuré."
+    },
+    "conductivity_is_high": {
+      "name": "Conductivité est haute",
+      "description": "Vérifiée tant que la conductivité de la plante est au-dessus de son maximum configuré."
+    },
+    "conductivity_is_ok": {
+      "name": "Conductivité est normale",
+      "description": "Vérifiée tant que la conductivité de la plante est dans sa plage normale."
+    },
+    "temperature_is_low": {
+      "name": "Température est basse",
+      "description": "Vérifiée tant que la température de la plante est en dessous de son minimum configuré."
+    },
+    "temperature_is_high": {
+      "name": "Température est haute",
+      "description": "Vérifiée tant que la température de la plante est au-dessus de son maximum configuré."
+    },
+    "temperature_is_ok": {
+      "name": "Température est normale",
+      "description": "Vérifiée tant que la température de la plante est dans sa plage normale."
+    },
+    "soil_temperature_is_low": {
+      "name": "Température du sol est basse",
+      "description": "Vérifiée tant que la température du sol de la plante est en dessous de son minimum configuré."
+    },
+    "soil_temperature_is_high": {
+      "name": "Température du sol est haute",
+      "description": "Vérifiée tant que la température du sol de la plante est au-dessus de son maximum configuré."
+    },
+    "soil_temperature_is_ok": {
+      "name": "Température du sol est normale",
+      "description": "Vérifiée tant que la température du sol de la plante est dans sa plage normale."
+    },
+    "humidity_is_low": {
+      "name": "Humidité de l'air est basse",
+      "description": "Vérifiée tant que l'humidité de l'air de la plante est en dessous de son minimum configuré."
+    },
+    "humidity_is_high": {
+      "name": "Humidité de l'air est haute",
+      "description": "Vérifiée tant que l'humidité de l'air de la plante est au-dessus de son maximum configuré."
+    },
+    "humidity_is_ok": {
+      "name": "Humidité de l'air est normale",
+      "description": "Vérifiée tant que l'humidité de l'air de la plante est dans sa plage normale."
+    },
+    "illuminance_is_low": {
+      "name": "Éclairement est bas",
+      "description": "Vérifiée tant que l'éclairement de la plante est en dessous de son minimum configuré."
+    },
+    "illuminance_is_high": {
+      "name": "Éclairement est haut",
+      "description": "Vérifiée tant que l'éclairement de la plante est au-dessus de son maximum configuré."
+    },
+    "illuminance_is_ok": {
+      "name": "Éclairement est normal",
+      "description": "Vérifiée tant que l'éclairement de la plante est dans sa plage normale."
+    },
+    "co2_is_low": {
+      "name": "CO2 est bas",
+      "description": "Vérifiée tant que le CO2 de la plante est en dessous de son minimum configuré."
+    },
+    "co2_is_high": {
+      "name": "CO2 est haut",
+      "description": "Vérifiée tant que le CO2 de la plante est au-dessus de son maximum configuré."
+    },
+    "co2_is_ok": {
+      "name": "CO2 est normal",
+      "description": "Vérifiée tant que le CO2 de la plante est dans sa plage normale."
+    },
+    "dli_is_low": {
+      "name": "DLI est bas",
+      "description": "Vérifiée tant que le DLI de la plante est en dessous de son minimum configuré."
+    },
+    "dli_is_high": {
+      "name": "DLI est haut",
+      "description": "Vérifiée tant que le DLI de la plante est au-dessus de son maximum configuré."
+    },
+    "dli_is_ok": {
+      "name": "DLI est normal",
+      "description": "Vérifiée tant que le DLI de la plante est dans sa plage normale."
+    },
+    "vpd_is_low": {
+      "name": "VPD est bas",
+      "description": "Vérifiée tant que le VPD de la plante est en dessous de son minimum configuré."
+    },
+    "vpd_is_high": {
+      "name": "VPD est haut",
+      "description": "Vérifiée tant que le VPD de la plante est au-dessus de son maximum configuré."
+    },
+    "vpd_is_ok": {
+      "name": "VPD est normal",
+      "description": "Vérifiée tant que le VPD de la plante est dans sa plage normale."
+    },
+    "moisture_sensor_is_stale": {
+      "name": "Capteur d'humidité du sol sans mise à jour",
+      "description": "Vérifiée tant que le capteur d'humidité du sol de la plante n'a pas envoyé de mises à jour pendant la durée configurée.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit être resté sans mise à jour au moins cette durée pour que la condition soit remplie."
+        }
+      }
+    },
+    "conductivity_sensor_is_stale": {
+      "name": "Capteur de conductivité sans mise à jour",
+      "description": "Vérifiée tant que le capteur de conductivité de la plante n'a pas envoyé de mises à jour pendant la durée configurée.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit être resté sans mise à jour au moins cette durée pour que la condition soit remplie."
+        }
+      }
+    },
+    "temperature_sensor_is_stale": {
+      "name": "Capteur de température sans mise à jour",
+      "description": "Vérifiée tant que le capteur de température de la plante n'a pas envoyé de mises à jour pendant la durée configurée.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit être resté sans mise à jour au moins cette durée pour que la condition soit remplie."
+        }
+      }
+    },
+    "soil_temperature_sensor_is_stale": {
+      "name": "Capteur de température du sol sans mise à jour",
+      "description": "Vérifiée tant que le capteur de température du sol de la plante n'a pas envoyé de mises à jour pendant la durée configurée.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit être resté sans mise à jour au moins cette durée pour que la condition soit remplie."
+        }
+      }
+    },
+    "humidity_sensor_is_stale": {
+      "name": "Capteur d'humidité de l'air sans mise à jour",
+      "description": "Vérifiée tant que le capteur d'humidité de l'air de la plante n'a pas envoyé de mises à jour pendant la durée configurée.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit être resté sans mise à jour au moins cette durée pour que la condition soit remplie."
+        }
+      }
+    },
+    "illuminance_sensor_is_stale": {
+      "name": "Capteur d'éclairement sans mise à jour",
+      "description": "Vérifiée tant que le capteur d'éclairement de la plante n'a pas envoyé de mises à jour pendant la durée configurée.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit être resté sans mise à jour au moins cette durée pour que la condition soit remplie."
+        }
+      }
+    },
+    "co2_sensor_is_stale": {
+      "name": "Capteur de CO2 sans mise à jour",
+      "description": "Vérifiée tant que le capteur de CO2 de la plante n'a pas envoyé de mises à jour pendant la durée configurée.",
+      "fields": {
+        "for": {
+          "name": "Pendant au moins",
+          "description": "Le capteur doit être resté sans mise à jour au moins cette durée pour que la condition soit remplie."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "platform_setup_failed": {
+      "message": "La plateforme d'entités de plante n'a pas pu être configurée."
+    },
+    "plant_entity_not_added": {
+      "message": "L'entité de plante {entity_id} n'a pas été ajoutée à Home Assistant, peut-être parce que son ID unique est déjà utilisé."
+    },
+    "care_date_in_future": {
+      "message": "La date d'entretien {date} est dans le futur."
+    },
+    "plant_not_found": {
+      "message": "{entity_id} n'est pas une plante configurée."
+    },
+    "no_plant_targeted": {
+      "message": "Aucune plante n'a été ciblée."
+    },
+    "care_tasks_starting": {
+      "message": "Les tâches d'entretien de {entity_id} sont encore en cours de démarrage ; réessayez dans un instant."
+    }
+  },
+  "issues": {
+    "other_flower_card": {
+      "title": "La carte de fleur est installée en double",
+      "description": "La carte de fleur est désormais fournie avec l'intégration Plant Monitor. Vos tableaux de bord chargent aussi une autre copie : {urls}\n\nSupprimez cette copie : désinstallez Flower Card dans le Marketplace (HACS avant Home Assistant 2026.11) ou supprimez la ressource que vous avez ajoutée vous-même (dans Paramètres → Tableaux de bord → Ressources, ou dans les ressources `lovelace` de votre configuration YAML). Vos tableaux de bord continuent de fonctionner en attendant. Plant Monitor prend le relais dès que l'autre copie a disparu ; si vos ressources sont en YAML, redémarrez d'abord Home Assistant. Actualisez ensuite le navigateur."
+    },
+    "missing_flower_card": {
+      "title": "Une ressource du tableau de bord pointe vers une carte de fleur supprimée",
+      "description": "Les ressources de votre tableau de bord mentionnent encore une carte de fleur dont le fichier a disparu : {urls}\n\nCette entrée ne compte plus comme une carte installée, elle n'empêche donc pas Plant Monitor de charger la sienne. Supprimez la ressource restante dans Paramètres → Tableaux de bord → Ressources, ou dans les ressources `lovelace` de votre configuration YAML, pour que le navigateur cesse de demander le fichier manquant."
+    },
+    "care_todo_list_missing": {
+      "title": "La liste de tâches de {plant_name} a disparu",
+      "description": "Les tâches d'entretien de **{plant_name}** sont gardées dans `{todo_list}`, qui n'existe plus. Choisissez une autre liste ou désactivez les tâches d'entretien dans Paramètres → Appareils et services → Plant Monitor → {plant_name} → Configurer → Tâches d'entretien."
+    },
+    "care_todo_list_unsupported": {
+      "title": "La liste de tâches de {plant_name} ne peut pas contenir d'éléments d'entretien",
+      "description": "Les tâches d'entretien de **{plant_name}** sont gardées dans `{todo_list}`, à laquelle il manque : {missing}. Choisissez une autre liste ou désactivez les tâches d'entretien dans Paramètres → Appareils et services → Plant Monitor → {plant_name} → Configurer → Tâches d'entretien."
+    }
+  },
+  "common": {
+    "care_item_water": "Arroser {name}",
+    "care_item_fertilize": "Fertiliser {name}",
+    "care_item_repot": "Rempoter {name}",
+    "care_item_prune": "Tailler {name}"
+  },
+  "selector": {
+    "care_type": {
+      "options": {
+        "water": "Arroser",
+        "fertilize": "Fertiliser",
+        "repot": "Rempoter",
+        "prune": "Tailler"
       }
     }
   },
