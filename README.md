@@ -26,7 +26,8 @@ A comprehensive plant monitoring integration for Home Assistant that treats each
   - [⚠️ Problem Reports](#️-problem-reports)
   - [🔔 Automations: Triggers \& Conditions](#-automations-triggers--conditions)
   - [🔄 Replacing Sensors](#-replacing-sensors)
-  - [✅ Care Tasks (preview)](#-care-tasks-preview)
+  - [✅ Care Tasks](#-care-tasks)
+  - [📋 Plant Summary](#-plant-summary)
   - [🌻 OpenPlantbook Integration](#-openplantbook-integration)
   - [🃏 Lovelace Card](#-lovelace-card)
   - [💡 Tips & Tricks](TIPS.md)
@@ -50,6 +51,9 @@ Each plant is a **device** in Home Assistant, grouping all its related entities 
 - 💧 **Vapour Pressure Deficit** — automatic VPD calculation from temperature + humidity
 - 🔄 **Live updates** — change sensors, thresholds, species, or images without restarting HA
 - 🚨 **Problem detection** — configurable per-sensor problem triggers
+- ✅ **Care tasks** — watering, fertilizing, repotting and pruning in a to-do list, opened by the sensors or on a schedule, and ticked off when the plant sees the job done
+- 🔮 **Next watering** — a forecast of when the soil will be dry
+- 📋 **Plant summary** — how many plants and tasks need attention, for the whole home
 - 🔌 **Auto-disable** — sensors without a source entity are automatically disabled
 
 ---
@@ -67,6 +71,7 @@ The [OpenPlantbook integration](https://github.com/Olen/home-assistant-openplant
 
 ### 2. Install Plant Monitor
 
+<!-- ha-marketplace:exclude-start -->
 #### Via the Marketplace (HACS before Home Assistant 2026.11)
 
 [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Olen&repository=homeassistant-plant&category=integration)
@@ -74,13 +79,16 @@ The [OpenPlantbook integration](https://github.com/Olen/home-assistant-openplant
 1. Select the button above, or add [this repo](https://github.com/Olen/homeassistant-plant) as a custom repository with type **Integration**
 2. Click **Install** in the "Home Assistant Plant" repository. From Home Assistant 2026.11, the Marketplace asks you to confirm that it replaces the built-in `plant` integration
 3. Restart Home Assistant
+<!-- ha-marketplace:exclude-end -->
 
+<!-- ha-marketplace:exclude-start -->
 #### Manual Installation
 
 1. Copy `custom_components/plant/` to your `<config>/custom_components/` directory
 2. Restart Home Assistant
+<!-- ha-marketplace:exclude-end -->
 
-After restart, add plants via **Settings** → **Devices & Services** → **Add Integration** → **Plant Monitor**.
+After installing, restart Home Assistant and add plants via **Settings** → **Devices & Services** → **Add Integration** → **Plant Monitor**.
 
 The [Flower Card](https://github.com/Olen/lovelace-flower-card/) comes with Plant Monitor. If you installed it separately before, Home Assistant shows a repair asking you to remove that copy.
 
@@ -116,6 +124,8 @@ Choose which physical sensors to associate with your plant. All sensors are opti
 | 💨 Air humidity | `humidity` | Air moisture |
 | 🫧 CO2 | `carbon_dioxide` | CO2 concentration |
 | 🌡️ Soil temperature | `temperature` | Soil temperature |
+
+The conductivity sensor must report in µS/cm, mS/cm or S/cm (no unit is read as µS/cm). mS/cm and S/cm are converted to µS/cm, the unit of the plant's limits. A sensor in any other unit is logged as an error and its conductivity is not checked.
 
 **Fill sensors from device** — if one device reports several of these measurements (a soil probe, a multi-sensor), pick it in the top field. The form reloads with every matching empty field filled in, and you can still change any of them by hand. Fields you already filled in yourself are left alone.
 
@@ -154,6 +164,8 @@ See [Wikipedia: Daily Light Integral](https://en.wikipedia.org/wiki/Daily_light_
 ### Configurable Lux-to-PPFD Conversion
 
 The DLI calculation converts illuminance (lux) to PPFD. The default factor (`0.0185`) is optimized for sunlight, but different light sources need different factors. Adjust it per plant using the **Lux to PPFD factor** entity.
+
+Some light sensors (FYTA, for example) report PPFD instead of lux, in μmol/s⋅m² or mol/s⋅m². Such a sensor can be used as the illuminance sensor: its reading goes straight to the PPFD and DLI sensors, converted by its unit, and the lux limits are not checked for it.
 
 For technical details on the DLI calculation pipeline, conversion factors, troubleshooting low readings, and the optional rolling 24-hour sensor, see **[DLI.md](DLI.md)**.
 
@@ -224,21 +236,25 @@ By default, any sensor reading outside its configured threshold triggers a **"pr
 
 Configure via **Settings** → **Devices & Services** → **Plant Monitor** → *Your Plant* → **Configure** → **Plant properties**.
 
-Four of the checkboxes also steer [care tasks](#-care-tasks-preview) and the plant-care card:
+Four of the checkboxes also steer [care tasks](#-care-tasks) and the plant-care card:
 
 | Checkbox | Checked | Unchecked |
 |----------|---------|-----------|
-| Use soil moisture as problem trigger | Moisture problems are raised. Water items are opened and closed by the moisture sensor (the sensor closing an item records `watered`). No «Done» button on the plant-care card. | No moisture problems are raised. Watering follows the watering interval (if set). A watering is either detected by the moisture sensor (if there is one) or recorded when you press «Done» on the plant-care card. |
-| Use conductivity as problem trigger | Conductivity problems are raised. Fertilize items are opened and closed by the conductivity sensor (the sensor closing an item records `fertilized`). No «Done» button on the plant-care card. | No conductivity problems are raised. Fertilizing follows the fertilize interval (if set). A fertilizing is either detected by the conductivity sensor (if there is one) or recorded when you press «Done» on the plant-care card. |
-| Use illuminance as problem trigger | Light problems, which turn the card's Light & soil row red. No care items. | No light problem from illuminance, so the card shows no warning. |
-| Use daily light integral (DLI) as problem trigger | Light problems, which turn the card's Light & soil row red. No care items. | No light problem from DLI, so the card shows no warning. |
+| Use soil moisture as problem trigger | Moisture problems are raised. The plant adds "Water …" to the to-do list when the soil is too dry, and ticks it off when the moisture sensor shows a watering (and `watered` fires). On the plant-care card, «Done» asks first, for the times the sensor missed a watering. | No moisture problems are raised. Watering follows the watering interval (if set). A watering is either detected by the moisture sensor (if there is one) or recorded when you press «Done» on the plant-care card. |
+| Use conductivity as problem trigger | Conductivity problems are raised. The plant adds "Fertilize …" to the to-do list when the conductivity is too low, and ticks it off when the conductivity sensor shows a fertilizing (and `fertilized` fires). On the plant-care card, «Done» asks first, for the times the sensor missed a fertilizing. | No conductivity problems are raised. Fertilizing follows the fertilize interval (if set). A fertilizing is either detected by the conductivity sensor (if there is one) or recorded when you press «Done» on the plant-care card. |
+| Use illuminance as problem trigger | Light problems, which turn the card's Light & soil row red. No care tasks. | No light problem from illuminance, so the card shows no warning. |
+| Use daily light integral (DLI) as problem trigger | Light problems, which turn the card's Light & soil row red. No care tasks. | No light problem from DLI, so the card shows no warning. |
 
 - A checked trigger wins over an interval for the same care type.
-- Changing a checkbox removes that care type's open items; the new mode plans its own.
+- Changing a checkbox removes the waiting task of that kind from the to-do list; the plant then adds one the new way.
 - Uncheck a trigger when you don't trust that sensor.
 
 > [!NOTE]
 > Disabling a trigger only removes that sensor from the plant's ok/problem calculation — it does **not** stop the sensor being evaluated. Each `*_status` attribute (e.g. `illuminance_status: Low`) always reflects the latest reading against the plant's thresholds regardless of its trigger, and is `null` only when no value is available (sensor missing or unavailable). Use the **`problems`** attribute — which lists only sensors that are out of range *and* have their trigger enabled — as the source of truth for active problems.
+
+### Conductivity in dry soil
+
+Conductivity falls as the soil dries, so a drying pot would read "conductivity low" without needing fertilizer. For a plant with a moisture sensor, conductivity is therefore only checked against its limits while the soil moisture is at least 10 points above the plant's minimum. In drier soil the conductivity status stays where it was until the soil is moist again.
 
 <!-- TODO: screenshot of the plant_properties form showing trigger toggles -->
 
@@ -254,6 +270,8 @@ A plant enters PROBLEM when a value crosses a threshold, but does not return to 
 
 The band is relative to each threshold, so the margin stays proportional whether a value is near the min or the max. No configuration is needed — hysteresis is always active.
 
+Soil moisture is the exception: its band is at least **2 points** (but never more than half the min–max range). Moisture sensors report whole percent and often flicker by a point or two, so with a low minimum a 5% band would be too narrow to stop the flapping.
+
 > [!NOTE]
 > When a sensor becomes unavailable, the hysteresis state resets. The next valid reading is evaluated fresh against the thresholds.
 
@@ -261,7 +279,7 @@ The band is relative to each threshold, so the margin stays proportional whether
 
 ## 🔔 Automations: Triggers & Conditions
 
-**Home Assistant 2026.7+.** That release introduced purpose-specific triggers and conditions — reusable automation building blocks that an integration registers under its own domain. Plant Monitor teaches Home Assistant a set of `plant.*` triggers and conditions built directly on the status and problem detection described above. They appear automatically once you're on HA 2026.7 or later; on older supported versions (2025.8+) nothing changes and nothing is registered.
+Home Assistant 2026.7 introduced purpose-specific triggers and conditions — reusable automation building blocks that an integration registers under its own domain. Plant Monitor teaches Home Assistant a set of `plant.*` triggers and conditions built directly on the status and problem detection described above. They show up in the automation editor like any other trigger or condition.
 
 Core Home Assistant ships generic purpose triggers too, like `temperature.crossed_threshold` — but you have to type in the number yourself. The `plant.*` per-measurement triggers instead fire off the plant's *own* status, which this integration already computes from the species-configured min/max **with hysteresis** (see above). There's no threshold to enter, and nothing to keep in sync with the plant's dashboard.
 
@@ -273,7 +291,7 @@ Core Home Assistant ships generic purpose triggers too, like `temperature.crosse
 
   "Stale" means the source sensor is `unavailable`/`unknown`, or simply hasn't reported within a window (`for`, default **24 hours**). A sensor that keeps reporting the same value counts as reporting. A grace period means it does **not** false-alarm at restart, when a sensor briefly reads `unknown` before its own integration populates it — staleness only fires once the source is genuinely still dead after the full window elapses.
 
-- **Care:** `plant.watered` / `plant.fertilized` / `plant.repotted` / `plant.pruned`. `watered` fires when soil moisture rises at least 10 points between two updates, or when it is no longer low (above the minimum by the same margin that clears a "low" problem), with or without a to-do list. `fertilized` works the same way for conductivity: it fires when conductivity rises at least 200 µS/cm between two updates, or when it is no longer low. Conductivity often rises together with moisture when you water, so a watering can also fire `fertilized`. With [care tasks](#-care-tasks-preview), all four also fire when the matching item is ticked off. `trigger.entity_id` is the plant.
+- **Care:** `plant.watered` / `plant.fertilized` / `plant.repotted` / `plant.pruned`. `watered` fires when soil moisture rises at least 10 points within 6 hours, or when soil that was too dry is moist enough again, with or without a to-do list. `fertilized` works much the same way for conductivity: it fires when conductivity rises at least 200 µS/cm from one reading to the next, or when it is no longer low. Conductivity often rises together with moisture when you water, so a watering can also fire `fertilized`. All four also fire when the matching [care task](#-care-tasks) is ticked off, and when care is recorded with [`plant.mark_cared`](docs/care-tasks.md#recording-care-yourself-plantmark_cared). `trigger.entity_id` is the plant. See [How the plant notices care](docs/care-tasks.md#how-the-plant-sees-that-you-watered-or-fertilized).
 
 ### Targeting
 
@@ -324,13 +342,14 @@ actions:
 
 ### Blueprints
 
-Ready-made automations built on these triggers. Import one, pick your plants, and choose what should happen - a notification, a light, anything. Each needs Home Assistant 2026.7 or later.
+Ready-made automations. Import one, pick your plants, and choose what should happen - a notification, a light, anything.
 
 | Blueprint | Runs when | Variables for your actions | |
 |---|---|---|---|
 | **Plant needs attention** | a plant gets a problem, and optionally when it is fine again | `plant_name`, `problems` (e.g. "moisture low, illuminance high") | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FOlen%2Fhomeassistant-plant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fplant%2Fplant_problem.yaml) |
 | **Plant sensor stopped reporting** | a sensor feeding a plant goes unavailable or silent for a while (default 24 h), and optionally when it reports again | `sensor_name`, `measurement`, `plant_names`, `reason` | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FOlen%2Fhomeassistant-plant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fplant%2Fplant_sensor_stale.yaml) |
 | **Plant needs water** | soil moisture drops below the plant's own minimum | `plant_name`, `moisture` | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FOlen%2Fhomeassistant-plant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fplant%2Fplant_needs_water.yaml) |
+| **Plant care digest** | at the times of day you choose, when [care tasks](#-care-tasks) are due | sends the notification itself | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FOlen%2Fhomeassistant-plant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fplant%2Fplant_care_digest.yaml) |
 
 For example, the action for **Plant sensor stopped reporting**:
 
@@ -339,6 +358,8 @@ action: notify.mobile_app_phone
 data:
   message: "{{ sensor_name }} ({{ measurement }} for {{ plant_names }}) has stopped reporting"
 ```
+
+**Plant care digest** works differently: it reads your care to-do list and sends one message listing what is due, such as "Water Aloe, Fertilize Monstera, Fill reservoir". Nothing is sent when nothing is due. Phones with the Home Assistant app get **Done** and **Snooze 1 day** buttons; other notification targets (Telegram, persistent notifications, …) get the same message without buttons. You can also list tasks a few days ahead, and leave out plants with a label. All inputs are in [docs/care-tasks.md](docs/care-tasks.md#care-digest-blueprint).
 
 > [!NOTE]
 > For measurements whose **source sensor** carries a standard Home Assistant device class (temperature, humidity, illuminance, soil temperature), Home Assistant's own generic `temperature.*` / `humidity.*` / `illuminance.*` purpose triggers also apply to that sensor — and their `crossed_threshold` form can optionally read the limit from the plant's published `number.<plant>_min_*` / `_max_*` entities. The `plant.*` triggers above need no such wiring.
@@ -402,38 +423,28 @@ If you set up a plant without a particular sensor (e.g. you didn't have a CO2 or
 
 ---
 
-## ✅ Care Tasks (preview)
+## ✅ Care Tasks
+
+Plant Monitor can remind you to water, fertilize, repot and prune your plants. Choose a to-do list for a plant, and it adds tasks such as "Water Aloe" to that list when care is due. A task comes either from a sensor (the soil is too dry) or from a schedule (every 7 days). When the moisture or conductivity sensor shows that you watered or fertilized, the plant ticks the task off by itself. Otherwise you tick it off on the [flower care card](https://github.com/Olen/lovelace-flower-card#-flower-care-card) or in the **To-do lists** panel.
+
+A plant with a moisture sensor also gets a **Next watering** sensor that tells when the soil will be dry. And every plant has care events (`event.<plant>_watered` and so on) and triggers (`plant.watered` and so on) that fire when it gets care, with or without a to-do list.
+
+**To turn it on:** go to **Settings** → **Devices & Services** → **Plant Monitor** → *Your Plant* → **Configure** → **Care tasks**, pick a to-do list (or type a name to create one), and set how often to water, fertilize, repot and prune.
+
+**Example:** a plant with a moisture sensor. Set "Fertilize every 28 days" and leave **Use soil moisture as problem trigger** checked. The plant adds "Water Aloe" when the soil gets too dry and ticks it off when you have watered. "Fertilize Aloe" is due 28 days after you last fertilized; press **Done** when you have done it, and the next one is added.
+
+**Everything else** — the three ways each task can work, how the plant sees that you watered, the forecast, recording care for an earlier day with `plant.mark_cared`, and which to-do lists work — is in **[docs/care-tasks.md](docs/care-tasks.md)**.
 
 > [!NOTE]
-> This is an early version. Feedback is welcome in [#581](https://github.com/Olen/homeassistant-plant/issues/581).
+> Feedback is welcome in [#581](https://github.com/Olen/homeassistant-plant/issues/581).
 
-A plant can keep its care tasks in a Home Assistant to-do list. The plant stores nothing itself: open items are your reminders, and completed items are the history.
+---
 
-1. Go to **Settings** → **Devices & Services** → **Plant Monitor** → *Your Plant* → **Configure** → **Care tasks**
-2. Pick an existing to-do list, or type a name to create a new Local To-do list ("Plants" is suggested). Plants that use the same list share it.
-3. Optionally set how often to water, fertilize, repot and prune, in days (0 = off).
+## 📋 Plant Summary
 
-There are four care tasks: watering, fertilizing, repotting and pruning. Each one works in one of three ways. You choose by checking or unchecking "Use … as problem trigger" for the sensor (see [Problem Reports](#️-problem-reports)), and by setting an interval under **Care tasks**. You need a to-do list for any tasks to appear.
+When you set up your first plant, Plant Monitor also adds a **Plant summary** device. Its four sensors count, for the whole home, the plants needing attention, the tasks needing attention, the overdue tasks, and the plants with a problem. Use them on a dashboard, or in an automation that tells you when something is overdue.
 
-**The sensor decides** (checkbox checked, and the plant has that sensor). When the soil gets too dry, or the conductivity too low, the plant shows a problem and adds a task to your to-do list, due today. You don't tick it off on the card: it goes away by itself when the sensor sees that the plant was watered or fertilized. If you tick it off in the to-do list instead, a new task appears the next time the reading drops too low, or when Home Assistant restarts.
-
-**A fixed schedule** (checkbox unchecked, interval set). The sensor never raises a problem or adds a task. Instead there is always one task waiting, due the set number of days after the last time it was done (due today if it has never been recorded). Tick it off on the card or in the to-do list, and the next one is planned straight away. Repotting and pruning always work this way, because no sensor can tell.
-
-**Nothing** (checkbox unchecked, interval 0). No problems and no tasks. The card still shows the care advice from OpenPlantbook.
-
-**How the plant notices on its own.** Whatever you choose, the plant watches for signs that you have done the job. A watering is a quick rise in soil moisture (at least 10 points), or the soil being wet enough again after it was too dry. A fertilizing is the same for conductivity: a quick rise (at least 200 µS/cm), or the conductivity being high enough again after it was too low. Conductivity often rises together with moisture when you water, so a watering can also be recorded as a fertilizing. When the plant sees either, it records it ("watered", "fertilized"), ticks off the open task, and on a schedule plans the next one.
-
-**On the card.** A task that is due today or overdue turns its row red, and so does an active problem. The **Done** button only appears on a schedule, since in sensor mode the sensor does the ticking.
-
-Also:
-
-- **Due dates** exist only with a to-do list. Without one, intervals plan nothing.
-- **Next watering:** a plant with a moisture sensor gets a *Next watering* sensor, a timestamp predicted from how fast the soil has been drying.
-- **Automations:** the `plant.watered`, `plant.fertilized`, `plant.repotted` and `plant.pruned` triggers fire when the care is done. Each plant has one care event entity per care type (watered, fertilized, repotted, pruned) that reports the same, for the **Event received** trigger and the logbook.
-
-Each item has a line such as `plant.aloe_vera · fertilize` in its description. The plant uses it to find its own items, so leave that line in place when you edit an item.
-
-To know *when* an item was completed, the list has to report it. Local To-do, CalDAV, Google Tasks and iCloud do. With other lists, the next item is counted from when the plant saw the item ticked off.
+To turn it off, disable the **Plant summary** entry under **Settings** → **Devices & Services** → **Plant Monitor**. Details: [docs/care-tasks.md](docs/care-tasks.md#plant-summary).
 
 ---
 
@@ -485,6 +496,11 @@ The [Lovelace Flower Card](https://github.com/Olen/lovelace-flower-card/) comes 
 The card supports both °C and °F:
 
 ![Temperature units](https://user-images.githubusercontent.com/203184/181259071-58622446-3e24-4f93-8334-293748958bd2.png)
+
+The flower card also comes with a **flower care card** and a **flower care agenda** for [care tasks](#-care-tasks). See the [flower card documentation](https://github.com/Olen/lovelace-flower-card#-flower-care-card).
+
+> [!TIP]
+> Writing your own card? The cards read a plant through the `plant/get_info` websocket command, described in **[docs/get_info.md](docs/get_info.md)**.
 
 ---
 
