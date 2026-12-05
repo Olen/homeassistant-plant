@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.entity_registry import EVENT_ENTITY_REGISTRY_UPDATED
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
 from custom_components.plant.const import (
@@ -893,23 +894,43 @@ class TestPpfdSensor:
 
         assert ppfd_sensor.native_unit_of_measurement == UNIT_PPFD
 
+    @pytest.mark.parametrize(
+        ("source_value", "source_unit", "expected_ppfd"),
+        [
+            (10000, "lx", 10000 * 0.0185 / 1000000),
+            (500, "μmol/s⋅m²", 500 / 1000000),
+        ],
+        ids=["lux", "umol"],
+    )
     async def test_ppfd_unit_kept_when_illuminance_sensor_is_renamed(
         self,
         hass: HomeAssistant,
         init_integration: MockConfigEntry,
+        source_value: float,
+        source_unit: str,
+        expected_ppfd: float,
     ) -> None:
-        """Renaming the plant's illuminance sensor keeps PPFD in mol/s⋅m², not lx."""
+        """Renaming the illuminance sensor publishes only converted PPFD, in mol/s⋅m²."""
         await set_sensor_state(
             hass,
             "sensor.test_illuminance",
-            10000,
-            {"unit_of_measurement": "lx"},
+            source_value,
+            {"unit_of_measurement": source_unit},
         )
         plant = init_integration.runtime_data.plant
         await plant.sensor_illuminance.async_update()
         plant.sensor_illuminance.async_write_ha_state()
+        await plant.ppfd.async_update()
+        plant.ppfd.async_write_ha_state()
         await hass.async_block_till_done()
 
+        published: list[State] = []
+
+        @callback
+        def _record(event) -> None:
+            published.append(event.data["new_state"])
+
+        unsub = async_track_state_change_event(hass, [plant.ppfd.entity_id], _record)
         ent_reg = er.async_get(hass)
         ent_reg.async_update_entity(
             plant.sensor_illuminance.entity_id,
@@ -921,7 +942,23 @@ class TestPpfdSensor:
         await plant.ppfd.async_update()
         plant.ppfd.async_write_ha_state()
         await hass.async_block_till_done()
+        unsub()
 
+        numeric = []
+        for new_state in published:
+            if new_state is None:
+                continue
+            try:
+                numeric.append(float(new_state.state))
+            except ValueError:
+                continue
+        assert numeric
+        assert all(v == pytest.approx(expected_ppfd) for v in numeric), numeric
+        assert all(
+            s.attributes["unit_of_measurement"] == UNIT_PPFD
+            for s in published
+            if s is not None
+        )
         assert plant.ppfd.external_sensor == "sensor.renamed_illuminance"
         assert plant.ppfd.native_unit_of_measurement == UNIT_PPFD
         state = hass.states.get(plant.ppfd.entity_id)

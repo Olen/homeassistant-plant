@@ -1378,6 +1378,23 @@ class PlantCurrentPpfd(PlantCurrentStatus):
         """
         return UNIT_PPFD
 
+    def _take_source_reading(self) -> None:
+        """Take the source's reading converted to PPFD, or the default without one.
+
+        The base class copies the raw reading, which would publish a lux value
+        as PPFD when the source is replaced (e.g. on a rename) and feed it
+        into the light integral.
+        """
+        source_state = self.hass.states.get(self.external_sensor)
+        if source_state is None or source_state.state in (
+            STATE_UNKNOWN,
+            STATE_UNAVAILABLE,
+        ):
+            self._attr_native_value = self._default_state
+            return
+        self._source_is_ppfd = self._is_ppfd_source()
+        self._attr_native_value = self.ppfd(source_state.state)
+
     def _is_ppfd_source(self) -> bool:
         """Check if the external sensor provides PPFD directly (not lux).
 
