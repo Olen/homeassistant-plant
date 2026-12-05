@@ -1360,7 +1360,6 @@ class PlantCurrentPpfd(PlantCurrentStatus):
         self._source_is_ppfd = False  # Track if source already provides PPFD
         self._unknown_unit_logged: str | None = None
         super().__init__(hass, config, plantdevice)
-        self._follow_unit = False
         ent_reg = er_async_get(hass)
         if ent_reg.async_get_entity_id(SENSOR_DOMAIN, DOMAIN, self._attr_unique_id):
             self.entity_id = async_generate_entity_id(
@@ -1368,6 +1367,16 @@ class PlantCurrentPpfd(PlantCurrentStatus):
                 f"{self._plant.name} {self._entity_id_key}",
                 current_ids={},
             )
+
+    @property
+    def native_unit_of_measurement(self) -> str:
+        """PPFD is always given in mol/s⋅m², whatever unit its source reports.
+
+        The base class takes the source's unit when the source is replaced
+        (e.g. when the plant's illuminance sensor is renamed) and on restore,
+        which would put a lux source's "lx" on this sensor.
+        """
+        return UNIT_PPFD
 
     def _is_ppfd_source(self) -> bool:
         """Check if the external sensor provides PPFD directly (not lux).
