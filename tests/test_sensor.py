@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.entity_registry import EVENT_ENTITY_REGISTRY_UPDATED
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
 from custom_components.plant.const import (
@@ -892,6 +893,113 @@ class TestPpfdSensor:
         ppfd_sensor = plant.ppfd
 
         assert ppfd_sensor.native_unit_of_measurement == UNIT_PPFD
+
+    @pytest.mark.parametrize(
+        ("source_value", "source_unit", "expected_ppfd"),
+        [
+            (10000, "lx", 10000 * 0.0185 / 1000000),
+            (500, "μmol/s⋅m²", 500 / 1000000),
+        ],
+        ids=["lux", "umol"],
+    )
+    async def test_ppfd_unit_kept_when_illuminance_sensor_is_renamed(
+        self,
+        hass: HomeAssistant,
+        init_integration: MockConfigEntry,
+        source_value: float,
+        source_unit: str,
+        expected_ppfd: float,
+    ) -> None:
+        """Renaming the illuminance sensor publishes only converted PPFD, in mol/s⋅m²."""
+        await set_sensor_state(
+            hass,
+            "sensor.test_illuminance",
+            source_value,
+            {"unit_of_measurement": source_unit},
+        )
+        plant = init_integration.runtime_data.plant
+        await plant.sensor_illuminance.async_update()
+        plant.sensor_illuminance.async_write_ha_state()
+        await plant.ppfd.async_update()
+        plant.ppfd.async_write_ha_state()
+        await hass.async_block_till_done()
+
+        published: list[State] = []
+
+        @callback
+        def _record(event) -> None:
+            published.append(event.data["new_state"])
+
+        unsub = async_track_state_change_event(hass, [plant.ppfd.entity_id], _record)
+        ent_reg = er.async_get(hass)
+        ent_reg.async_update_entity(
+            plant.sensor_illuminance.entity_id,
+            new_entity_id="sensor.renamed_illuminance",
+        )
+        await hass.async_block_till_done()
+
+        plant = init_integration.runtime_data.plant
+        await plant.ppfd.async_update()
+        plant.ppfd.async_write_ha_state()
+        await hass.async_block_till_done()
+        unsub()
+
+        numeric = []
+        for new_state in published:
+            if new_state is None:
+                continue
+            try:
+                numeric.append(float(new_state.state))
+            except ValueError:
+                continue
+        assert numeric
+        assert all(v == pytest.approx(expected_ppfd) for v in numeric), numeric
+        assert all(
+            s.attributes["unit_of_measurement"] == UNIT_PPFD
+            for s in published
+            if s is not None
+        )
+        assert plant.ppfd.external_sensor == "sensor.renamed_illuminance"
+        assert plant.ppfd.native_unit_of_measurement == UNIT_PPFD
+        state = hass.states.get(plant.ppfd.entity_id)
+        assert state.attributes["unit_of_measurement"] == UNIT_PPFD
+
+    async def test_ppfd_restored_with_lux_unit_reports_ppfd_unit(
+        self,
+        hass: HomeAssistant,
+        plant_config_data: dict,
+        mock_external_sensors,
+        mock_no_openplantbook,
+    ) -> None:
+        """A PPFD state saved in lx (by an earlier rename) restores in mol/s⋅m²."""
+        mock_restore_cache_with_extra_data(
+            hass,
+            [
+                (
+                    State(
+                        "sensor.test_plant_ppfd",
+                        "0.0002",
+                        {"unit_of_measurement": "lx"},
+                    ),
+                    {},
+                )
+            ],
+        )
+        config_entry = MockConfigEntry(
+            domain=DOMAIN,
+            data=plant_config_data,
+            entry_id="ppfd_restore_lux_unit",
+            title="Test Plant",
+        )
+        config_entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+        plant = config_entry.runtime_data.plant
+        assert plant.ppfd.native_unit_of_measurement == UNIT_PPFD
+
+        await hass.config_entries.async_unload(config_entry.entry_id)
+        await hass.async_block_till_done()
 
 
 class TestDliSensor:
