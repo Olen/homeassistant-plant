@@ -26,5 +26,5 @@
   "integration_type": "device",
   "issue_tracker": "https://github.com/Olen/homeassistant-plant/issues",
   "requirements": [],
-  "version": "2026.12.0"
+  "version": "2026.12.1"
 }
