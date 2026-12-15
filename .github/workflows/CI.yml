@@ -34,7 +34,7 @@ jobs:
         uses: astral-sh/setup-uv@v7
 
       - name: Install linters
-        run: uv pip install "black==26.10.1" "ruff==0.17.6" --system  # as in pyproject.toml
+        run: uv pip install "black==26.12.0" "ruff==0.17.7" --system  # as in pyproject.toml
 
       - name: Check formatting (black)
         run: black . --check --fast --diff
