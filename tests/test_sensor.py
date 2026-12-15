@@ -1895,6 +1895,8 @@ class TestPpfdSensorWithPpfdSource:
         self, hass: HomeAssistant, mock_external_sensors: None, freezer
     ) -> None:
         """A µmol/s⋅m² source gives the same DLI as the equivalent lux source."""
+        # Start at local noon so the 70 minutes below never cross the daily reset.
+        freezer.move_to(dt_util.now().replace(hour=12, minute=0, second=0))
         lux = 10000
         await set_sensor_state(
             hass, "sensor.lux_light", lux, {"unit_of_measurement": "lx"}
