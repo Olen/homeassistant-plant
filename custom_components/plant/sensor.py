@@ -1640,6 +1640,8 @@ class PlantTotalLightIntegral(IntegrationSensor):
         if _INTEGRATION_SENSOR_TAKES_DEVICE_CLASS:
             integration_kwargs["device_class"] = None
         super().__init__(**integration_kwargs)
+        # The parent sets _attr_name, which would win over the translation key.
+        del self._attr_name
         ent_reg = er_async_get(hass)
         if ent_reg.async_get_entity_id(
             SENSOR_DOMAIN, DOMAIN, f"{config.entry_id}-ppfd-integral"
@@ -1708,6 +1710,8 @@ class PlantDailyLightIntegral(UtilityMeterSensor):
             "periodically_resetting": True,
         }
         super().__init__(**utility_meter_kwargs)
+        # The parent sets _attr_name, which would win over the translation key.
+        del self._attr_name
         ent_reg = er_async_get(hass)
         if ent_reg.async_get_entity_id(SENSOR_DOMAIN, DOMAIN, f"{config.entry_id}-dli"):
             self.entity_id = async_generate_entity_id(
@@ -1775,6 +1779,8 @@ class PlantDailyLightIntegral24h(StatisticsSensor):
             "percentile": 50,  # Not used for "change" characteristic
         }
         super().__init__(**statistics_kwargs)
+        # The parent sets _attr_name, which would win over the translation key.
+        del self._attr_name
         ent_reg = er_async_get(hass)
         if ent_reg.async_get_entity_id(
             SENSOR_DOMAIN, DOMAIN, f"{config.entry_id}-dli-24h"

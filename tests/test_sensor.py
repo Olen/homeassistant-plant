@@ -1014,7 +1014,7 @@ class TestDliSensor:
         plant = init_integration.runtime_data.plant
 
         assert plant.dli is not None
-        assert "dli" in plant.dli.name.lower()
+        assert plant.dli.name == "Daily light integral"
 
     async def test_dli_unit(
         self,
@@ -1072,6 +1072,68 @@ class TestTotalLightIntegralSensor:
             plant.total_integral._calculate_unit("mol/s⋅m²")
             == UNIT_TOTAL_LIGHT_INTEGRAL
         )
+
+
+class TestLightIntegralNames:
+    """The light integral sensors are named by their translation key."""
+
+    async def test_new_install_uses_translated_names(
+        self,
+        hass: HomeAssistant,
+        init_integration: MockConfigEntry,
+    ) -> None:
+        """A new plant gets translated names and entity_ids derived from them."""
+        expected = {
+            "sensor.test_plant_total_light_integral": "Test Plant Total light integral",
+            "sensor.test_plant_daily_light_integral": "Test Plant Daily light integral",
+            "sensor.test_plant_dli_24h_rolling": "Test Plant DLI (24h rolling)",
+        }
+        for entity_id, friendly_name in expected.items():
+            state = hass.states.get(entity_id)
+            assert state is not None, entity_id
+            assert state.attributes["friendly_name"] == friendly_name
+
+    async def test_existing_install_keeps_entity_ids(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry: MockConfigEntry,
+        mock_external_sensors: None,
+    ) -> None:
+        """A plant registered with the old names keeps its entity_ids."""
+        mock_config_entry.add_to_hass(hass)
+        registry = er.async_get(hass)
+        old_entities = {
+            "ppfd-integral": (
+                "test_plant_total_ppfd_mol_integral",
+                "Total light integral",
+            ),
+            "dli": ("test_plant_dli", "Daily light integral"),
+            "dli-24h": ("test_plant_dli_24h", "DLI (24h rolling)"),
+        }
+        for suffix, (object_id, _) in old_entities.items():
+            registry.async_get_or_create(
+                "sensor",
+                DOMAIN,
+                f"{mock_config_entry.entry_id}-{suffix}",
+                suggested_object_id=object_id,
+                config_entry=mock_config_entry,
+            )
+
+        await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+        for suffix, (object_id, name) in old_entities.items():
+            entity_id = f"sensor.{object_id}"
+            entry = registry.async_get(entity_id)
+            assert entry is not None, entity_id
+            assert entry.unique_id == f"{mock_config_entry.entry_id}-{suffix}"
+            assert entry.original_name == name
+            state = hass.states.get(entity_id)
+            assert state is not None, entity_id
+            assert state.attributes["friendly_name"] == f"Test Plant {name}"
+
+        await hass.config_entries.async_unload(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
 
 
 class TestSensorDeviceInfo:
