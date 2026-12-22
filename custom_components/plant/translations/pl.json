@@ -1,0 +1,1081 @@
+{
+  "title": "Monitor roślin",
+  "entity": {
+    "sensor": {
+      "moisture": {
+        "name": "Wilgotność gleby"
+      },
+      "temperature": {
+        "name": "Temperatura"
+      },
+      "conductivity": {
+        "name": "Przewodność gleby"
+      },
+      "illuminance": {
+        "name": "Natężenie światła"
+      },
+      "humidity": {
+        "name": "Wilgotność powietrza"
+      },
+      "co2": {
+        "name": "CO2"
+      },
+      "soil_temperature": {
+        "name": "Temperatura gleby"
+      },
+      "ppfd": {
+        "name": "PPFD"
+      },
+      "total_light_integral": {
+        "name": "Suma światła"
+      },
+      "dli": {
+        "name": "Dzienna dawka światła"
+      },
+      "dli_24h": {
+        "name": "Dawka światła z 24 h (DLI)"
+      },
+      "vpd": {
+        "name": "Niedosyt wilgotności powietrza (VPD)"
+      },
+      "next_watering": {
+        "name": "Następne podlewanie",
+        "state_attributes": {
+          "readings": {
+            "name": "Użyte odczyty"
+          },
+          "fit_error": {
+            "name": "Rozrzut wokół linii wysychania"
+          },
+          "margin_hours": {
+            "name": "Niepewność (± godziny)"
+          },
+          "confident": {
+            "name": "Wystarczająco pewne, by dodać podlewanie wcześniej"
+          }
+        }
+      },
+      "plants_needing_attention": {
+        "name": "Rośliny wymagające uwagi",
+        "state_attributes": {
+          "plants": {
+            "name": "Rośliny"
+          }
+        }
+      },
+      "tasks_needing_attention": {
+        "name": "Zadania wymagające uwagi"
+      },
+      "overdue_tasks": {
+        "name": "Zaległe zadania"
+      },
+      "plants_with_problem": {
+        "name": "Rośliny z problemem"
+      }
+    },
+    "number": {
+      "max_moisture": {
+        "name": "Maks. wilgotność gleby"
+      },
+      "min_moisture": {
+        "name": "Min. wilgotność gleby"
+      },
+      "max_temperature": {
+        "name": "Maks. temperatura"
+      },
+      "min_temperature": {
+        "name": "Min. temperatura"
+      },
+      "max_illuminance": {
+        "name": "Maks. natężenie światła"
+      },
+      "min_illuminance": {
+        "name": "Min. natężenie światła"
+      },
+      "max_dli": {
+        "name": "Maks. DLI"
+      },
+      "min_dli": {
+        "name": "Min. DLI"
+      },
+      "max_conductivity": {
+        "name": "Maks. przewodność gleby"
+      },
+      "min_conductivity": {
+        "name": "Min. przewodność gleby"
+      },
+      "max_humidity": {
+        "name": "Maks. wilgotność powietrza"
+      },
+      "min_humidity": {
+        "name": "Min. wilgotność powietrza"
+      },
+      "max_co2": {
+        "name": "Maks. CO2"
+      },
+      "min_co2": {
+        "name": "Min. CO2"
+      },
+      "max_soil_temperature": {
+        "name": "Maks. temperatura gleby"
+      },
+      "min_soil_temperature": {
+        "name": "Min. temperatura gleby"
+      },
+      "max_vpd": {
+        "name": "Maks. VPD"
+      },
+      "min_vpd": {
+        "name": "Min. VPD"
+      },
+      "lux_to_ppfd": {
+        "name": "Przelicznik luksów na PPFD"
+      }
+    },
+    "event": {
+      "watered": {
+        "name": "Podlano"
+      },
+      "fertilized": {
+        "name": "Nawieziono"
+      },
+      "repotted": {
+        "name": "Przesadzono"
+      },
+      "pruned": {
+        "name": "Przycięto"
+      }
+    }
+  },
+  "entity_component": {
+    "plant": {
+      "state_attributes": {
+        "species": {
+          "name": "Gatunek"
+        },
+        "species_original": {
+          "name": "Pierwotny gatunek"
+        },
+        "problems": {
+          "name": "Problemy"
+        },
+        "moisture_status": {
+          "name": "Stan wilgotności gleby"
+        },
+        "temperature_status": {
+          "name": "Stan temperatury"
+        },
+        "conductivity_status": {
+          "name": "Stan przewodności gleby"
+        },
+        "illuminance_status": {
+          "name": "Stan natężenia światła"
+        },
+        "humidity_status": {
+          "name": "Stan wilgotności powietrza"
+        },
+        "co2_status": {
+          "name": "Stan CO2"
+        },
+        "soil_temperature_status": {
+          "name": "Stan temperatury gleby"
+        },
+        "dli_status": {
+          "name": "Stan DLI"
+        },
+        "vpd_status": {
+          "name": "Stan VPD"
+        },
+        "care_todo_list": {
+          "name": "Lista zadań pielęgnacji"
+        },
+        "care_watering": {
+          "name": "Podlewanie"
+        },
+        "care_sunlight": {
+          "name": "Światło"
+        },
+        "care_soil": {
+          "name": "Podłoże"
+        },
+        "care_pruning": {
+          "name": "Przycinanie"
+        },
+        "care_fertilization": {
+          "name": "Nawożenie"
+        }
+      }
+    }
+  },
+  "config": {
+    "step": {
+      "user": {
+        "title": "Dodaj roślinę",
+        "description": "Podaj nazwę rośliny. Możesz też podać gatunek, aby wyszukać go w OpenPlantbook.",
+        "data": {
+          "name": "Nazwa rośliny",
+          "species": "Gatunek"
+        },
+        "data_description": {
+          "species": "Posłuży do wyszukania w OpenPlantbook"
+        }
+      },
+      "select_species": {
+        "title": "Wybierz gatunek z OpenPlantbook",
+        "description": "{desc}",
+        "data": {
+          "search_for": "Wyszukaj inny gatunek",
+          "species": "Gatunek"
+        },
+        "menu_options": {
+          "user": "Wróć"
+        }
+      },
+      "sensors": {
+        "title": "Wybierz czujniki",
+        "description": "Wszystkie czujniki są opcjonalne. Można je też dodać lub zmienić później.",
+        "data": {
+          "source_device": "Wypełnij czujniki z urządzenia",
+          "temperature_sensor": "Czujnik temperatury",
+          "moisture_sensor": "Czujnik wilgotności gleby",
+          "conductivity_sensor": "Czujnik przewodności gleby",
+          "illuminance_sensor": "Czujnik natężenia światła",
+          "humidity_sensor": "Czujnik wilgotności powietrza",
+          "co2_sensor": "Czujnik CO2",
+          "soil_temperature_sensor": "Czujnik temperatury gleby"
+        },
+        "data_description": {
+          "source_device": "Wybierz urządzenie, na przykład czujnik glebowy, i zatwierdź formularz, aby wypełnić poniższe pola jego encjami. Formularz otworzy się ponownie, żeby można było je sprawdzić; pola ustawione wcześniej zostaną bez zmian."
+        }
+      },
+      "limits": {
+        "title": "Ustaw progi",
+        "description": "# {name}\n![Plant]({entity_picture}){br}\n{extra_desc}Jednostka temperatury: {temperature_unit}",
+        "data": {
+          "right_plant": "To jest roślina, której szukam",
+          "display_pid": "Wyświetlana nazwa gatunku",
+          "max_moisture": "Maks. wilgotność gleby (%)",
+          "min_moisture": "Min. wilgotność gleby (%)",
+          "max_illuminance": "Maks. natężenie światła (lx)",
+          "min_illuminance": "Min. natężenie światła (lx)",
+          "max_dli": "Maks. DLI (mol/d⋅m²)",
+          "min_dli": "Min. DLI (mol/d⋅m²)",
+          "max_temperature": "Maks. temperatura (jednostka powyżej)",
+          "min_temperature": "Min. temperatura (jednostka powyżej)",
+          "max_conductivity": "Maks. przewodność gleby (uS/cm)",
+          "min_conductivity": "Min. przewodność gleby (uS/cm)",
+          "max_humidity": "Maks. wilgotność powietrza (%)",
+          "min_humidity": "Min. wilgotność powietrza (%)",
+          "max_vpd": "Maks. VPD (kPa)",
+          "min_vpd": "Min. VPD (kPa)",
+          "entity_picture": "Adres URL zdjęcia"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Podsumowanie roślin jest już skonfigurowane."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opcje",
+        "description": "Skonfiguruj opcje rośliny **{plant_name}**\n\nZadania pielęgnacji: {care_todo_list}",
+        "menu_options": {
+          "plant_properties": "Właściwości rośliny",
+          "replace_sensor": "Zmień czujniki",
+          "care_tasks": "Zadania pielęgnacji"
+        }
+      },
+      "plant_properties": {
+        "title": "Właściwości rośliny",
+        "description": "Skonfiguruj opcje rośliny **{plant_name}**",
+        "data": {
+          "check_days": "Z ilu dni sprawdzać natężenie światła",
+          "species": "Gatunek",
+          "force_update": "Wymuś odświeżenie danych z OpenPlantbook",
+          "display_pid": "Wyświetlana nazwa gatunku",
+          "entity_picture": "Adres URL zdjęcia. Zaktualizuje się sam, jeśli gatunek jest w OpenPlantbook",
+          "illuminance_trigger": "Zgłaszaj problem przy złym natężeniu światła",
+          "dli_trigger": "Zgłaszaj problem przy złej dziennej dawce światła (DLI)",
+          "humidity_trigger": "Zgłaszaj problem przy złej wilgotności powietrza",
+          "conductivity_trigger": "Zgłaszaj problem przy złej przewodności gleby",
+          "moisture_trigger": "Zgłaszaj problem przy złej wilgotności gleby",
+          "moisture_grace_period": "Czas bez alarmu wilgotności po podlaniu (sekundy, 0–86400)",
+          "temperature_trigger": "Zgłaszaj problem przy złej temperaturze",
+          "co2_trigger": "Zgłaszaj problem przy złym stężeniu CO2",
+          "soil_temperature_trigger": "Zgłaszaj problem przy złej temperaturze gleby",
+          "vpd_trigger": "Zgłaszaj problem przy złym VPD"
+        },
+        "data_description": {
+          "moisture_trigger": "Decyduje też o zadaniach podlewania: gdy zaznaczone, dodaje je i odhacza czujnik wilgotności; gdy odznaczone, podlewanie wynika z ustawionego odstępu dni.",
+          "conductivity_trigger": "Decyduje też o zadaniach nawożenia: gdy zaznaczone, dodaje je i odhacza czujnik przewodności; gdy odznaczone, nawożenie wynika z ustawionego odstępu dni.",
+          "illuminance_trigger": "Problemy ze światłem oznaczają też wiersz „Światło i podłoże” na karcie pielęgnacji.",
+          "dli_trigger": "Problemy ze światłem oznaczają też wiersz „Światło i podłoże” na karcie pielęgnacji."
+        }
+      },
+      "replace_sensor": {
+        "title": "Zmień czujniki",
+        "description": "Zmień zewnętrzne czujniki rośliny **{plant_name}**. Wyczyść pole, aby usunąć czujnik.",
+        "data": {
+          "source_device": "Wypełnij czujniki z urządzenia",
+          "temperature_sensor": "Czujnik temperatury",
+          "moisture_sensor": "Czujnik wilgotności gleby",
+          "conductivity_sensor": "Czujnik przewodności gleby",
+          "illuminance_sensor": "Czujnik natężenia światła",
+          "humidity_sensor": "Czujnik wilgotności powietrza",
+          "co2_sensor": "Czujnik CO2",
+          "soil_temperature_sensor": "Czujnik temperatury gleby"
+        },
+        "data_description": {
+          "source_device": "Wybierz urządzenie, na przykład czujnik glebowy, i zatwierdź formularz, aby wypełnić poniższe pola jego encjami. Formularz otworzy się ponownie, żeby można było je sprawdzić; pola ustawione wcześniej zostaną bez zmian."
+        }
+      },
+      "care_tasks": {
+        "title": "Zadania pielęgnacji",
+        "description": "Trzymaj zadania pielęgnacji rośliny **{plant_name}** na liście zadań. Wybierz istniejącą listę albo wpisz nazwę, aby utworzyć nową. Rośliny z tą samą listą dzielą ją między sobą.",
+        "data": {
+          "care_todo": "Użyj tej listy zadań",
+          "care_todo_new": "Albo utwórz nową listę o nazwie",
+          "water_interval": "Podlewaj co (dni, 0 = wyłączone)",
+          "fertilize_interval": "Nawoź co (dni, 0 = wyłączone)",
+          "repot_interval": "Przesadzaj co (dni, 0 = wyłączone)",
+          "prune_interval": "Przycinaj co (dni, 0 = wyłączone)",
+          "water_lead_days": "Dodaj podlewanie przed przewidywanym przeschnięciem (dni, 0 = wyłączone)"
+        },
+        "data_description": {
+          "care_todo": "Gdy roślina ma czujnik wilgotności i włączone zgłaszanie problemu z wilgotnością, podlewanie pojawia się, gdy ziemia przeschnie, i odhacza się samo po wykryciu podlania. Tak samo działa nawożenie z czujnikiem przewodności. W pozostałych przypadkach liczy się odstęp dni.",
+          "care_todo_new": "Nowa lokalna lista zadań. Jeśli lista o tej nazwie już istnieje, zostanie użyta. Zostaw puste, aby użyć listy wybranej wyżej.",
+          "water_lead_days": "Z czujnikiem wilgotności roślina przewiduje, kiedy ziemia przeschnie. Gdy wiarygodna prognoza jest tak blisko, podlewanie zostanie dodane z przewidywaną datą. Sucha ziemia i tak doda je od razu."
+        }
+      }
+    },
+    "error": {
+      "todo_list_not_created": "Nie udało się utworzyć listy zadań.",
+      "todo_list_pick_or_create": "Wybierz istniejącą listę albo wpisz nazwę nowej, nie jedno i drugie.",
+      "todo_list_missing": "Ta lista zadań nie istnieje.",
+      "todo_list_unsupported": "Ta lista nie może przechowywać zadań pielęgnacji. Brakuje jej: {missing}."
+    }
+  },
+  "services": {
+    "replace_sensor": {
+      "name": "Zmień czujnik",
+      "description": "Zmienia źródło czujnika rośliny.",
+      "fields": {
+        "meter_entity": {
+          "name": "Encja rośliny",
+          "description": "Encja rośliny, której czujnik ma zostać zmieniony."
+        },
+        "new_sensor": {
+          "name": "Encja czujnika",
+          "description": "Identyfikator nowego czujnika. Zostaw puste, aby usunąć czujnik."
+        }
+      }
+    },
+    "mark_cared": {
+      "name": "Oznacz jako zrobione",
+      "description": "Zapisuje, że roślina została podlana, nawieziona, przesadzona lub przycięta, dziś albo wcześniej. Odhacza otwarte zadanie i planuje następne od tego dnia.",
+      "fields": {
+        "care": {
+          "name": "Czynność",
+          "description": "Co zostało zrobione."
+        },
+        "date": {
+          "name": "Data",
+          "description": "Dzień wykonania. Zostaw puste, jeśli to dziś; data nie może być z przyszłości."
+        }
+      }
+    }
+  },
+  "triggers": {
+    "problem_detected": {
+      "name": "Wykryto problem",
+      "description": "Uruchamia się, gdy roślina ma problem (dowolny odczyt przekroczy próg).",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "problem_cleared": {
+      "name": "Problem ustąpił",
+      "description": "Uruchamia się, gdy zniknie ostatni problem rośliny i wszystkie odczyty wrócą do normy.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "moisture_became_low": {
+      "name": "Wilgotność gleby – poniżej minimum",
+      "description": "Uruchamia się, gdy wilgotność gleby spadnie poniżej minimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "moisture_became_high": {
+      "name": "Wilgotność gleby – powyżej maksimum",
+      "description": "Uruchamia się, gdy wilgotność gleby wzrośnie powyżej maksimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "moisture_became_ok": {
+      "name": "Wilgotność gleby – znowu w normie",
+      "description": "Uruchamia się, gdy wilgotność gleby wróci do normy.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "conductivity_became_low": {
+      "name": "Przewodność gleby – poniżej minimum",
+      "description": "Uruchamia się, gdy przewodność gleby spadnie poniżej minimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "conductivity_became_high": {
+      "name": "Przewodność gleby – powyżej maksimum",
+      "description": "Uruchamia się, gdy przewodność gleby wzrośnie powyżej maksimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "conductivity_became_ok": {
+      "name": "Przewodność gleby – znowu w normie",
+      "description": "Uruchamia się, gdy przewodność gleby wróci do normy.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "temperature_became_low": {
+      "name": "Temperatura – poniżej minimum",
+      "description": "Uruchamia się, gdy temperatura spadnie poniżej minimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "temperature_became_high": {
+      "name": "Temperatura – powyżej maksimum",
+      "description": "Uruchamia się, gdy temperatura wzrośnie powyżej maksimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "temperature_became_ok": {
+      "name": "Temperatura – znowu w normie",
+      "description": "Uruchamia się, gdy temperatura wróci do normy.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "soil_temperature_became_low": {
+      "name": "Temperatura gleby – poniżej minimum",
+      "description": "Uruchamia się, gdy temperatura gleby spadnie poniżej minimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "soil_temperature_became_high": {
+      "name": "Temperatura gleby – powyżej maksimum",
+      "description": "Uruchamia się, gdy temperatura gleby wzrośnie powyżej maksimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "soil_temperature_became_ok": {
+      "name": "Temperatura gleby – znowu w normie",
+      "description": "Uruchamia się, gdy temperatura gleby wróci do normy.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "humidity_became_low": {
+      "name": "Wilgotność powietrza – poniżej minimum",
+      "description": "Uruchamia się, gdy wilgotność powietrza spadnie poniżej minimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "humidity_became_high": {
+      "name": "Wilgotność powietrza – powyżej maksimum",
+      "description": "Uruchamia się, gdy wilgotność powietrza wzrośnie powyżej maksimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "humidity_became_ok": {
+      "name": "Wilgotność powietrza – znowu w normie",
+      "description": "Uruchamia się, gdy wilgotność powietrza wróci do normy.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "illuminance_became_low": {
+      "name": "Natężenie światła – poniżej minimum",
+      "description": "Uruchamia się, gdy natężenie światła spadnie poniżej minimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "illuminance_became_high": {
+      "name": "Natężenie światła – powyżej maksimum",
+      "description": "Uruchamia się, gdy natężenie światła wzrośnie powyżej maksimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "illuminance_became_ok": {
+      "name": "Natężenie światła – znowu w normie",
+      "description": "Uruchamia się, gdy natężenie światła wróci do normy.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "co2_became_low": {
+      "name": "Stężenie CO2 – poniżej minimum",
+      "description": "Uruchamia się, gdy stężenie CO2 spadnie poniżej minimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "co2_became_high": {
+      "name": "Stężenie CO2 – powyżej maksimum",
+      "description": "Uruchamia się, gdy stężenie CO2 wzrośnie powyżej maksimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "co2_became_ok": {
+      "name": "Stężenie CO2 – znowu w normie",
+      "description": "Uruchamia się, gdy stężenie CO2 wróci do normy.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "dli_became_low": {
+      "name": "Dzienna dawka światła (DLI) – poniżej minimum",
+      "description": "Uruchamia się, gdy dzienna dawka światła (DLI) spadnie poniżej minimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "dli_became_high": {
+      "name": "Dzienna dawka światła (DLI) – powyżej maksimum",
+      "description": "Uruchamia się, gdy dzienna dawka światła (DLI) wzrośnie powyżej maksimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "dli_became_ok": {
+      "name": "Dzienna dawka światła (DLI) – znowu w normie",
+      "description": "Uruchamia się, gdy dzienna dawka światła (DLI) wróci do normy.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "vpd_became_low": {
+      "name": "Niedosyt wilgotności powietrza (VPD) – poniżej minimum",
+      "description": "Uruchamia się, gdy niedosyt wilgotności powietrza (VPD) spadnie poniżej minimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "vpd_became_high": {
+      "name": "Niedosyt wilgotności powietrza (VPD) – powyżej maksimum",
+      "description": "Uruchamia się, gdy niedosyt wilgotności powietrza (VPD) wzrośnie powyżej maksimum ustawionego dla rośliny.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "vpd_became_ok": {
+      "name": "Niedosyt wilgotności powietrza (VPD) – znowu w normie",
+      "description": "Uruchamia się, gdy niedosyt wilgotności powietrza (VPD) wróci do normy.",
+      "fields": {
+        "behavior": {
+          "name": "Kiedy uruchomić",
+          "description": "Czy wyzwalacz ma działać dla każdej wskazanej rośliny, czy tylko raz dla całej grupy."
+        }
+      }
+    },
+    "moisture_sensor_became_stale": {
+      "name": "Czujnik wilgotności gleby – brak odczytów",
+      "description": "Uruchamia się, gdy czujnik wilgotności gleby przestanie wysyłać odczyty.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi pozostać w tym stanie co najmniej tak długo, zanim wyzwalacz zadziała."
+        }
+      }
+    },
+    "moisture_sensor_became_fresh": {
+      "name": "Czujnik wilgotności gleby – znowu działa",
+      "description": "Uruchamia się, gdy czujnik wilgotności gleby znowu zacznie wysyłać odczyty.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi pozostać w tym stanie co najmniej tak długo, zanim wyzwalacz zadziała."
+        }
+      }
+    },
+    "conductivity_sensor_became_stale": {
+      "name": "Czujnik przewodności gleby – brak odczytów",
+      "description": "Uruchamia się, gdy czujnik przewodności gleby przestanie wysyłać odczyty.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi pozostać w tym stanie co najmniej tak długo, zanim wyzwalacz zadziała."
+        }
+      }
+    },
+    "conductivity_sensor_became_fresh": {
+      "name": "Czujnik przewodności gleby – znowu działa",
+      "description": "Uruchamia się, gdy czujnik przewodności gleby znowu zacznie wysyłać odczyty.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi pozostać w tym stanie co najmniej tak długo, zanim wyzwalacz zadziała."
+        }
+      }
+    },
+    "temperature_sensor_became_stale": {
+      "name": "Czujnik temperatury – brak odczytów",
+      "description": "Uruchamia się, gdy czujnik temperatury przestanie wysyłać odczyty.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi pozostać w tym stanie co najmniej tak długo, zanim wyzwalacz zadziała."
+        }
+      }
+    },
+    "temperature_sensor_became_fresh": {
+      "name": "Czujnik temperatury – znowu działa",
+      "description": "Uruchamia się, gdy czujnik temperatury znowu zacznie wysyłać odczyty.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi pozostać w tym stanie co najmniej tak długo, zanim wyzwalacz zadziała."
+        }
+      }
+    },
+    "soil_temperature_sensor_became_stale": {
+      "name": "Czujnik temperatury gleby – brak odczytów",
+      "description": "Uruchamia się, gdy czujnik temperatury gleby przestanie wysyłać odczyty.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi pozostać w tym stanie co najmniej tak długo, zanim wyzwalacz zadziała."
+        }
+      }
+    },
+    "soil_temperature_sensor_became_fresh": {
+      "name": "Czujnik temperatury gleby – znowu działa",
+      "description": "Uruchamia się, gdy czujnik temperatury gleby znowu zacznie wysyłać odczyty.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi pozostać w tym stanie co najmniej tak długo, zanim wyzwalacz zadziała."
+        }
+      }
+    },
+    "humidity_sensor_became_stale": {
+      "name": "Czujnik wilgotności powietrza – brak odczytów",
+      "description": "Uruchamia się, gdy czujnik wilgotności powietrza przestanie wysyłać odczyty.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi pozostać w tym stanie co najmniej tak długo, zanim wyzwalacz zadziała."
+        }
+      }
+    },
+    "humidity_sensor_became_fresh": {
+      "name": "Czujnik wilgotności powietrza – znowu działa",
+      "description": "Uruchamia się, gdy czujnik wilgotności powietrza znowu zacznie wysyłać odczyty.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi pozostać w tym stanie co najmniej tak długo, zanim wyzwalacz zadziała."
+        }
+      }
+    },
+    "illuminance_sensor_became_stale": {
+      "name": "Czujnik natężenia światła – brak odczytów",
+      "description": "Uruchamia się, gdy czujnik natężenia światła przestanie wysyłać odczyty.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi pozostać w tym stanie co najmniej tak długo, zanim wyzwalacz zadziała."
+        }
+      }
+    },
+    "illuminance_sensor_became_fresh": {
+      "name": "Czujnik natężenia światła – znowu działa",
+      "description": "Uruchamia się, gdy czujnik natężenia światła znowu zacznie wysyłać odczyty.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi pozostać w tym stanie co najmniej tak długo, zanim wyzwalacz zadziała."
+        }
+      }
+    },
+    "co2_sensor_became_stale": {
+      "name": "Czujnik stężenia CO2 – brak odczytów",
+      "description": "Uruchamia się, gdy czujnik stężenia CO2 przestanie wysyłać odczyty.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi pozostać w tym stanie co najmniej tak długo, zanim wyzwalacz zadziała."
+        }
+      }
+    },
+    "co2_sensor_became_fresh": {
+      "name": "Czujnik stężenia CO2 – znowu działa",
+      "description": "Uruchamia się, gdy czujnik stężenia CO2 znowu zacznie wysyłać odczyty.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi pozostać w tym stanie co najmniej tak długo, zanim wyzwalacz zadziała."
+        }
+      }
+    },
+    "watered": {
+      "name": "Roślina podlana",
+      "description": "Uruchamia się, gdy roślina zostanie podlana: wykrywa to szybki wzrost wilgotności gleby albo odhaczenie podlewania na liście zadań."
+    },
+    "fertilized": {
+      "name": "Roślina nawieziona",
+      "description": "Uruchamia się, gdy nawożenie rośliny zostanie odhaczone na liście zadań."
+    },
+    "repotted": {
+      "name": "Roślina przesadzona",
+      "description": "Uruchamia się, gdy przesadzanie rośliny zostanie odhaczone na liście zadań."
+    },
+    "pruned": {
+      "name": "Roślina przycięta",
+      "description": "Uruchamia się, gdy przycinanie rośliny zostanie odhaczone na liście zadań."
+    }
+  },
+  "conditions": {
+    "has_problem": {
+      "name": "Ma problem",
+      "description": "Spełniony, gdy roślina ma jakikolwiek aktywny problem."
+    },
+    "moisture_is_low": {
+      "name": "Wilgotność gleby – poniżej minimum",
+      "description": "Spełniony, gdy wilgotność gleby jest poniżej minimum ustawionego dla rośliny."
+    },
+    "moisture_is_high": {
+      "name": "Wilgotność gleby – powyżej maksimum",
+      "description": "Spełniony, gdy wilgotność gleby jest powyżej maksimum ustawionego dla rośliny."
+    },
+    "moisture_is_ok": {
+      "name": "Wilgotność gleby – w normie",
+      "description": "Spełniony, gdy wilgotność gleby mieści się w normie."
+    },
+    "conductivity_is_low": {
+      "name": "Przewodność gleby – poniżej minimum",
+      "description": "Spełniony, gdy przewodność gleby jest poniżej minimum ustawionego dla rośliny."
+    },
+    "conductivity_is_high": {
+      "name": "Przewodność gleby – powyżej maksimum",
+      "description": "Spełniony, gdy przewodność gleby jest powyżej maksimum ustawionego dla rośliny."
+    },
+    "conductivity_is_ok": {
+      "name": "Przewodność gleby – w normie",
+      "description": "Spełniony, gdy przewodność gleby mieści się w normie."
+    },
+    "temperature_is_low": {
+      "name": "Temperatura – poniżej minimum",
+      "description": "Spełniony, gdy temperatura jest poniżej minimum ustawionego dla rośliny."
+    },
+    "temperature_is_high": {
+      "name": "Temperatura – powyżej maksimum",
+      "description": "Spełniony, gdy temperatura jest powyżej maksimum ustawionego dla rośliny."
+    },
+    "temperature_is_ok": {
+      "name": "Temperatura – w normie",
+      "description": "Spełniony, gdy temperatura mieści się w normie."
+    },
+    "soil_temperature_is_low": {
+      "name": "Temperatura gleby – poniżej minimum",
+      "description": "Spełniony, gdy temperatura gleby jest poniżej minimum ustawionego dla rośliny."
+    },
+    "soil_temperature_is_high": {
+      "name": "Temperatura gleby – powyżej maksimum",
+      "description": "Spełniony, gdy temperatura gleby jest powyżej maksimum ustawionego dla rośliny."
+    },
+    "soil_temperature_is_ok": {
+      "name": "Temperatura gleby – w normie",
+      "description": "Spełniony, gdy temperatura gleby mieści się w normie."
+    },
+    "humidity_is_low": {
+      "name": "Wilgotność powietrza – poniżej minimum",
+      "description": "Spełniony, gdy wilgotność powietrza jest poniżej minimum ustawionego dla rośliny."
+    },
+    "humidity_is_high": {
+      "name": "Wilgotność powietrza – powyżej maksimum",
+      "description": "Spełniony, gdy wilgotność powietrza jest powyżej maksimum ustawionego dla rośliny."
+    },
+    "humidity_is_ok": {
+      "name": "Wilgotność powietrza – w normie",
+      "description": "Spełniony, gdy wilgotność powietrza mieści się w normie."
+    },
+    "illuminance_is_low": {
+      "name": "Natężenie światła – poniżej minimum",
+      "description": "Spełniony, gdy natężenie światła jest poniżej minimum ustawionego dla rośliny."
+    },
+    "illuminance_is_high": {
+      "name": "Natężenie światła – powyżej maksimum",
+      "description": "Spełniony, gdy natężenie światła jest powyżej maksimum ustawionego dla rośliny."
+    },
+    "illuminance_is_ok": {
+      "name": "Natężenie światła – w normie",
+      "description": "Spełniony, gdy natężenie światła mieści się w normie."
+    },
+    "co2_is_low": {
+      "name": "Stężenie CO2 – poniżej minimum",
+      "description": "Spełniony, gdy stężenie CO2 jest poniżej minimum ustawionego dla rośliny."
+    },
+    "co2_is_high": {
+      "name": "Stężenie CO2 – powyżej maksimum",
+      "description": "Spełniony, gdy stężenie CO2 jest powyżej maksimum ustawionego dla rośliny."
+    },
+    "co2_is_ok": {
+      "name": "Stężenie CO2 – w normie",
+      "description": "Spełniony, gdy stężenie CO2 mieści się w normie."
+    },
+    "dli_is_low": {
+      "name": "Dzienna dawka światła (DLI) – poniżej minimum",
+      "description": "Spełniony, gdy dzienna dawka światła (DLI) jest poniżej minimum ustawionego dla rośliny."
+    },
+    "dli_is_high": {
+      "name": "Dzienna dawka światła (DLI) – powyżej maksimum",
+      "description": "Spełniony, gdy dzienna dawka światła (DLI) jest powyżej maksimum ustawionego dla rośliny."
+    },
+    "dli_is_ok": {
+      "name": "Dzienna dawka światła (DLI) – w normie",
+      "description": "Spełniony, gdy dzienna dawka światła (DLI) mieści się w normie."
+    },
+    "vpd_is_low": {
+      "name": "Niedosyt wilgotności powietrza (VPD) – poniżej minimum",
+      "description": "Spełniony, gdy niedosyt wilgotności powietrza (VPD) jest poniżej minimum ustawionego dla rośliny."
+    },
+    "vpd_is_high": {
+      "name": "Niedosyt wilgotności powietrza (VPD) – powyżej maksimum",
+      "description": "Spełniony, gdy niedosyt wilgotności powietrza (VPD) jest powyżej maksimum ustawionego dla rośliny."
+    },
+    "vpd_is_ok": {
+      "name": "Niedosyt wilgotności powietrza (VPD) – w normie",
+      "description": "Spełniony, gdy niedosyt wilgotności powietrza (VPD) mieści się w normie."
+    },
+    "moisture_sensor_is_stale": {
+      "name": "Czujnik wilgotności gleby – brak odczytów",
+      "description": "Spełniony, gdy czujnik wilgotności gleby nie wysyła odczytów przez ustawiony czas.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi nie wysyłać odczytów co najmniej tak długo, aby warunek był spełniony."
+        }
+      }
+    },
+    "conductivity_sensor_is_stale": {
+      "name": "Czujnik przewodności gleby – brak odczytów",
+      "description": "Spełniony, gdy czujnik przewodności gleby nie wysyła odczytów przez ustawiony czas.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi nie wysyłać odczytów co najmniej tak długo, aby warunek był spełniony."
+        }
+      }
+    },
+    "temperature_sensor_is_stale": {
+      "name": "Czujnik temperatury – brak odczytów",
+      "description": "Spełniony, gdy czujnik temperatury nie wysyła odczytów przez ustawiony czas.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi nie wysyłać odczytów co najmniej tak długo, aby warunek był spełniony."
+        }
+      }
+    },
+    "soil_temperature_sensor_is_stale": {
+      "name": "Czujnik temperatury gleby – brak odczytów",
+      "description": "Spełniony, gdy czujnik temperatury gleby nie wysyła odczytów przez ustawiony czas.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi nie wysyłać odczytów co najmniej tak długo, aby warunek był spełniony."
+        }
+      }
+    },
+    "humidity_sensor_is_stale": {
+      "name": "Czujnik wilgotności powietrza – brak odczytów",
+      "description": "Spełniony, gdy czujnik wilgotności powietrza nie wysyła odczytów przez ustawiony czas.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi nie wysyłać odczytów co najmniej tak długo, aby warunek był spełniony."
+        }
+      }
+    },
+    "illuminance_sensor_is_stale": {
+      "name": "Czujnik natężenia światła – brak odczytów",
+      "description": "Spełniony, gdy czujnik natężenia światła nie wysyła odczytów przez ustawiony czas.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi nie wysyłać odczytów co najmniej tak długo, aby warunek był spełniony."
+        }
+      }
+    },
+    "co2_sensor_is_stale": {
+      "name": "Czujnik stężenia CO2 – brak odczytów",
+      "description": "Spełniony, gdy czujnik stężenia CO2 nie wysyła odczytów przez ustawiony czas.",
+      "fields": {
+        "for": {
+          "name": "Przez co najmniej",
+          "description": "Czujnik musi nie wysyłać odczytów co najmniej tak długo, aby warunek był spełniony."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "platform_setup_failed": {
+      "message": "Nie udało się uruchomić platformy encji roślin."
+    },
+    "plant_entity_not_added": {
+      "message": "Encja rośliny {entity_id} nie została dodana do Home Assistanta, prawdopodobnie dlatego, że jej unikalny identyfikator jest już używany."
+    },
+    "care_date_in_future": {
+      "message": "Data pielęgnacji {date} jest w przyszłości."
+    },
+    "plant_not_found": {
+      "message": "{entity_id} nie jest skonfigurowaną rośliną."
+    },
+    "no_plant_targeted": {
+      "message": "Nie wskazano żadnej rośliny."
+    },
+    "care_tasks_starting": {
+      "message": "Zadania pielęgnacji {entity_id} dopiero się uruchamiają. Spróbuj ponownie za chwilę."
+    }
+  },
+  "issues": {
+    "other_flower_card": {
+      "title": "Karta Flower Card jest zainstalowana podwójnie",
+      "description": "Karta Flower Card jest teraz częścią integracji Plant Monitor. Dashboardy wczytują też inną kopię: {urls}\n\nUsuń ją: odinstaluj Flower Card w Marketplace (HACS przed Home Assistantem 2026.11) albo usuń dodany ręcznie zasób (Ustawienia → Dashboardy → Zasoby lub zasoby `lovelace` w konfiguracji YAML). Do tego czasu dashboardy działają normalnie. Plant Monitor przejmie kartę, gdy tylko druga kopia zniknie; jeśli zasoby są w YAML, najpierw uruchom Home Assistanta ponownie. Potem odśwież przeglądarkę."
+    },
+    "missing_flower_card": {
+      "title": "Zasób dashboardu wskazuje na usuniętą kartę Flower Card",
+      "description": "Na liście zasobów jest nadal karta Flower Card, której pliku już nie ma: {urls}\n\nTen wpis nie liczy się jako zainstalowana karta, więc Plant Monitor wczytuje własną. Usuń pozostały zasób (Ustawienia → Dashboardy → Zasoby lub zasoby `lovelace` w konfiguracji YAML), aby przeglądarka nie szukała brakującego pliku."
+    },
+    "care_todo_list_missing": {
+      "title": "Lista zadań rośliny {plant_name} zniknęła",
+      "description": "Zadania pielęgnacji rośliny **{plant_name}** są zapisane na liście `{todo_list}`, która już nie istnieje. Wybierz inną listę albo wyłącz zadania: Ustawienia → Urządzenia oraz usługi → Plant Monitor → {plant_name} → Konfiguruj → Zadania pielęgnacji."
+    },
+    "care_todo_list_unsupported": {
+      "title": "Lista zadań rośliny {plant_name} nie obsługuje zadań pielęgnacji",
+      "description": "Zadania pielęgnacji rośliny **{plant_name}** są zapisane na liście `{todo_list}`, której brakuje: {missing}. Wybierz inną listę albo wyłącz zadania: Ustawienia → Urządzenia oraz usługi → Plant Monitor → {plant_name} → Konfiguruj → Zadania pielęgnacji."
+    }
+  },
+  "common": {
+    "care_item_water": "Podlej: {name}",
+    "care_item_fertilize": "Nawieź: {name}",
+    "care_item_repot": "Przesadź: {name}",
+    "care_item_prune": "Przytnij: {name}"
+  },
+  "selector": {
+    "care_type": {
+      "options": {
+        "water": "Podlewanie",
+        "fertilize": "Nawożenie",
+        "repot": "Przesadzanie",
+        "prune": "Przycinanie"
+      }
+    }
+  },
+  "device": {
+    "summary": {
+      "name": "Podsumowanie roślin"
+    }
+  }
+}
