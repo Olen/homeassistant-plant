@@ -34,7 +34,14 @@ jobs:
         uses: astral-sh/setup-uv@v7
 
       - name: Install linters
-        run: uv pip install "black==26.12.0" "ruff==0.17.7" --system  # as in pyproject.toml
+        # The versions are pinned in the test extras in pyproject.toml.
+        run: |
+          uv pip install --system $(python -c "
+          import tomllib
+          proj = tomllib.load(open('pyproject.toml', 'rb'))['project']
+          deps = proj['optional-dependencies']['test']
+          print(' '.join(d for d in deps if d.startswith(('black==', 'ruff=='))))
+          ")
 
       - name: Check formatting (black)
         run: black . --check --fast --diff
